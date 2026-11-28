@@ -148,7 +148,7 @@ All of it. The repository started on 2026-11-03 and has 129 commits since:
 - **Deposit helper (LatchDeposit):** OKX Wallet on X Layer refuses a plain token transfer requested by a website, so Add funds goes through a small helper after a one-time approval. 11 security checks (`audit/deposit.test.mjs`).
 - **Verified source:** LatchFactory2, the LatchVault template and the classic LatchFactory are verified on **OKLink** (https://www.oklink.com/xlayer/address/0x9C647a631fe59813c430D03330C3A4Da21df6428#code) and on Sourcify with an exact match (https://repo.sourcify.dev/196/0x9C647a631fe59813c430D03330C3A4Da21df6428)
 - **Verification:**
-  - 47 tests on Uniswap's real V3 + SwapRouter02 code
+  - 53 tests on Uniswap's real V3 + SwapRouter02 code
   - Slither
   - three independent reviews by separate AI agents, every finding fixed or answered in writing (`audit/`)
   - fork rehearsals on a copy of mainnet before every mainnet step
