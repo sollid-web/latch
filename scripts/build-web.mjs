@@ -61,5 +61,5 @@ if (ONCHAIN) {
 } else {
   fs.copyFileSync(path.join(root, 'web/icon.png'), path.join(outDir, 'icon.png'));
   fs.rmSync(path.join(outDir, 'v1.html'), { force: true });
-  console.log(`public/index.html written (${(html.length / 1024).toFixed(0)} KiB) for factory ${config.factory}`);
+  console.log(`public/index.html written (${(html.length / 1024).toFixed(0)} KiB) for vault factory ${config.factory2}`);
 }
