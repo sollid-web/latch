@@ -814,7 +814,7 @@ function pageAgents() {
     <div class="split">
       <div><h2>Latch's agent runs your vault</h2>
         <p>Every minute, Latch's agent asks each vault whether to trade. If the chip says yes, it sends the trade and pays the gas. It follows your rules; it cannot change them.</p>
-        <ul class="plain"><li>It can only trigger trades your rules allow, at your prices, into your wallet</li><li>It can't withdraw, raise a limit or change where money goes</li><li>Prefer your own? Pick “Use my own agent” when you create a vault</li></ul>
+        <ul class="plain"><li>It can only trigger trades your rules allow, inside your price limit and about 1% of the market, into your wallet</li><li>It can't withdraw, raise a limit or change where money goes</li><li>Prefer your own? Pick “Use my own agent” when you create a vault</li></ul>
       </div>
       <div><h2>Your AI agent can manage vaults for you</h2>
         <p>With the <b>OKX Agentic Wallet</b>, an AI assistant (Claude Code, Cursor, Codex and others) creates and manages Latch vaults when you ask in plain words. The wallet keeps the keys; the AI never sees them, and you confirm every step that moves money.</p>
@@ -852,7 +852,7 @@ function pageAgents() {
 function pageSafety() {
   return `<section class="wrap block"><h1 class="pg">Safety</h1><div class="split">
     <div><h2>What a stolen agent key could do</h2>
-      <p>Most trading bots and agents hold your keys. If they are hacked, your account is emptied. With Latch, the worst a stolen agent key can do is trigger the trades your own rules already allow, at your prices, into your own wallet. Latch can also switch an agent key off for every vault at once; that switch can only stop trades, never move funds.</p>
+      <p>Most trading bots and agents hold your keys. If they are hacked, your account is emptied. With Latch, the worst a stolen agent key can do is trigger the trades your own rules already allow, into your own wallet. Each fill must stay within about 1% of the 30-minute average price and inside your ceiling or floor, so a hostile agent could cost you at most that 1% per trade (for example by trading at a bad moment on purpose), never the money itself. Latch can also switch an agent key off for every vault at once; that switch can only stop trades, never move funds.</p>
       <p>The vault refuses a trade if Uniswap's live price is more than about 1% away from its 30-minute average, or if the worst accepted fill would break your ceiling or floor. Latch's agent also refuses when Uniswap disagrees with the major exchanges.</p></div>
     <div><h2>What only you can do</h2>
       <ul class="plain"><li>Withdraw everything, any time, even while paused</li><li>Pause and resume</li><li>Change the strategy, reference price, ceiling or floor, and spacing</li><li>Lower your limits (they can never be raised) or switch to your own agent</li></ul>
@@ -933,7 +933,7 @@ function render() {
   const focus = document.activeElement?.id;
   const page = { home: pageHome, demo: pageDemo, try: pageTry, create: pageCreate, vaults: pageVaults, chip: pageChip, activity: pageActivity, agents: pageAgents, safety: pageSafety }[S.page] || pageHome;
   app.innerHTML = header() + `<main id="main">${mobileHelp()}${S.note ? `<p class="wrap note" role="status">${esc(S.note)}</p>` : ''}${page()}</main>
-    <footer class="wrap foot"><span>${C.onchain ? 'You are on the on-chain copy of Latch, served from X Layer (DeWEB). ' : ''}Latch runs on X Layer. Every trade is decided by TapeOut circuit #${CID2}${C.circuitId ? ` (classic vaults: #${C.circuitId})` : ''}.${!C.onchain && C.deweb ? ` Also on chain: <a href="${esc(C.deweb.url)}" target="_blank" rel="noopener">${esc(C.deweb.name)}</a>.` : ''}</span><span>${HAS2 ? link(C.factory2, 'address', 'Vault factory') + ' · ' : ''}<a href="${C.repo}" target="_blank" rel="noopener">GitHub</a></span><span class="indep">Independent project on X Layer. Not affiliated with OKX.</span></footer>` + dialogView() + pickerView();
+    <footer class="wrap foot"><span>${C.onchain ? 'You are on the on-chain copy of Latch, served from X Layer (DeWEB). ' : ''}Latch runs on X Layer. Each vault trade is sized by TapeOut circuit #${CID2}${C.circuitId ? ` (older classic vaults are checked by circuit #${C.circuitId})` : ''}.${!C.onchain && C.deweb ? ` Also on chain: <a href="${esc(C.deweb.url)}" target="_blank" rel="noopener">${esc(C.deweb.name)}</a>.` : ''}</span><span>${HAS2 ? link(C.factory2, 'address', 'Vault factory') + ' · ' : ''}<a href="${C.repo}" target="_blank" rel="noopener">GitHub</a></span><span class="indep">Independent project on X Layer. Not affiliated with OKX.</span></footer>` + dialogView() + pickerView();
   if (focus) document.getElementById(focus)?.focus();
   if (S.dialog && !focus) document.querySelector('.sheet input, .sheet select')?.focus();
 }

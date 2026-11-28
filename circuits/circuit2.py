@@ -2,8 +2,10 @@
 
 Inputs (16 bits, bit index in the input word):
   0-6   s0..s6  safety bits; must equal 0x7e (same as circuit #1)
-  7-9   d0..d2  dip depth: 0 above ref, 1 ~2.5%, 2 5%, 3 10%, 4 15%, 5 20%, 6 30%, 7 deeper
-  10-11 v0..v1  volatility: 0 calm, 1 mild, 2 jumpy, 3 very jumpy  (v1=1 means jumpy)
+  7-9   d0..d2  move vs the reference (below it for Buy, above it for Take Profit), as the vault encodes it:
+                0 none, 1 under 5%, 2 5-10%, 3 10-15%, 4 15-20%, 5 20-30%, 6 30-40%, 7 40% or more
+  10-11 v0..v1  how far the live price is from the 30-minute average (a jumpiness proxy, not true volatility):
+                0 calm, 1 mild, 2 jumpy, 3 very jumpy  (v1=1 means jumpy)
   12-13 m0..m1  mode: 0 plain DCA, 1 dip-only, 2 smart DCA, 3 ladder
   14-15 r0..r1  reserved, must be 0 (blocks garbage/future encodings)
 Outputs: allow, k1, k0  (multiplier k = 0..3 x base amount; k=0 whenever allow=0)

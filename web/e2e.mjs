@@ -161,7 +161,8 @@ ok('recent trades table shows 3×', /3×/.test(await page.evaluate(() => documen
 await page.screenshot({ path: shots + '/5-vaults.png', fullPage: true });
 // change strategy on the Take Profit vault → Steady
 await page.click('.vault[data-ver="2"] >> nth=1 >> [data-a=vstrategy]'); await page.waitForTimeout(300);
-await page.selectOption('#dg-mode', '0'); await page.click('.sheet [type=submit]'); await page.waitForTimeout(3000);
+await page.selectOption('#dg-mode', '0'); await page.click('.sheet [type=submit]');
+await page.waitForFunction(() => /Take profit · Steady/.test(document.body.innerText), null, { timeout: 15000 }).catch(() => {}); // wait for the chain, not a fixed time
 ok('strategy changed to Steady', /Take profit · Steady/.test(await txt()), (await txt()).slice(0, 400));
 // pause the Buy vault, then withdraw all
 await page.click('.vault[data-ver="2"] >> nth=0 >> [data-a=vpause]'); await page.waitForTimeout(3000);

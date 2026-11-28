@@ -40,7 +40,7 @@ Buy OKB on dips and take profit on rises from a vault only you control. A 101-ga
 - **Project name:** Latch
 - **Processor contract address:** `0x3728a5dfE596F6bF7309cA911e61ecaC9b0b6813` (Latch's own TapeOut processor, X Layer)
 - **Circuit IDs:**
-  - **#2:** strategy chip, 101 NAND, 16 inputs and 3 outputs. It sizes every v2 trade.
+  - **#2:** strategy chip, 101 NAND (95 for the logic, plus 6 that place the 3 outputs last, as the processor requires), 16 inputs and 3 outputs. It sizes every v2 trade.
   - **#1:** safety chip, 13 NAND. It approves every classic-vault buy.
 - **Other contracts:**
   - LatchFactory2 `0x9C647a631fe59813c430D03330C3A4Da21df6428` (v2 vaults: Buy and Take Profit)
@@ -94,7 +94,7 @@ Only the owner can withdraw (any time, even while paused), pause, change the str
 ### How we reach them
 
 - **Any X Layer wallet, no install for a first look:** Demo mode lets anyone try the whole journey with play money before connecting. Then Latch connects to wallet extensions (OKX Wallet, MetaMask and others), to phone wallets by QR (WalletConnect), and to the OKX Wallet app on phones. Next steps: an OKX Wallet Discover listing and an X Layer ecosystem listing.
-- **On X:** `[@handle]` posts each real trade with its transaction link.
+- **On X:** `[@handle]` shares each real trade with its transaction link (a plan, starting with the first circuit #2 trades).
 - **Proof as marketing:** every trade links to its transaction and to the chip's decision. The Activity page and the on-chain explorer let anyone check a claim like "the chip said 3× and the swap obeyed" for themselves. We post those on X and in TapeOut and X Layer communities.
 - **Communities that DCA:** savings groups and crypto communities on WhatsApp, Telegram and X in Lagos and beyond, where "buy a little every week" is already the habit. Latch adds "more on the dips, never above my price" without custody.
 - **Bot and AI-agent builders:** "use my own agent" is built into the create flow. A keeper SDK and a guide bring their users in as vault owners.
@@ -169,7 +169,8 @@ All of it. The repository started on 2026-11-03 and has 129 commits since:
 
 ### Traction (honest)
 
-- As of 2026-11-27 (Activity page): 2 vaults, 2 trades checked by a chip, 0.0246 OKB bought for 2.00 USDT0, 0 USDT0 of profit taken. `[update on submission day]`
+- As of 2026-11-28 (Activity page): 4 vaults (1 classic, 3 v2), 3 trades, 0.0365 OKB bought for 3.00 USDT0, 0 USDT0 of profit taken. `[update on submission day]`
+- **All 3 trades so far are classic-vault trades, checked by circuit #1. No v2 vault (circuit #2) has traded on mainnet yet.** Two reasons, both found by an independent audit on 28 Nov: the hosted agent sent RPC batches larger than X Layer's public RPC accepts (limit 10), so every v2 check failed (fixed the same day, with a test that copies the limit); and two of the three v2 vaults were never funded. First circuit #2 trades on mainnet: `[links to the Traded events, with their 1×/2×/3× sizes]`
 - These vaults are the builder's own (the Agentic Wallet ones prove the agent path). No outside users yet; we are inviting X Layer and TapeOut builders to try it with a few dollars. `[update with real users, if any]`
 
 ---

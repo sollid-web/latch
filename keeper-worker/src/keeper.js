@@ -1,24 +1,18 @@
 /**
- * Latch hosted helper bot — one pass over every vault created by the LatchFactory.
+ * Latch's hosted agent: one pass over the vaults of both factories, every minute (Cloudflare cron).
  *
- * Runs on a Cloudflare cron every minute. Each run:
- *   1. reads the OKB price from several exchanges (needs at least 2 to answer),
- *   2. reads the Uniswap pool's 30-min average price (via a vault's quote()),
- *   3. if the pool and the exchanges disagree by more than MAX_DIVERGENCE_PCT, buys nothing
- *      (someone may be manipulating the pool — review M-1),
- *   4. for each vault that names this bot as its keeper: picks the largest allowed amount,
- *      asks the vault's preview() (all 7 checks incl. the user's price ceiling and spacing),
- *      simulates the swap with eth_estimateGas, and only then sends tick() with 50% gas headroom.
+ * Classic vaults (LatchFactory, circuit #1): buy OKB under the owner's ceiling, on their spacing.
+ * v2 vaults (LatchFactory2, circuit #2): Buy or Take Profit; each vault's preview() turns the market into
+ * 16 chip inputs and returns the chip's size (0, 1x, 2x or 3x the base amount). The agent only sends tick()
+ * when preview() says a trade is ready; it cannot change sizes, limits or where the output goes.
  *
- * The strategy (buy the dip vs. daily/weekly DCA) lives in each vault's own on-chain settings
- * (maxPrice, minInterval), so the bot needs no per-user configuration and cannot override it.
+ * Each run: reads the OKB price from several exchanges (needs at least 2) and refuses to trade when Uniswap's
+ * 30-minute average disagrees with them by more than MAX_DIVERGENCE_PCT (pool manipulation, review M-1);
+ * pages through vaults in a rotating window of MAX_CHECKS_PER_RUN (fairness, review v3 H-1); batches reads
+ * into JSON-RPC requests of at most 8 calls (X Layer's public RPC refuses more than 10, error -32014);
+ * simulates each trade before sending it; sends at most MAX_SENDS_PER_RUN with explicit nonces; and sends
+ * nothing while one of its own earlier transactions is still pending. Holds are explained in plain words.
  * No state is kept between runs.
- *
- * Fairness and cost (review v3 H-1): all vaults are paged through; each run checks a rotating
- * window of MAX_CHECKS_PER_RUN vaults (so early vaults cannot hog the bot), reads are batched
- * into single JSON-RPC requests (Cloudflare counts subrequests), at most MAX_SENDS_PER_RUN buys
- * are sent per run with explicit nonces, and a run that finds its own earlier transaction still
- * pending sends nothing (no overlapping runs). Vaults also enforce a minimum buy on chain.
  */
 import { createPublicClient, createWalletClient, http, parseAbi, encodeFunctionData } from 'viem';
 import { privateKeyToAccount } from 'viem/accounts';

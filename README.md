@@ -17,7 +17,7 @@ withdraw, raise a limit, or send money anywhere but the owner's wallet.
 | **On DeWEB** | https://2-2-435.tapekit.org/ (`2.2.435.tape`, stored in circuit #2's own container, served by TapeKit) |
 | **Demo video (≤ 3 min)** | `[YouTube link]` |
 | **TapeOut processor** | `0x3728a5dfE596F6bF7309cA911e61ecaC9b0b6813` (Latch's own processor, X Layer mainnet, chain 196) |
-| **Circuit IDs** | **#2**: strategy chip, 101 NAND, 16 inputs and 3 outputs, sizes every v2 trade · **#1**: safety chip, 13 NAND, approves every classic-vault buy |
+| **Circuit IDs** | **#2**: strategy chip, 101 NAND (95 logic + 6 output placement), 16 inputs and 3 outputs, sizes every v2 trade · **#1**: safety chip, 13 NAND, approves every classic-vault buy |
 | **Contracts** | LatchFactory2 [`0x9C64…6428`](https://www.oklink.com/xlayer/address/0x9C647a631fe59813c430D03330C3A4Da21df6428) (Buy and Take Profit vaults) · LatchFactory [`0xc700…BD11`](https://www.oklink.com/xlayer/address/0xc700C9865f237612b0bA86408BB4C182D41ABD11) (classic) · Uniswap V3 USDT0/WOKB 0.05% pool [`0xe3BE…5082`](https://www.oklink.com/xlayer/address/0xe3BE6A0137f1b0602Fc1a4841686f43B340a5082) |
 | **TapeOut features used** | **Circuits:** every v2 trade calls `processor.eval(2, inputs)` in the same transaction and is sized by the answer. **DeWEB + TapeKit:** the full app is stored in circuit #2's ERC-6551 container and passes TapeKit's "100% on-chain" rule. **Circuit explorer:** the site runs the same netlist in the browser and can ask the live processor about any input. |
 | **Business** | [Revenue and users](#revenue-model) below and in [SUBMISSION.md](SUBMISSION.md) |
@@ -61,7 +61,7 @@ agent calls vault.tick()
 ## Why you don't have to trust the agent
 
 - **The agent can only trigger trades.** Only the owner can withdraw (any time, even while paused), pause, change the strategy or prices, or lower the limits. Limits can never be raised.
-- **A stolen agent key can only make trades your own rules already allow,** at your prices, into your own wallet. Latch can also switch an agent key off for every vault at once. That switch can stop trades but can never move funds.
+- **A stolen agent key can only make trades your own rules already allow,** into your own wallet, each within about 1% of the 30-minute average and inside your ceiling or floor (so a hostile agent could cost at most that 1% per trade). Latch can also switch an agent key off for every vault at once. That switch can stop trades but can never move funds.
 - **Price safety.**
   - Every trade is priced from Uniswap's 30-minute average, not the price this second.
   - It is refused if the live price is more than about 1% away from that average.

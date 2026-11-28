@@ -1,5 +1,23 @@
 # Latch — current status (handoff)
 
+> **Up to date as of 28 Nov 2026.** Everything below the line "History" further down is the 22 Nov snapshot,
+> kept for the record; where it disagrees with this box, this box wins.
+>
+> - **Product:** Buy and Take Profit vaults (LatchFactory2 `0x9C647a631fe59813c430D03330C3A4Da21df6428`), each trade
+>   sized by **TapeOut circuit #2** (101 NAND: 95 logic gates + 6 output buffers, taped out, all 65,536 inputs checked on
+>   the live processor `0x3728…6813`). Classic vaults (LatchFactory `0xc700…ABD11`) still work and use circuit #1.
+> - **Deposit helper:** LatchDeposit `0x948ea5060786167f1d9f7fdfbF3301c59893E3D4` (OKX wallets refuse plain USDT0 transfers on X Layer).
+> - **Web:** https://okblatch.xyz (Worker `latch`) · **DeWEB:** https://2-2-435.tapekit.org/ (re-upload once at the feature freeze).
+> - **Hosted agent:** `latch-keeper` (cron every minute) + trade recorder (every 2 min, `/trades`).
+>   28 Nov: RPC batches capped at 8 (X Layer refuses >10); before that **every v2 check failed** live.
+> - **Mainnet so far:** 3 trades, all from the classic vault (circuit #1). **No circuit #2 trade on mainnet yet.**
+> - **CLI / skill:** npm `latch-xlayer` (repo 0.1.2; npm still 0.1.0 until published), skill `plugin/latch-plugin`.
+> - **Tests:** web 60 · tool 31 · agent 45 · v2 contracts 47 (`audit/v2`) · deposit helper 11. All need anvil.
+> - **Known design point (from the 28 Nov audit):** the vault asks the chip once, assuming the safety facts pass, and stops
+>   in Solidity if one fails. The circuit's own "no" for failing facts is proven exhaustively but not exercised on chain.
+
+## History (22 Nov snapshot)
+
 **Read this first in any new session.** Repo: github.com/sollid-web/latch (branch `main`).
 Network: X Layer mainnet (chain 196). Deadline: TapeOut Accelerate (X Layer Build X), **Dec 7 2026, 23:59 UTC**.
 Working style: plain, non-technical explanations, exact copy-paste commands, and scripts with built-in
