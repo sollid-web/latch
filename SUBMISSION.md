@@ -40,12 +40,14 @@ Buy OKB on dips and take profit on rises from a vault only you control. A 101-ga
 - **Project name:** Latch
 - **Processor contract address:** `0x3728a5dfE596F6bF7309cA911e61ecaC9b0b6813` (Latch's own TapeOut processor, X Layer)
 - **Circuit IDs:**
-  - **#2:** strategy chip, 101 NAND (95 for the logic, plus 6 that place the 3 outputs last, as the processor requires), 16 inputs and 3 outputs. It sizes every v2 trade.
+  - **#2:** strategy chip, 101 NAND (95 for the logic, plus 6 that place the 3 outputs last, as the processor requires), 16 inputs and 3 outputs. It decides every trade: whether, and 1×, 2× or 3×.
   - **#1:** Latch's first chip (safety, 13 NAND). It ran the early classic vaults, which are now retired: every vault now uses #2.
 - **Other contracts:**
-  - LatchFactory2 `0x9C647a631fe59813c430D03330C3A4Da21df6428` (v2 vaults: Buy and Take Profit)
+  - LatchFactory2 `0x6950d27b335c88995F125B9f5Fe6F9e0b11B74d9` (Buy and Take Profit vaults; deployed 28 Nov so the chip decides on the real safety facts)
+  - LatchVault template `0xCf6b3C283D452AE4eFE6e01A378a5f7e0E8E10D1` (every vault is a clone of it)
+  - Earlier LatchFactory2 `0x9C647a631fe59813c430D03330C3A4Da21df6428` (retired: its vaults can only withdraw)
   - LatchFactory `0xc700C9865f237612b0bA86408BB4C182D41ABD11` (classic vaults, retired: no new vaults, no trading; owners can still withdraw)
-  - LatchDeposit `0x948ea5060786167f1d9f7fdfbF3301c59893E3D4` (the deposit helper behind Add funds: moves only the caller's own tokens, only into Latch vaults)
+  - LatchDeposit `0xfCa40B1336959B68047330e471424f9b1b90e646` (the deposit helper behind Add funds: moves only the caller's own tokens, only into Latch vaults)
   - Uniswap V3 USDT0/WOKB 0.05% pool `0xe3BE6A0137f1b0602Fc1a4841686f43B340a5082`
 - **Access link:** https://okblatch.xyz. Also fully on chain at https://2-2-435.tapekit.org/ (`tape://2.2.435.tape`), served from circuit #2's own container.
 - **Try it with no wallet:** https://okblatch.xyz/#/demo. Demo mode runs the whole journey with play money: create a vault, move the market, watch Latch's agent trade (sized by the real circuit #2 netlist at the live OKB price), pause, withdraw.
@@ -117,7 +119,7 @@ Only the owner can withdraw (any time, even while paused), pause, change the str
 ### TapeOut ecosystem integration
 
 - **Our own TapeOut processor and two taped-out circuits.**
-  - Circuit #2 (101 NAND) is the product's brain. Every v2 trade calls `processor.eval(2, inputs)`, and the vault sizes the trade from the chip's answer.
+  - Circuit #2 (101 NAND) is the product's brain. Every trade calls `processor.eval(2, inputs)` with the real 16 inputs (market, strategy and the 7 safety facts), and the chip's answer is the decision: if any safety fact fails, it is the chip that says no, on chain (`ChipSaysNo`, with the failing fact visible in the inputs). Solidity re-checks the same rules afterwards only as a second lock; a test with a deliberately wrong "always yes" processor proves that lock (`Backstop`).
   - Circuit #1 (13 NAND) was Latch's first chip, for the early classic vaults (retired 28 Nov, so the product has one vault type and one chip).
   - Both netlists were checked against the written rules for every input before tape-out. Circuit #2 was checked again on the live processor (a mainnet copy) for all 65,536 inputs, and its stored netlist was confirmed byte-for-byte identical on mainnet.
 - **TapeKit-style circuit explorer:** the website runs the same netlist in the browser (101 gates lighting up) and can ask the live processor for any input ("Ask the real chip").
@@ -146,7 +148,7 @@ All of it. The repository started on 2026-11-03 and has 129 commits since:
   - LatchVault (EIP-1167 clones) + LatchFactory2 (live), with Buy and Take Profit, chip-sized trades and every safety rule enforced in Solidity
   - Uniswap V3 TWAP pricing with a live-price check and worst-fill limits
 - **Deposit helper (LatchDeposit):** OKX Wallet on X Layer refuses a plain token transfer requested by a website, so Add funds goes through a small helper after a one-time approval. 11 security checks (`audit/deposit.test.mjs`).
-- **Verified source:** LatchFactory2, the LatchVault template and the classic LatchFactory are verified on **OKLink** (https://www.oklink.com/xlayer/address/0x9C647a631fe59813c430D03330C3A4Da21df6428#code) and on Sourcify with an exact match (https://repo.sourcify.dev/196/0x9C647a631fe59813c430D03330C3A4Da21df6428)
+- **Verified source:** LatchFactory2, the LatchVault template, LatchDeposit and the retired factories are verified on **OKLink** (https://www.oklink.com/xlayer/address/0x6950d27b335c88995F125B9f5Fe6F9e0b11B74d9#code) and on Sourcify with an exact match (https://repo.sourcify.dev/196/0x6950d27b335c88995F125B9f5Fe6F9e0b11B74d9)
 - **Verification:**
   - 53 tests on Uniswap's real V3 + SwapRouter02 code
   - Slither

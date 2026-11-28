@@ -16,7 +16,7 @@
     // Classic vaults (LatchFactory 0xc700…ABD11, circuit #1) are retired: the agent no longer trades them.
     // Owners can still withdraw from the website at any time.
     "FACTORY_ADDRESS": "",
-    "FACTORY2_ADDRESS": "0x9C647a631fe59813c430D03330C3A4Da21df6428",
+    "FACTORY2_ADDRESS": "0x6950d27b335c88995F125B9f5Fe6F9e0b11B74d9", // option B (28 Nov): the chip decides on the real facts; 0x9C64…6428 is retired
     "RPC_URL": "https://rpc.xlayer.tech",
     "CHAIN_ID": "196",
     "MAX_DIVERGENCE_PCT": "2",

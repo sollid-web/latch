@@ -22,13 +22,14 @@ import { createPublicClient, http, parseAbi, encodeFunctionData, parseUnits, for
 const MAINNET = {
   chainId: 196,
   rpc: 'https://rpc.xlayer.tech',
-  factory2: '0x9C647a631fe59813c430D03330C3A4Da21df6428',
+  factory2: '0x6950d27b335c88995F125B9f5Fe6F9e0b11B74d9',
+  factory2Old: '0x9C647a631fe59813c430D03330C3A4Da21df6428', // earlier version, retired: status + withdraw only
   processor: '0x3728a5dfE596F6bF7309cA911e61ecaC9b0b6813',
   circuit2Id: 2,
   usdt: '0x779Ded0c9e1022225f8E0630b35a9b54bE713736',
   wokb: '0xe538905cf8410324e03A5A23C1c177a474D59b2b',
   pool: '0xe3BE6A0137f1b0602Fc1a4841686f43B340a5082',
-  depositor: '0x948ea5060786167f1d9f7fdfbF3301c59893E3D4', // LatchDeposit: OKX wallets refuse plain USDT0 transfers on X Layer, but sign contract calls
+  depositor: '0xfCa40B1336959B68047330e471424f9b1b90e646', // LatchDeposit: OKX wallets refuse plain USDT0 transfers on X Layer, but sign contract calls
   site: 'https://okblatch.xyz'
 };
 const C = { ...MAINNET, ...(process.env.LATCH_CONFIG ? JSON.parse(fs.readFileSync(process.env.LATCH_CONFIG, 'utf8')) : {}) };

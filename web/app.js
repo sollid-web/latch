@@ -826,6 +826,7 @@ function pageActivity() {
 
 /* ---------- Safety ---------- */
 const AGENT_VAULT = '0x367F3EB73E6C5e7883Aa7D1db76Cb29C11E710b7';
+const AGENT_WALLET = '0xFd6Afa2b7b7F50Be33050d5adB118fcD85b3721C'; // the OKX Agentic Wallet used in the tests
 function pageAgents() {
   const cmd = (t) => `<pre class="cmd"><code>${esc(t)}</code></pre>`;
   return `<section class="wrap block"><h1 class="pg">Agents</h1>
@@ -837,7 +838,7 @@ function pageAgents() {
       </div>
       <div><h2>Your AI agent can manage vaults for you</h2>
         <p>With the <b>OKX Agentic Wallet</b>, an AI assistant (Claude Code, Cursor, Codex and others) creates and manages Latch vaults when you ask in plain words. The wallet keeps the keys; the AI never sees them, and you confirm every step that moves money.</p>
-        <p class="fine">Live on mainnet: an OKX Agentic Wallet created vault ${link(AGENT_VAULT)} this way, and GitHub Copilot, given only the skill, created vault ${link('0xB7e0B824Da8C744A55a6950cC7863960B1A33F65')}.</p>
+        <p class="fine">Tested on mainnet: an OKX Agentic Wallet created vault ${link(AGENT_VAULT)} this way, and GitHub Copilot, given only the skill, created vault ${link('0xB7e0B824Da8C744A55a6950cC7863960B1A33F65')} (both on the earlier vault version, now retired).</p>
       </div>
     </div>
     <h2 class="sub">Set it up</h2>
@@ -859,8 +860,8 @@ function pageAgents() {
     <p class="fine">Live OKB price as the vaults see it: Uniswap now, its 30-minute average, and whether the market is calm or jumpy.</p>
     ${cmd('npx -y latch-xlayer try --dir buy --mode smart --ref 85 --limit 95 --base 1')}
     <p class="fine">What a vault with these settings would do right now. The answer comes from the real chip on X Layer.</p>
-    ${cmd('npx -y latch-xlayer status --vault ' + AGENT_VAULT)}
-    <p class="fine">Any vault's settings, balance, what the chip sees and its next move.</p>
+    ${cmd('npx -y latch-xlayer vaults --owner ' + AGENT_WALLET)}
+    <p class="fine">Every vault a wallet owns: settings, balance, what the chip sees and its next move. (<code>latch status --vault …</code> shows one.)</p>
     <p class="mt">The same tool also creates, funds, pauses and withdraws (<code>latch --help</code> lists everything). For those it only prepares the transaction: your OKX Agentic Wallet signs it, so the tool never touches a key.</p>
     <h2 class="sub">What an AI agent can't do</h2>
     <ul class="plain"><li>Spend more than your per-trade and daily limits, or pay above your ceiling</li><li>Send the output anywhere but the wallet fixed when the vault was made</li><li>Take money out of a vault it doesn't own</li></ul>

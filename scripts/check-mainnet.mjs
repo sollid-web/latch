@@ -63,7 +63,8 @@ await step('Factories', async () => {
 
 await step('Deposit helper', async () => {
   const [c1, c2, t] = await Promise.all(['classicFactory', 'factory2', 'classicToken'].map((f) => pub.readContract({ address: C.depositor, abi: DEP, functionName: f })));
-  ok('deposit helper points at both factories and USDT0', same(c1, C.factory) && same(c2, C.factory2) && same(t, C.usdt));
+  // since option B (28 Nov) the helper serves only today's factory; classic vaults are retired, so it must not accept them
+  ok('deposit helper points at today\'s factory and USDT0, and not at the retired classic factory', same(c1, '0x0000000000000000000000000000000000000000') && same(c2, C.factory2) && same(t, C.usdt), `classic ${c1} · factory2 ${c2}`);
   let refused = false; try { await pub.simulateContract({ account: '0x000000000000000000000000000000000000dEaD', address: C.depositor, abi: DEP, functionName: 'deposit', args: [C.usdt, '0x000000000000000000000000000000000000dEaD', 1n] }); } catch { refused = true; }
   ok('deposit helper refuses an address that is not a Latch vault', refused);
 });
