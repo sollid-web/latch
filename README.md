@@ -17,8 +17,8 @@ withdraw, raise a limit, or send money anywhere but the owner's wallet.
 | **On DeWEB** | https://2-2-435.tapekit.org/ (`2.2.435.tape`, stored in circuit #2's own container, served by TapeKit) |
 | **Demo video (≤ 3 min)** | `[YouTube link]` |
 | **TapeOut processor** | `0x3728a5dfE596F6bF7309cA911e61ecaC9b0b6813` (Latch's own processor, X Layer mainnet, chain 196) |
-| **Circuit IDs** | **#2**: strategy chip, 101 NAND (95 logic + 6 output placement), 16 inputs and 3 outputs, sizes every v2 trade · **#1**: safety chip, 13 NAND, approves every classic-vault buy |
-| **Contracts** | LatchFactory2 [`0x9C64…6428`](https://www.oklink.com/xlayer/address/0x9C647a631fe59813c430D03330C3A4Da21df6428) (Buy and Take Profit vaults) · LatchFactory [`0xc700…BD11`](https://www.oklink.com/xlayer/address/0xc700C9865f237612b0bA86408BB4C182D41ABD11) (classic) · Uniswap V3 USDT0/WOKB 0.05% pool [`0xe3BE…5082`](https://www.oklink.com/xlayer/address/0xe3BE6A0137f1b0602Fc1a4841686f43B340a5082) |
+| **Circuit IDs** | **#2**: strategy chip, 101 NAND (95 logic + 6 output placement), 16 inputs and 3 outputs, sizes every v2 trade · **#1**: Latch's first chip (safety, 13 NAND), used only by the classic vaults, now retired |
+| **Contracts** | LatchFactory2 [`0x9C64…6428`](https://www.oklink.com/xlayer/address/0x9C647a631fe59813c430D03330C3A4Da21df6428) (Buy and Take Profit vaults) · retired classic LatchFactory [`0xc700…BD11`](https://www.oklink.com/xlayer/address/0xc700C9865f237612b0bA86408BB4C182D41ABD11) (classic) · Uniswap V3 USDT0/WOKB 0.05% pool [`0xe3BE…5082`](https://www.oklink.com/xlayer/address/0xe3BE6A0137f1b0602Fc1a4841686f43B340a5082) |
 | **TapeOut features used** | **Circuits:** every v2 trade calls `processor.eval(2, inputs)` in the same transaction and is sized by the answer. **DeWEB + TapeKit:** the full app is stored in circuit #2's ERC-6551 container and passes TapeKit's "100% on-chain" rule. **Circuit explorer:** the site runs the same netlist in the browser and can ask the live processor about any input. |
 | **Business** | [Revenue and users](#revenue-model) below and in [SUBMISSION.md](SUBMISSION.md) |
 | **Usage, live** | [Activity](https://okblatch.xyz/#/activity): vaults, trades checked by a chip, OKB bought and profit taken, all read from chain. Full trade list, each with its tx hash: [latch-keeper.tapeguard.workers.dev/trades](https://latch-keeper.tapeguard.workers.dev/trades) |
@@ -153,7 +153,7 @@ ONCHAIN=1 node scripts/build-web.mjs && node scripts/check-onchain.mjs   # DeWEB
   - circuit #1 taped out
   - first savings relay; it lost 15 USDT0 to a fee we hadn't tested for, and since then every mainnet step is rehearsed on a mainnet fork first
 - **Mid November:**
-  - rebuilt as classic Latch vaults that buy OKB on Uniswap, with a hosted agent and a self-serve site
+  - rebuilt as classic Latch vaults that buy OKB on Uniswap, with a hosted agent and a self-serve site (retired 28 Nov: every vault now uses circuit #2)
   - first real buy
   - two independent reviews
 - **23 November, v2:**

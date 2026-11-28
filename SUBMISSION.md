@@ -41,10 +41,10 @@ Buy OKB on dips and take profit on rises from a vault only you control. A 101-ga
 - **Processor contract address:** `0x3728a5dfE596F6bF7309cA911e61ecaC9b0b6813` (Latch's own TapeOut processor, X Layer)
 - **Circuit IDs:**
   - **#2:** strategy chip, 101 NAND (95 for the logic, plus 6 that place the 3 outputs last, as the processor requires), 16 inputs and 3 outputs. It sizes every v2 trade.
-  - **#1:** safety chip, 13 NAND. It approves every classic-vault buy.
+  - **#1:** Latch's first chip (safety, 13 NAND). It ran the early classic vaults, which are now retired: every vault now uses #2.
 - **Other contracts:**
   - LatchFactory2 `0x9C647a631fe59813c430D03330C3A4Da21df6428` (v2 vaults: Buy and Take Profit)
-  - LatchFactory `0xc700C9865f237612b0bA86408BB4C182D41ABD11` (classic vaults)
+  - LatchFactory `0xc700C9865f237612b0bA86408BB4C182D41ABD11` (classic vaults, retired: no new vaults, no trading; owners can still withdraw)
   - LatchDeposit `0x948ea5060786167f1d9f7fdfbF3301c59893E3D4` (the deposit helper behind Add funds: moves only the caller's own tokens, only into Latch vaults)
   - Uniswap V3 USDT0/WOKB 0.05% pool `0xe3BE6A0137f1b0602Fc1a4841686f43B340a5082`
 - **Access link:** https://okblatch.xyz. Also fully on chain at https://2-2-435.tapekit.org/ (`tape://2.2.435.tape`), served from circuit #2's own container.
@@ -118,7 +118,7 @@ Only the owner can withdraw (any time, even while paused), pause, change the str
 
 - **Our own TapeOut processor and two taped-out circuits.**
   - Circuit #2 (101 NAND) is the product's brain. Every v2 trade calls `processor.eval(2, inputs)`, and the vault sizes the trade from the chip's answer.
-  - Circuit #1 (13 NAND) approves every classic-vault buy.
+  - Circuit #1 (13 NAND) was Latch's first chip, for the early classic vaults (retired 28 Nov, so the product has one vault type and one chip).
   - Both netlists were checked against the written rules for every input before tape-out. Circuit #2 was checked again on the live processor (a mainnet copy) for all 65,536 inputs, and its stored netlist was confirmed byte-for-byte identical on mainnet.
 - **TapeKit-style circuit explorer:** the website runs the same netlist in the browser (101 gates lighting up) and can ask the live processor for any input ("Ask the real chip").
 - **ERC-6551 container + DeWEB + TapeKit:**
@@ -138,7 +138,7 @@ Only the owner can withdraw (any time, even while paused), pause, change the str
 
 All of it. The repository started on 2026-11-03 and has 129 commits since:
 
-- **Circuits:** circuit #1 (safety) and circuit #2 (strategy, 101 NAND, with a NAND builder and exhaustive checks), both taped out on our own processor.
+- **Circuits:** circuit #2 (strategy, 101 NAND, with a NAND builder and exhaustive checks) runs every vault; circuit #1 (safety, 13 NAND) came first and is retired with the classic vaults. Both taped out on our own processor.
 - **v1 contracts:**
   - LatchSwap vaults + LatchFactory (live)
   - first real buy: 1 USDT0 into 0.012537 WOKB
@@ -163,14 +163,14 @@ All of it. The repository started on 2026-11-03 and has 129 commits since:
   - **Demo mode:** the whole journey with play money and no wallet, using the live OKB price and the real circuit #2 netlist
   - a wallet picker: browser extensions, WalletConnect QR for any phone wallet, and the OKX Wallet app via OKX's official connect library
   - step-by-step funding help, copy-address buttons, and drafts that survive the phone reloading the page
-  - 60 browser checks
+  - 62 browser checks
   - an on-chain DeWEB copy
 - **AI-agent tool:** the `latch` CLI (published on npm as `latch-xlayer`) and skill for the OKX Agentic Wallet, 31 checks; mainnet vaults created by an Agentic Wallet, including one by GitHub Copilot from the skill alone
 
 ### Traction (honest)
 
-- As of 2026-11-28 (Activity page): 4 vaults (1 classic, 3 v2), 3 trades, 0.0365 OKB bought for 3.00 USDT0, 0 USDT0 of profit taken. `[update on submission day]`
-- **All 3 trades so far are classic-vault trades, checked by circuit #1. No v2 vault (circuit #2) has traded on mainnet yet.** Two reasons, both found by an independent audit on 28 Nov: the hosted agent sent RPC batches larger than X Layer's public RPC accepts (limit 10), so every v2 check failed (fixed the same day, with a test that copies the limit); and two of the three v2 vaults were never funded. First circuit #2 trades on mainnet: `[links to the Traded events, with their 1×/2×/3× sizes]`
+- As of 2026-11-28: 3 vaults, 0 trades sized by circuit #2 yet. Before that, the now-retired classic vault made 3 trades (3.00 USDT0 for 0.0365 OKB), checked by circuit #1; the Activity page lists them separately. `[update on submission day]`
+- **No vault has traded through circuit #2 on mainnet yet.** Two reasons, both found by an independent audit on 28 Nov: the hosted agent sent RPC batches larger than X Layer's public RPC accepts (limit 10), so every v2 check failed (fixed the same day, with a test that copies the limit); and two of the three v2 vaults were never funded. First circuit #2 trades on mainnet: `[links to the Traded events, with their 1×/2×/3× sizes]`
 - These vaults are the builder's own (the Agentic Wallet ones prove the agent path). No outside users yet; we are inviting X Layer and TapeOut builders to try it with a few dollars. `[update with real users, if any]`
 
 ---

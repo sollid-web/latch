@@ -70,14 +70,15 @@ async function readNetwork() {
       .map((f) => pub.readContract({ address: v, abi: VAULT1, functionName: f }))).catch(() => [0n, 0n, 0n, 0n])));
     const r2 = await Promise.all(l2.map((v) => Promise.all(['direction', 'totalOut', 'volumeIn', 'trades', 'lastTradeAt']
       .map((f) => pub.readContract({ address: v, abi: VAULT2, functionName: f }))).catch(() => [0, 0n, 0n, 0n, 0n])));
-    const n = { okb: 0n, usdtIn: 0n, profit: 0n, okbSold: 0n, trades: 0n, vaults: l1.length + l2.length, buyVaults: 0, sellVaults: 0 };
-    r1.forEach(([o, i, b]) => { n.okb += o; n.usdtIn += i; n.trades += b; });
+    // Classic vaults (circuit #1) are retired: totals count only today's vaults; the classic history is shown as one line.
+    const n = { okb: 0n, usdtIn: 0n, profit: 0n, okbSold: 0n, trades: 0n, vaults: l2.length, buyVaults: 0, sellVaults: 0, classic: { trades: 0n, okb: 0n, usdtIn: 0n } };
+    r1.forEach(([o, i, b]) => { n.classic.okb += o; n.classic.usdtIn += i; n.classic.trades += b; });
     r2.forEach(([d, out, inn, t]) => {
       if (Number(d) === 0) { n.okb += out; n.usdtIn += inn; n.buyVaults++; } else { n.profit += out; n.okbSold += inn; n.sellVaults++; }
       n.trades += t;
     });
     S.net = n;
-    S.netVaults = [...l1.map((v, i) => ({ vault: v, version: 1, last: r1[i][3] })), ...l2.map((v, i) => ({ vault: v, version: 2, last: r2[i][4] }))];
+    S.netVaults = l2.map((v, i) => ({ vault: v, version: 2, last: r2[i][4] }));
   } catch { /* keep the last values */ }
 }
 
@@ -160,7 +161,7 @@ async function loadTrades() {
     for (const x of recent) {
       try { feed.push(...(await tradesOf(x.vault, x.version, x.last, head, 0n)).slice(0, 3)); } catch { /* skip */ }
     }
-    S.feed = mergeTrades(idx || [], feed).slice(0, 20);
+    S.feed = mergeTrades((idx || []).filter((t) => t.version === 2), feed).slice(0, 20);
     render();
   } catch { /* keep the last values */ }
   finally { S.feedBusy = false; }
@@ -289,7 +290,7 @@ function pageHome() {
       <p class="fine">No wallet yet? <a href="#/demo">Try the whole journey in Demo mode</a> with play money, or <a href="#/try">see what a vault would do right now</a>.</p>
       <dl class="facts">
         <div><dt>OKB price</dt><dd class="num">${P(S.price)}</dd></div>
-        <div><dt>Trades checked by chip</dt><dd class="num">${n ? n.trades : '…'}</dd></div>
+        <div><dt>Trades sized by chip #${CID2}</dt><dd class="num">${n ? n.trades : '…'}</dd></div>
         <div><dt>OKB bought</dt><dd class="num">${n ? okb(n.okb, 4) : '…'}</dd></div>
         <div><dt>Vaults</dt><dd class="num">${n ? n.vaults : '…'}</dd></div>
       </dl>
@@ -530,34 +531,26 @@ function vaultCard2(d) {
 }
 function vaultCard1(d) {
   const busy = S.busy ? 'disabled' : '';
-  const avg = d.bought > 0n ? (Number(d.spent) / 1e6) / (Number(d.bought) / 1e18) : null;
   return `<article class="vault classic" data-v="${d.address}" data-ver="1">
     <header class="vault-head"><span class="vault-icon">${ICON.buy}</span>
-      <div><h3>Classic buy vault</h3><p class="muted">${usd(d.perTxCap)} USDT0 per buy, ${esc(spacingText(d.minInterval))}, at ${usd(d.maxPrice)} or lower. Checked by safety circuit #${C.circuitId}.</p></div>
-      <span class="status ${d.paused ? 'paused' : 'live'}">${d.paused ? 'Paused' : 'On'}</span></header>
+      <div><h3>Retired classic vault</h3><p class="muted">Latch now runs only the new vaults, sized by chip #${CID2}. This older vault no longer trades. Withdraw your USDT0, then create a new vault if you like.</p></div>
+      <span class="status paused">Retired</span></header>
     <dl class="vault-stats">
-      <div><dt>OKB bought</dt><dd class="num">${okb(d.bought)}</dd></div>
-      <div><dt>Average price</dt><dd class="num">${avg ? P(avg) : '—'}</dd></div>
       <div><dt>USDT0 left</dt><dd class="num">${usd(d.balance)}</dd></div>
-      <div><dt>Buys</dt><dd class="num">${d.buys}</dd></div>
+      <div><dt>OKB bought</dt><dd class="num">${okb(d.bought)}</dd></div>
     </dl>
-    ${d.balance === 0n ? '<p class="empty-note">This vault is empty. Add USDT0 to start buying.</p>' : ''}
-    <div class="actions">
-      <button class="btn primary sm" data-a="vadd" ${busy}>Add USDT0</button>
-      <button class="btn quiet sm" data-a="${d.paused ? 'vresume' : 'vpause'}" ${busy}>${d.paused ? 'Resume' : 'Pause'}</button>
-      <button class="btn quiet sm" data-a="vwithdraw" ${busy}>Withdraw all</button>
-    </div>
-    <p class="fine">Vault <span class="hex">${esc(short(d.address))}</span> <button type="button" class="linkbtn" data-a="copyAddr" data-addr="${d.address}">${S.copiedAddr === d.address ? 'Copied' : 'Copy address'}</button> (${link(d.address, 'address', 'OKLink')}) · OKB to ${link(d.savings)}</p>
+    <div class="actions"><button class="btn primary sm" data-a="vwithdraw" ${busy}>Withdraw all</button></div>
+    <p class="fine">Vault <span class="hex">${esc(short(d.address))}</span> (${link(d.address, 'address', 'OKLink')}) · goes to your connected wallet</p>
   </article>`;
 }
 function pageVaults() {
   if (!S.account) return `<section class="wrap block narrow"><h1 class="pg">My vaults</h1><div class="empty"><p>Connect the wallet that owns your vaults.</p><button class="btn primary" data-a="connect">Connect wallet</button></div></section>`;
-  const none = !S.v1.length && !S.v2.length;
+  const none = !S.v1.some((d) => d.balance > 0n) && !S.v2.length;
   return `<section class="wrap block"><div class="row between"><h1 class="pg">My vaults</h1><span class="row gap"><a class="btn primary sm" href="#/create">New vault</a><button class="btn quiet sm" data-a="refresh">${S.loading ? 'Loading…' : 'Refresh'}</button></span></div>
     ${errBox()}
     ${none ? (S.loading ? '<p class="muted">Loading…</p>' : `<div class="empty"><p>No vault yet. It takes one transaction to create one.</p><a class="btn primary" href="#/create">Create a vault</a></div>`) : ''}
     ${S.v2.map(vaultCard2).join('')}
-    ${S.v1.length ? `<h2 class="sub">Classic vaults</h2>${S.v1.map(vaultCard1).join('')}` : ''}
+    ${S.v1.some((d) => d.balance > 0n) ? `<h2 class="sub">Retired vaults</h2>${S.v1.filter((d) => d.balance > 0n).map(vaultCard1).join('')}` : ''}
     ${S.txs.length ? `<p class="fine">Last action: ${esc(S.txs[0].label)}, ${esc(S.txs[0].state)}. ${link(S.txs[0].hash, 'tx')}</p>` : ''}</section>`;
 }
 
@@ -580,7 +573,7 @@ function pageChip() {
       <li>How jumpy the market is: the gap between the live price and the 30-minute average, in 4 steps.</li>
       <li>The owner's strategy: steady, dips/rises only, smart or ladder.</li></ul></div>
     <div><h2>Checked, not trusted</h2><p>The netlist was checked against the written rules for all 65,536 possible inputs before tape-out, then again against the live processor. The vault still enforces every money rule in Solidity too, so even a wrong answer from a chip could not exceed your limits or send funds anywhere else.</p>
-      <p>Classic vaults use safety circuit #${C.circuitId} (13 NAND gates), which checks the same 7 safety facts.</p>
+      <p>Latch's first chip, safety circuit #${C.circuitId} (13 NAND gates), ran the earlier classic vaults. Those are retired; every vault now uses circuit #${CID2}.</p>
       <p><a href="${C.repo}/tree/main/circuits" target="_blank" rel="noopener">Read the circuit source and its checks</a></p></div>
   </section>`;
 }
@@ -802,7 +795,8 @@ function pageActivity() {
     </dl>
     <h2 class="sub">Latest trades on X Layer</h2>
     ${S.feed == null ? '<p class="muted">Loading trades from the chain…</p>' : S.feed.length ? feedList(S.feed) : '<p class="muted">No trades yet.</p>'}
-    <p class="fine">Read live from the chain. Contracts: ${HAS2 ? link(C.factory2, 'address', 'vault factory') + ' · ' : ''}${link(C.factory, 'address', 'classic factory')} · ${link(C.processor, 'address', 'TapeOut processor')}</p></section>`;
+    ${n && n.classic.trades > 0n ? `<p class="fine">Not counted above: ${n.classic.trades} earlier ${n.classic.trades === 1n ? 'trade' : 'trades'} (${usd(n.classic.usdtIn)} USDT0 for ${okb(n.classic.okb, 4)} OKB) from Latch's retired classic vault, which used safety circuit #${C.circuitId} (${link(C.factory, 'address', 'classic factory')}).</p>` : ''}
+    <p class="fine">Read live from the chain. Contracts: ${link(C.factory2, 'address', 'vault factory')} · ${link(C.processor, 'address', 'TapeOut processor')}</p></section>`;
 }
 
 /* ---------- Safety ---------- */
@@ -933,7 +927,7 @@ function render() {
   const focus = document.activeElement?.id;
   const page = { home: pageHome, demo: pageDemo, try: pageTry, create: pageCreate, vaults: pageVaults, chip: pageChip, activity: pageActivity, agents: pageAgents, safety: pageSafety }[S.page] || pageHome;
   app.innerHTML = header() + `<main id="main">${mobileHelp()}${S.note ? `<p class="wrap note" role="status">${esc(S.note)}</p>` : ''}${page()}</main>
-    <footer class="wrap foot"><span>${C.onchain ? 'You are on the on-chain copy of Latch, served from X Layer (DeWEB). ' : ''}Latch runs on X Layer. Each vault trade is sized by TapeOut circuit #${CID2}${C.circuitId ? ` (older classic vaults are checked by circuit #${C.circuitId})` : ''}.${!C.onchain && C.deweb ? ` Also on chain: <a href="${esc(C.deweb.url)}" target="_blank" rel="noopener">${esc(C.deweb.name)}</a>.` : ''}</span><span>${HAS2 ? link(C.factory2, 'address', 'Vault factory') + ' · ' : ''}<a href="${C.repo}" target="_blank" rel="noopener">GitHub</a></span><span class="indep">Independent project on X Layer. Not affiliated with OKX.</span></footer>` + dialogView() + pickerView();
+    <footer class="wrap foot"><span>${C.onchain ? 'You are on the on-chain copy of Latch, served from X Layer (DeWEB). ' : ''}Latch runs on X Layer. Every vault trade is sized by TapeOut circuit #${CID2}.${!C.onchain && C.deweb ? ` Also on chain: <a href="${esc(C.deweb.url)}" target="_blank" rel="noopener">${esc(C.deweb.name)}</a>.` : ''}</span><span>${HAS2 ? link(C.factory2, 'address', 'Vault factory') + ' · ' : ''}<a href="${C.repo}" target="_blank" rel="noopener">GitHub</a></span><span class="indep">Independent project on X Layer. Not affiliated with OKX.</span></footer>` + dialogView() + pickerView();
   if (focus) document.getElementById(focus)?.focus();
   if (S.dialog && !focus) document.querySelector('.sheet input, .sheet select')?.focus();
 }
@@ -1171,7 +1165,7 @@ async function act(a, el) {
     case 'vwithdraw': {
       const what = d.version === 2 ? amt(d.balance, d.dir) : usd(d.balance) + ' USDT0';
       return openDialog({ kind: 'withdraw', d, title: 'Withdraw everything', ok: 'Withdraw all', danger: true,
-        text: `${esc(what)} goes back to your wallet ${esc(short(S.account))}. Pause first if you also want trading to stop.` });
+        text: `${esc(what)} goes back to your wallet ${esc(short(S.account))}.${d.version === 2 ? ' Pause first if you also want trading to stop.' : ''}` });
     }
     case 'closeDialog': S.dialog = null; return render();
     case 'pick': return choose(el.dataset.id);
