@@ -6,6 +6,10 @@
   "observability": { "enabled": true },
   // Every minute. Each vault's own on-chain rules decide whether a buy is allowed.
   "triggers": { "crons": ["* * * * *", "*/2 * * * *"] },
+  // Public address: https://agent.okblatch.xyz (Cloudflare creates the DNS record on deploy).
+  // The old *.workers.dev address is switched off, so there is one address for judges and users.
+  "routes": [{ "pattern": "agent.okblatch.xyz", "custom_domain": true }],
+  "workers_dev": false,
   // Trade history recorded by the bot (GET /trades). Read-only data; anyone can re-check each tx on OKLink.
   "kv_namespaces": [{ "binding": "TRADES", "id": "53c81bd92ac2455eb1aef438b8758327" }],
   "vars": {
