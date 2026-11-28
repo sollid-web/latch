@@ -32,7 +32,7 @@ const out = JSON.parse(solc.compile(JSON.stringify({
 for (const e of out.errors || []) if (e.severity === 'error') { console.error(e.formattedMessage); process.exit(1); }
 const art = (f, c) => ({ abi: out.contracts[f][c].abi, bytecode: '0x' + out.contracts[f][c].evm.bytecode.object });
 const Vault = art('LatchVault.sol', 'LatchVault'), Fac = art('LatchFactory2.sol', 'LatchFactory2');
-const ERC = art('Helpers.sol', 'TestERC20'), Proc = art('Helpers.sol', 'NetlistProcessor'), Driver = art('Helpers.sol', 'PoolDriver');
+const ERC = art('Helpers.sol', 'TestERC20'), Proc = art('Helpers.sol', 'NetlistProcessor'), Driver = art('Helpers.sol', 'PoolDriver'), Yes = art('Helpers.sol', 'YesProcessor');
 const Factory = uni('v3-core/artifacts/contracts/UniswapV3Factory.sol/UniswapV3Factory.json');
 const Pool = uni('v3-core/artifacts/contracts/UniswapV3Pool.sol/UniswapV3Pool.json');
 const Router = uni('swap-router-contracts/artifacts/contracts/SwapRouter02.sol/SwapRouter02.json');
@@ -66,15 +66,19 @@ async function tx(w, address, abi, functionName, args = []) {
 }
 const read = (address, abi, functionName, args = [], account) => pub.readContract({ address, abi, functionName, args, account });
 const ALL = [...Vault.abi, ...Fac.abi, ...Router.abi];
+let lastArgs = null; // the arguments of the last decoded custom error (e.g. ChipSaysNo's 16 inputs)
 async function why(w, address, abi, functionName, args = []) {
+  lastArgs = null;
   try { await pub.simulateContract({ account: w.account, address, abi, functionName, args }); return 'OK'; } catch (e) {
-    if (e?.cause?.data?.errorName) return e.cause.data.errorName;
+    if (e?.cause?.data?.errorName) { lastArgs = e.cause.data.args || null; return e.cause.data.errorName; }
     const data = e?.cause?.raw || e?.cause?.cause?.data || e?.data;
-    if (typeof data === 'string' && data.startsWith('0x')) { try { return decodeErrorResult({ abi: ALL, data }).errorName; } catch { /* */ } }
+    if (typeof data === 'string' && data.startsWith('0x')) { try { const d = decodeErrorResult({ abi: ALL, data }); lastArgs = d.args || null; return d.errorName; } catch { /* */ } }
     return (e.shortMessage || e.message).split('\n')[0];
   }
 }
 let failures = 0;
+// "the chip said no, and the fact with this bit was failing in the inputs it was given"
+const chipNo = async (w, v, bit) => { const n = await why(w, v, Vault.abi, 'tick'); const x = lastArgs ? Number(lastArgs[0]) : -1; return { ok: n === 'ChipSaysNo' && x >= 0 && (x & bit) === (bit === 1 ? 1 : 0), got: `${n} inputs=0x${x.toString(16)}` }; };
 const check = (name, cond, detail) => { console.log((cond ? 'PASS ' : 'FAIL ') + name + (cond ? '' : '  → ' + String(detail))); if (!cond) failures++; };
 
 try {
@@ -145,7 +149,8 @@ try {
   let ev = tradedIn(r);
   check('tick trades exactly what preview said, OKB lands in savings', ev && ev.amountIn === 6n * U && ev.multiplier === 3 && (await okbOf(SAV)) > o0, JSON.stringify(ev, (k, v) => typeof v === 'bigint' ? v.toString() : v));
   check('fee 1% to treasury', (await usdOf(treasury.address)) === 60_000n);
-  check('spacing: second trade within the hour refused', (await why(bw, smart, Vault.abi, 'tick')) === 'TooSoon');
+  let cn = await chipNo(bw, smart, 32);
+  check('spacing: second trade within the hour refused by the chip (spacing fact, bit 5, off)', cn.ok, cn.got);
   check('stranger cannot trade', (await why(sw, smart, Vault.abi, 'tick')) === 'NotKeeper');
 
   /* ---- 2. jumpy market: smart drops to 1x; very jumpy: smart pauses ---- */
@@ -158,7 +163,8 @@ try {
   check('very jumpy (~0.8%): smart pauses (amount 0)', p[2] === 0n, `k=${p[1]} amount=${p[2]}`);
   check('very jumpy: tick refused by the chip', (await why(bw, smart, Vault.abi, 'tick')) === 'ChipSaysNo');
   await moveTo(80 * 1.015); // ~150 ticks → beyond the hard 1% stability rule
-  check('beyond 1%: hard stability rule refuses before the chip', (await why(bw, smart, Vault.abi, 'tick')) === 'PriceUnstable');
+  cn = await chipNo(bw, smart, 8);
+  check('beyond 1%: refused by the chip (price-stable fact, bit 3, off)', cn.ok, cn.got);
   // review M-1: trending market, spot ~0.9% against a BUY (inside the 1% limit): preview yes ⇒ tick succeeds
   const trend = await create(uw, { direction: 0, mode: 0, savings: SAV, base: 2n * U, perTx: 2n * U, daily: 4n * U, ref: 80n * U, limit: 100n * U, interval: 0n });
   await tx(uw, usdt, ERC.abi, 'transfer', [trend, 5n * U]);
@@ -194,14 +200,16 @@ try {
   await tx(bw, plain, Vault.abi, 'tick'); await tx(bw, plain, Vault.abi, 'tick');
   p = await read(plain, Vault.abi, 'preview', [bot.address]);
   check('plain DCA: daily limit reached after 2 buys → preview 0', p[2] === 0n);
-  check('plain DCA: 3rd buy same day refused early and cheaply (before the chip)', (await why(bw, plain, Vault.abi, 'tick')) === 'OverCap');
+  cn = await chipNo(bw, plain, 32);
+  check('plain DCA: 3rd buy same day refused by the chip (daily-limit fact, bit 5, off)', cn.ok, cn.got);
   check('caps cannot be raised', (await why(uw, plain, Vault.abi, 'setStrategy', [1n * U, 2n * U, 2n * U, 80n * U, 90n * U, 0n, 0])) === 'CapRaised');
   check('keeper cannot change the strategy', (await why(bw, plain, Vault.abi, 'setStrategy', [1n * U, 1n * U, 2n * U, 80n * U, 1000n * U, 0n, 0])) === 'NotOwner');
 
   /* ---- 6. price limit + worst-fill rule ---- */
   const tight = await create(uw, { direction: 0, mode: 0, savings: SAV, base: 1n * U, perTx: 1n * U, daily: 3n * U, ref: 80n * U, limit: 79n * U, interval: 0n });
   await tx(uw, usdt, ERC.abi, 'transfer', [tight, 5n * U]);
-  check('BUY above the limit price refused', (await why(bw, tight, Vault.abi, 'tick')) === 'PriceOutside');
+  cn = await chipNo(bw, tight, 8);
+  check('BUY above the limit price refused by the chip (price fact, bit 3, off)', cn.ok, cn.got);
   await tx(uw, tight, Vault.abi, 'setStrategy', [1n * U, 1n * U, 3n * U, 80n * U, 80_200_000n, 0n, 0]);
   p = await read(tight, Vault.abi, 'preview', [bot.address]);
   check('average under the limit but worst fill above it: preview 0, bit 3 off', p[2] === 0n && (p[0] & 8) === 0, `in=0x${p[0].toString(16)}`);
@@ -220,7 +228,36 @@ try {
   await tx(uw, tp, Vault.abi, 'setStrategy', [2n * 10n ** 16n, 6n * 10n ** 16n, 10n ** 18n, 10n ** 30n, 75n * U, 0n, 0]);
   check('fee tier cannot be gamed with a huge reference price (still 1%)', (await read(tp, Vault.abi, 'feeBpsNow')) === 100n);
   await tx(uw, tp, Vault.abi, 'setStrategy', [2n * 10n ** 16n, 6n * 10n ** 16n, 10n ** 18n, 70n * U, 85n * U, 0n, 2]);
-  check('take profit below the floor price refused', (await why(bw, tp, Vault.abi, 'tick')) === 'PriceOutside');
+  cn = await chipNo(bw, tp, 8);
+  check('take profit below the floor price refused by the chip (price fact, bit 3, off)', cn.ok, cn.got);
+
+  /* ---- 7b. option B: the chip decides on the real facts; Solidity is only a second lock ---- */
+  await tx(uw, lad, Vault.abi, 'setPaused', [true]);
+  cn = await chipNo(bw, lad, 1);
+  check('paused vault: refused by the chip itself (paused fact, bit 0, on)', cn.ok, cn.got);
+  p = await read(lad, Vault.abi, 'preview', [bot.address]);
+  check('paused vault: preview shows the real inputs (bit 0 on) and no trade', (Number(p[0]) & 1) === 1 && p[2] === 0n, `in=0x${p[0].toString(16)}`);
+  await tx(uw, lad, Vault.abi, 'setPaused', [false]);
+  const thin = await create(uw, { direction: 0, mode: 0, savings: SAV, base: 1n * U, perTx: 1n * U, daily: 3n * U, ref: 80n * U, limit: 100n * U, interval: 0n });
+  await tx(uw, usdt, ERC.abi, 'transfer', [thin, 1n * U]); // exactly the minimum: the 1% fee cannot be paid on top
+  cn = await chipNo(bw, thin, 16); // it can afford only 0.99 with the fee, so the size fact (at least the minimum) fails
+  check('vault holding exactly the minimum: refused by the chip (size fact, bit 4, off: affordable 0.99 < 1 minimum)', cn.ok, cn.got);
+  { // a broken processor that says "yes, 3x" to everything: the second lock must stop every unsafe trade
+    const yes = await deploy(Yes);
+    const facY = await deploy(Fac, [{ processor: yes, circuitId: 2n, router, pool, quoteToken: usdt, baseToken: wokb, treasury: treasury.address,
+      hostedKeeper: bot.address, twapWindow: 1800, slippageBps: 100n, minBuy: 1n * U, minSell: 10n ** 16n }]);
+    await tx(uw, facY, Fac.abi, 'createVault', [0, 0, SAV, 1n * U, 3n * U, 9n * U, 80n * U, 100n * U, 0n, Z]);
+    const vy = (await read(facY, Fac.abi, 'vaultsOf', [user.address])).at(-1);
+    await tx(uw, usdt, ERC.abi, 'transfer', [vy, 20n * U]);
+    await tx(uw, vy, Vault.abi, 'setPaused', [true]);
+    let n = await why(bw, vy, Vault.abi, 'tick');
+    check('lying chip says yes to a paused vault → second lock refuses with Backstop (paused fact in the inputs)', n === 'Backstop' && (Number(lastArgs?.[0]) & 1) === 1, `${n} ${lastArgs}`);
+    await tx(uw, vy, Vault.abi, 'setPaused', [false]);
+    await tx(uw, vy, Vault.abi, 'setStrategy', [1n * U, 3n * U, 9n * U, 80n * U, 70n * U, 0n, 0]); // ceiling under the price
+    n = await why(bw, vy, Vault.abi, 'tick');
+    check('lying chip says yes above the ceiling → Backstop (price fact off)', n === 'Backstop' && (Number(lastArgs?.[0]) & 8) === 0, `${n} ${lastArgs}`);
+    check('stranger still refused first, before any chip call (NotKeeper)', (await why(sw, vy, Vault.abi, 'tick')) === 'NotKeeper');
+  }
 
   /* ---- 8. guardian, withdraw, factory rules ---- */
   await tx(aw, fac, Fac.abi, 'setRevoked', [bot.address, true]);
@@ -239,7 +276,7 @@ try {
   check('factory: buy below the 1 USDT0 minimum refused', (await why(uw, fac, Fac.abi, 'createVault', [0, 0, SAV, 500_000n, 1n * U, 1n * U, 80n * U, 90n * U, 0n, Z])) === 'OverCap');
   check('factory: per-trade below base refused', (await why(uw, fac, Fac.abi, 'createVault', [0, 0, SAV, 2n * U, 1n * U, 3n * U, 80n * U, 90n * U, 0n, Z])) === 'OverCap');
   check('factory: bad mode refused', (await why(uw, fac, Fac.abi, 'createVault', [0, 4, SAV, 1n * U, 1n * U, 1n * U, 80n * U, 90n * U, 0n, Z])) === 'BadParam');
-  check('factory: count + list', (await read(fac, Fac.abi, 'vaultCount')) === 7n && (await read(fac, Fac.abi, 'vaultsPage', [0n, 10n])).length === 7);
+  check('factory: count + list', (await read(fac, Fac.abi, 'vaultCount')) === 8n && (await read(fac, Fac.abi, 'vaultsPage', [0n, 10n])).length === 8);
 
   /* ---- 9. the chip agrees with the spec on sample inputs ---- */
   const viaVault = async (x) => read(smart, Vault.abi, 'chip', [x]);

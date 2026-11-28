@@ -98,6 +98,14 @@ interface IERC20Like {
 }
 
 /// Adds liquidity and moves the price on a real Uniswap V3 pool (test only).
+/// @dev Test only: a broken processor that answers "allow, 3x" to every input, to prove the vault's second lock
+///      (Backstop) stops a trade when the chip says yes although a safety fact failed.
+contract YesProcessor {
+    function eval(uint256, bytes calldata) external pure returns (bytes memory) {
+        return hex"07";
+    }
+}
+
 contract PoolDriver {
     function addLiquidity(address pool, int24 lo, int24 hi, uint128 amount) external {
         IPoolLike(pool).mint(address(this), lo, hi, amount, abi.encode(msg.sender));

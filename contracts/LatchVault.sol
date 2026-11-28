@@ -186,6 +186,8 @@ contract LatchVault {
     error PriceUnstable();
     error TooSoon(uint256 nextAt);
     error ChipSaysNo(uint16 inputs);
+    /// @dev Second lock: the chip said yes although a safety fact failed (the exhaustive check says it cannot).
+    error Backstop(uint16 inputs);
     error BadEval();
     error SwapShort(uint256 got, uint256 minOut);
     error SwapAccounting();
@@ -345,29 +347,31 @@ contract LatchVault {
 
     // ----------------------------------------------------------------- keeper
 
-    /// @notice Trade now if the chip allows. The size is decided on chain: baseAmount x k, capped.
-    /// @dev Balances are read before and compared after the external calls on purpose (measured
-    ///      deltas, not return values). nonReentrant guards everything; all targets are pinned.
+    /// @notice Trade now if the chip allows. The chip decides on the real facts, and the size: baseAmount x k, capped.
+    /// @dev Order: who may call → the chip's answer on the real 16 inputs → the same rules again in Solidity as a
+    ///      second lock (they never fire unless the circuit were wrong) → the swap. Balances are read before and
+    ///      compared after the external calls on purpose (measured deltas). nonReentrant guards everything; all
+    ///      targets are pinned.
     // slither-disable-next-line reentrancy-balance,reentrancy-benign,reentrancy-events,cyclomatic-complexity
     function tick() external nonReentrant {
         if (msg.sender != keeper || _revoked(msg.sender)) revert NotKeeper();
-        if (paused) revert Paused();
-        if (!_spacedOk()) revert TooSoon(lastTradeAt + minInterval);
-        // cheap checks first, so an emptied or maxed-out vault costs the bot as little as possible
-        if (IERC20V(tokenIn).balanceOf(address(this)) < minAmount) revert Underfunded();
-        if (_spentToday() + minAmount > dailyCap) revert OverCap();
 
         int24 t = _twapTick();
         uint256 price = _priceAt(t);
-        if (direction == BUY ? price > limitPrice : price < limitPrice) revert PriceOutside(price, limitPrice);
         int24 spot = _spotTick();
-        if (_absDiff(spot, t) > uint256(int256(MAX_TICK_DEVIATION))) revert PriceUnstable();
-
         (uint16 inputs, uint8 k, uint256 amount, uint256 fee, uint256 minOut) = _plan(msg.sender, t, spot);
         // slither-disable-next-line incorrect-equality (0 = the chip said no)
-        if (amount == 0) revert ChipSaysNo(inputs);
+        if (amount == 0) {
+            if ((inputs & 0x7f) != 0x7e && k > 0) revert Backstop(inputs);
+            revert ChipSaysNo(inputs);
+        }
+
+        // Second lock, independent of the circuit: the same rules the chip just checked.
+        if (paused) revert Paused();
+        if (!_spacedOk()) revert TooSoon(lastTradeAt + minInterval);
+        if (direction == BUY ? price > limitPrice : price < limitPrice) revert PriceOutside(price, limitPrice);
+        if (_absDiff(spot, t) > uint256(int256(MAX_TICK_DEVIATION))) revert PriceUnstable();
         if (amount < minAmount || amount > perTxCap || _spentToday() + amount > dailyCap) revert OverCap();
-        // hard rule, independent of the circuit: the worst accepted fill respects the owner's limit
         // slither-disable-next-line incorrect-equality (0 = no quote)
         if (minOut == 0 || !_fillOk(amount, minOut)) revert PriceOutside(price, limitPrice);
 
@@ -461,17 +465,21 @@ contract LatchVault {
         returns (uint16 inputs, uint8 k, uint256 amount, uint256 fee, uint256 minOut)
     {
         uint16 base = _market(t, spot);
-        // Candidate size: k from the chip assuming the size-dependent facts pass, then verify them.
+        // The size-dependent facts need a size, and the size needs the chip: first ask assuming they pass.
         (bool allowGuess, uint8 kGuess) = _chip(base | 0x7e);
         (amount, fee) = _size(kGuess);
         uint16 s;
         (s, minOut) = _safety(caller, t, spot, amount, fee);
         inputs = base | s;
 
-        // One chip call per trade: if every safety fact holds, the inputs are exactly the ones already asked
-        // about. If any fact fails, the circuit's answer is "no" for every such input (verified exhaustively),
-        // so there is nothing to ask.
-        if (inputs != (base | 0x7e)) return (inputs, 0, 0, 0, 0);
+        // The chip always answers the real facts. If every safety fact holds, the inputs are exactly the ones
+        // just asked about, so that answer stands. If any fact fails, ask the chip again with the real facts:
+        // its answer is the decision (and is "no" for every such input, verified exhaustively; tick() treats a
+        // "yes" here as a Backstop).
+        if (inputs != (base | 0x7e)) {
+            (, k) = _chip(inputs);
+            return (inputs, k, 0, 0, 0);
+        }
         // slither-disable-next-line incorrect-equality (k = 0 means "no trade")
         if (!allowGuess || kGuess == 0) return (inputs, kGuess, 0, 0, 0);
         k = kGuess;
