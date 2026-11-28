@@ -12,7 +12,7 @@
   "processor": "0x3728a5dfE596F6bF7309cA911e61ecaC9b0b6813",
   "circuitId": 1,
   "repo": "https://github.com/sollid-web/latch",
-  "factory2": "0x9C647a631fe59813c430D03330C3A4Da21df6428",
+  "factory2": "0x6950d27b335c88995F125B9f5Fe6F9e0b11B74d9",
   "circuit2Id": 2,
   "deweb": {
     "name": "2.2.435.tape",
@@ -22,7 +22,9 @@
   },
   "wcProjectId": "c23e291f18c0545d8d61a3bfecf457e6",
   "keeperUrl": "https://agent.okblatch.xyz",
-  "depositor": "0x948ea5060786167f1d9f7fdfbF3301c59893E3D4",
+  "depositor": "0xfCa40B1336959B68047330e471424f9b1b90e646",
   "npm": "https://www.npmjs.com/package/latch-xlayer",
-  "iconUrl": "https://raw.githubusercontent.com/sollid-web/latch/main/web/icon.png"
+  "iconUrl": "https://raw.githubusercontent.com/sollid-web/latch/main/web/icon.png",
+  "factory2Old": "0x9C647a631fe59813c430D03330C3A4Da21df6428",
+  "depositorOld": "0x948ea5060786167f1d9f7fdfbF3301c59893E3D4"
 }

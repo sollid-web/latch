@@ -3,7 +3,11 @@
   "pool": "0xe3BE6A0137f1b0602Fc1a4841686f43B340a5082",
   "chainId": 196,
   "deployedAt": "2026-11-21T22:20:51.588662Z",
-  "LatchFactory2": "0x9C647a631fe59813c430D03330C3A4Da21df6428",
+  "LatchFactory2": "0x6950d27b335c88995F125B9f5Fe6F9e0b11B74d9",
   "circuit2Id": 2,
-  "v2DeployedAt": "2026-11-24T17:29:48.884246Z"
+  "v2DeployedAt": "2026-11-24T17:29:48.884246Z",
+  "LatchDeposit": "0xfCa40B1336959B68047330e471424f9b1b90e646",
+  "LatchFactory2Old": "0x9C647a631fe59813c430D03330C3A4Da21df6428",
+  "LatchDepositOld": "0x948ea5060786167f1d9f7fdfbF3301c59893E3D4",
+  "optionBDeployedAt": "2026-11-28T20:11:56.409495+00:00"
 }
