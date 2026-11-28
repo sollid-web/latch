@@ -157,15 +157,15 @@ All of it. The repository started on 2026-11-03 and has 129 commits since:
   - refuses to trade when Uniswap disagrees with the exchanges
   - simulates before sending
   - records every Latch trade for the full history (`/trades`), pacing itself under the public RPC's rate limit
-  - 45 tests
+  - 46 tests
 - **Website (https://okblatch.xyz):**
   - nine pages: Home, Demo, Try it, Create, My vaults, The chip, Activity, Agents, Safety
   - **Demo mode:** the whole journey with play money and no wallet, using the live OKB price and the real circuit #2 netlist
   - a wallet picker: browser extensions, WalletConnect QR for any phone wallet, and the OKX Wallet app via OKX's official connect library
   - step-by-step funding help, copy-address buttons, and drafts that survive the phone reloading the page
-  - 62 browser checks
+  - 64 browser checks
   - an on-chain DeWEB copy
-- **AI-agent tool:** the `latch` CLI (published on npm as `latch-xlayer`) and skill for the OKX Agentic Wallet, 31 checks; mainnet vaults created by an Agentic Wallet, including one by GitHub Copilot from the skill alone
+- **AI-agent tool:** the `latch` CLI (published on npm as `latch-xlayer`) and skill for the OKX Agentic Wallet, 36 checks; mainnet vaults created by an Agentic Wallet, including one by GitHub Copilot from the skill alone
 
 ### Traction (honest)
 

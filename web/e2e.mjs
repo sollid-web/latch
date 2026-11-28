@@ -173,6 +173,24 @@ ok('My vaults: no retired section when the owner has no classic vault with money
   const bal = BigInt(await node('eth_call', [{ to: cfg.usdt, data: '0x70a08231' + w(classic) }, 'latest']));
   ok('withdrawing a retired vault empties it and the card disappears', bal === 0n && !(await page.locator('.vault[data-ver="1"]').count()), { bal: String(bal) });
 }
+{ // option B: vaults on the earlier factory (chip asked with assumed facts) are retired the same way: Withdraw only.
+  const node = async (method, params) => (await (await fetch(cfg.rpc[0], { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }) })).json()).result;
+  const mined = async (h) => { for (let i = 0; i < 50 && !(await node('eth_getTransactionReceipt', [h])); i++) await page.waitForTimeout(100); };
+  const w = (a) => a.slice(2).toLowerCase().padStart(64, '0'), u = (n) => BigInt(n).toString(16).padStart(64, '0');
+  await mined(await node('eth_sendTransaction', [{ from: cfg.user, to: cfg.factory2Old, data: '0xd2430516' + u(0) + u(2) + w('0x000000000000000000000000000000000000dEaD') + u(1e6) + u(3e6) + u(6e6) + u(100e6) + u(120e6) + u(0) + w('0x0000000000000000000000000000000000000000') }]));
+  const list = await node('eth_call', [{ to: cfg.factory2Old, data: '0x6cc811f8' + w(cfg.user) }, 'latest']);
+  const old2 = '0x' + list.slice(-40);
+  await mined(await node('eth_sendTransaction', [{ from: cfg.user, to: cfg.usdt, data: '0xa9059cbb' + w(old2) + u(2e6) }]));
+  await page.click('main [data-a=refresh]'); await page.waitForTimeout(5000);
+  const sel = `.vault[data-retired="1"]`;
+  const card = await page.locator(sel).first().innerText().catch(() => '');
+  ok('earlier-version vault with money: shown as "Retired vault (earlier version)" with only Withdraw all', /Retired vault \(earlier version\)/.test(card) && /USDT0 left\s*\n?\s*2\.00/.test(card) && /Withdraw all/.test(card) && !/Add USDT0|Pause|Resume|Change strategy/.test(card), card.slice(0, 400));
+  await page.click(`${sel} [data-a=vwithdraw]`); await page.waitForTimeout(800);
+  await page.click('.sheet [type=submit]').catch(() => {});
+  await page.waitForFunction((q) => !document.querySelector(q), sel, { timeout: 15000 }).catch(() => {});
+  const bal = BigInt(await node('eth_call', [{ to: cfg.usdt, data: '0x70a08231' + w(old2) }, 'latest']));
+  ok('withdrawing an earlier-version vault empties it and the card disappears', bal === 0n && !(await page.locator(sel).count()), { bal: String(bal) });
+}
 await page.click('.vault[data-ver="2"] >> nth=0 >> summary >> nth=1'); await page.waitForTimeout(1500);
 ok('recent trades table shows 3×', /3×/.test(await page.evaluate(() => document.querySelector('.vault[data-ver="2"] .hist')?.innerText || '')));
 await page.screenshot({ path: shots + '/5-vaults.png', fullPage: true });

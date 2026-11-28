@@ -1,5 +1,5 @@
 > **Note (28 Nov 2026):** this pack covers **LatchRelay, which is retired** (kept for the record). The live contracts are
-> `LatchFactory2` + `LatchVault` (tests: `node audit/v2/vault.test.mjs`, 47 checks on Uniswap's real V3 code),
+> `LatchFactory2` + `LatchVault` (tests: `node audit/v2/vault.test.mjs`, 53 checks on Uniswap's real V3 code),
 > `LatchDeposit` (`node audit/deposit.test.mjs`) and the classic `LatchFactory`. See the README's Assurance row and
 > `INDEPENDENT_REVIEW.md` for the reviews of the current code.
 

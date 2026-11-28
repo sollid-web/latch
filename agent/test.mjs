@@ -12,7 +12,7 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const UI = process.env.UI_DIR || path.join(os.tmpdir(), 'latch-ui');
 const web = JSON.parse(fs.readFileSync(path.join(UI, 'web-local.json'), 'utf8'));
 const cfgFile = path.join(UI, 'latch-agent.json');
-fs.writeFileSync(cfgFile, JSON.stringify({ rpc: web.rpc[0], factory2: web.factory2, processor: web.processor, circuit2Id: web.circuit2Id, usdt: web.usdt, wokb: web.wokb, pool: web.pool, depositor: web.depositor }));
+fs.writeFileSync(cfgFile, JSON.stringify({ rpc: web.rpc[0], factory2: web.factory2, processor: web.processor, circuit2Id: web.circuit2Id, usdt: web.usdt, wokb: web.wokb, pool: web.pool, depositor: web.depositor, factory2Old: web.factory2Old }));
 const RPC = web.rpc[0];
 const AGENT = '0x00000000000000000000000000000000a9e17001'; // stand-in Agentic Wallet
 const SAVE = '0x00000000000000000000000000000000a9e17002';
@@ -108,6 +108,22 @@ r = latch('create', '--dir', 'buy', '--mode', 'smart', '--savings', SAVE, '--bas
 ok('create: a normal ceiling above today\'s price → no warning', r.transactions?.length === 1 && !r.warning, r);
 r = latch('status', '--vault', SAVE);
 ok('status: an address that is not a vault → plain "not a Latch vault", not a raw RPC error', /is not a Latch vault on X Layer/.test(r.error || ''), r);
+{ // option B: a vault on the earlier factory is retired: status says so, changes are refused, withdraw still works
+  const w = (a) => a.slice(2).toLowerCase().padStart(64, '0'), u = (n) => BigInt(n).toString(16).padStart(64, '0');
+  await sign({ to: web.factory2Old, inputData: '0xd2430516' + u(0) + u(2) + w(SAVE) + u(1e6) + u(3e6) + u(6e6) + u(100e6) + u(120e6) + u(0) + w('0x0000000000000000000000000000000000000000'), amt: '0' });
+  const vs = latch('vaults', '--owner', AGENT);
+  const old = vs.retired?.[0]?.vault;
+  ok('vaults: lists the earlier-version vault separately as retired', !!old && /withdraw only/.test(vs.retired[0].note), vs);
+  await sign({ to: web.usdt, inputData: erc(old, 2_000_000n), amt: '0' });
+  r = latch('status', '--vault', old);
+  ok('status: a retired vault says it no longer trades and only withdraw works', r.retired === true && /retired vault/.test(r.now?.why || '') && r.now.tradeNow === false, r);
+  r = latch('fund', '--vault', old, '--amount', '5');
+  ok('fund: refused on a retired vault, pointing to withdraw and create', /retired vault/.test(r.error || '') && /latch withdraw/.test(r.error || ''), r);
+  r = latch('withdraw', '--vault', old, '--to', AGENT);
+  ok('withdraw: still works on a retired vault', r.transactions?.length === 1 && await signAll(r.transactions), r);
+  const left = BigInt(await rpc('eth_call', [{ to: web.usdt, data: '0x70a08231' + old.slice(2).padStart(64, '0') }, 'latest']));
+  ok('retired vault holds exactly 0 USDT0 after withdraw (read on chain)', left === 0n, String(left));
+}
 r = latch('pause', '--vault', v2);
 ok('a stranger cannot pause someone else’s vault (refused at signing)', !(await sign(r.transactions[0], SAVE)), r);
 console.log(fails ? `\n${fails} FAILED` : '\nALL PASS');

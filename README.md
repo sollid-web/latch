@@ -24,7 +24,7 @@ withdraw, raise a limit, or send money anywhere but the owner's wallet.
 | **Usage, live** | [Activity](https://okblatch.xyz/#/activity): vaults, trades checked by a chip, OKB bought and profit taken, all read from chain. Full trade list, each with its tx hash: [latch-keeper.tapeguard.workers.dev/trades](https://latch-keeper.tapeguard.workers.dev/trades) |
 | **Deposit helper** | [`LatchDeposit` `0x948e…E3D4`](https://www.oklink.com/xlayer/address/0x948ea5060786167f1d9f7fdfbF3301c59893E3D4): behind the site's Add funds button (OKX Wallet refuses plain token transfers from websites on X Layer). Only moves the caller's own tokens, only into Latch vaults, only the vault's own token; holds nothing, no owner. Tests: `audit/deposit.test.mjs` (11 checks). |
 | **Verified source** | All three live contracts verified on [Sourcify](https://repo.sourcify.dev/196/0x9C647a631fe59813c430D03330C3A4Da21df6428) with an **exact match** (byte-for-byte, including metadata): LatchFactory2, the LatchVault template every vault clones, and the classic LatchFactory. All three are also verified on OKLink, X Layer's explorer. (v2 was rebuilt without via-IR on 24 November so OKLink could verify it; the earlier via-IR factory `0x4Af2…81b8` is retired.) |
-| **Assurance** | Circuit #2 checked on all 65,536 inputs, against the live processor too · 47 contract tests on Uniswap's real V3 code · Slither · three independent reviews with every finding answered ([audit/](audit/)) · mainnet-fork rehearsal before every mainnet step |
+| **Assurance** | Circuit #2 checked on all 65,536 inputs, against the live processor too · 53 contract tests on Uniswap's real V3 code · Slither · three independent reviews with every finding answered ([audit/](audit/)) · mainnet-fork rehearsal before every mainnet step |
 | **AI agents** | OKX Plugin Store skill [`latch-plugin`](plugin/latch-plugin) on OKX Agentic Wallet: an agent creates and manages vaults, or acts as a vault's own agent, signing with `onchainos wallet contract-call` |
 | **Built during the event** | All of it. First commit 2026-11-03. |
 
@@ -100,7 +100,7 @@ The skill then installs the `latch` tool once from npm ([`latch-xlayer`](https:/
 1. **"Buy OKB on dips for me":** a user's assistant sets up and manages a vault from their Agentic Wallet.
 2. **The Agentic Wallet as a vault's own agent:** gas-free on X Layer. Because the vault and the chip enforce every limit, a tricked or confused agent still can't trade more, more often or at a worse price than the owner allowed, and can't send funds anywhere else.
 
-**Live on mainnet:** an OKX Agentic Wallet created a Latch vault this way: [`0x367F…10b7`](https://www.oklink.com/x-layer/address/0x367F3EB73E6C5e7883Aa7D1db76Cb29C11E710b7). Also tested end to end on a local chain with Uniswap's real contract code (`agent/test.mjs`, 31 checks). Any other agent or script can do the same with `vault.preview(agent)` and `vault.tick()`.
+**Live on mainnet:** an OKX Agentic Wallet created a Latch vault this way: [`0x367F…10b7`](https://www.oklink.com/x-layer/address/0x367F3EB73E6C5e7883Aa7D1db76Cb29C11E710b7). Also tested end to end on a local chain with Uniswap's real contract code (`agent/test.mjs`, 36 checks). Any other agent or script can do the same with `vault.preview(agent)` and `vault.tick()`.
 
 ## Revenue model
 

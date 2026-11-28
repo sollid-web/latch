@@ -12,7 +12,7 @@ import { evalChip, pack, MODES, DEPTHS, depthWord, VOLS, SAFETY, curve, depthOf,
 const HAS2 = !!C.factory2;
 const CID2 = C.circuit2Id ?? 2;
 Object.assign(S, {
-  net: null, v1: [], v2: [], hist: {}, feed: null, loading: false, refreshing: false, feedBusy: false,
+  net: null, v1: [], v2: [], v2old: [], hist: {}, feed: null, loading: false, refreshing: false, feedBusy: false,
   c: null, dialog: null, mins: { buy: U6, sell: 10n ** 16n },
   x: { depth: 3, vol: 0, mode: 2, dir: 0, safety: SAFE, live: null }, // chip explorer input
   t: { dir: 0, mode: 2, base: '2', ref: '', limit: '', mkt: null, live: null } // Try it (no wallet)
@@ -61,11 +61,13 @@ async function readLive() {
 
 /** Network totals across every vault, v1 and v2 (read from chain). */
 async function readNetwork() {
+  let l3 = [];
   try {
     const [l1, l2] = await Promise.all([
       pub.readContract({ address: C.factory, abi: FACTORY1, functionName: 'vaultsPage', args: [0n, 300n] }).catch(() => []),
-      HAS2 ? pub.readContract({ address: C.factory2, abi: FACTORY2, functionName: 'vaultsPage', args: [0n, 300n] }).catch(() => []) : []
-    ]);
+      HAS2 ? pub.readContract({ address: C.factory2, abi: FACTORY2, functionName: 'vaultsPage', args: [0n, 300n] }).catch(() => []) : [],
+      C.factory2Old ? pub.readContract({ address: C.factory2Old, abi: FACTORY2, functionName: 'vaultsPage', args: [0n, 300n] }).catch(() => []) : []
+    ]).then(([a, b, c]) => { l3 = c; return [a, b]; });
     const r1 = await Promise.all(l1.map((v) => Promise.all(['totalBought', 'volumeSwept', 'buys', 'lastBuyAt']
       .map((f) => pub.readContract({ address: v, abi: VAULT1, functionName: f }))).catch(() => [0n, 0n, 0n, 0n])));
     const r2 = await Promise.all(l2.map((v) => Promise.all(['direction', 'totalOut', 'volumeIn', 'trades', 'lastTradeAt']
@@ -73,6 +75,10 @@ async function readNetwork() {
     // Classic vaults (circuit #1) are retired: totals count only today's vaults; the classic history is shown as one line.
     const n = { okb: 0n, usdtIn: 0n, profit: 0n, okbSold: 0n, trades: 0n, vaults: l2.length, buyVaults: 0, sellVaults: 0, classic: { trades: 0n, okb: 0n, usdtIn: 0n } };
     r1.forEach(([o, i, b]) => { n.classic.okb += o; n.classic.usdtIn += i; n.classic.trades += b; });
+    // the earlier v2 version is retired too: its trades (if any) join the same "not counted above" line
+    const r3 = await Promise.all(l3.map((v) => Promise.all(['direction', 'totalOut', 'volumeIn', 'trades']
+      .map((f) => pub.readContract({ address: v, abi: VAULT2, functionName: f }))).catch(() => [0, 0n, 0n, 0n])));
+    r3.forEach(([d, out, inn, t]) => { if (Number(d) === 0) { n.classic.okb += out; n.classic.usdtIn += inn; } n.classic.trades += t; });
     r2.forEach(([d, out, inn, t]) => {
       if (Number(d) === 0) { n.okb += out; n.usdtIn += inn; n.buyVaults++; } else { n.profit += out; n.okbSold += inn; n.sellVaults++; }
       n.trades += t;
@@ -110,15 +116,18 @@ async function readV2(v) {
 }
 
 async function readMine() {
-  if (!S.account) { S.v1 = []; S.v2 = []; return; }
+  if (!S.account) { S.v1 = []; S.v2 = []; S.v2old = []; return; }
   try {
     const owned = async (factory, fabi, vabi) => {
       const list = await pub.readContract({ address: factory, abi: fabi, functionName: 'vaultsOf', args: [S.account] });
       const owners = await Promise.all(list.map((v) => pub.readContract({ address: v, abi: vabi, functionName: 'owner' })));
       return list.filter((_, i) => owners[i].toLowerCase() === S.account.toLowerCase());
     };
-    const [o1, o2] = await Promise.all([owned(C.factory, FACTORY1, VAULT1).catch(() => []), HAS2 ? owned(C.factory2, FACTORY2, VAULT2) : []]);
-    [S.v1, S.v2] = await Promise.all([Promise.all(o1.map(readV1)), Promise.all(o2.map(readV2))]);
+    const [o1, o2, o3] = await Promise.all([owned(C.factory, FACTORY1, VAULT1).catch(() => []), HAS2 ? owned(C.factory2, FACTORY2, VAULT2) : [],
+      C.factory2Old ? owned(C.factory2Old, FACTORY2, VAULT2).catch(() => []) : []]);
+    // vaults of the previous vault version (before the chip decided on the real facts) are retired: Withdraw only
+    [S.v1, S.v2, S.v2old] = await Promise.all([Promise.all(o1.map(readV1)), Promise.all(o2.map(readV2)),
+      Promise.all(o3.map(async (v) => Object.assign(await readV2(v), { retired: true })))]);
     S.wallet = await Promise.all([C.usdt, C.wokb].map((t) => pub.readContract({ address: t, abi: ERC20, functionName: 'balanceOf', args: [S.account] }).catch(() => null)))
       .then(([u, w]) => ({ usdt: u, wokb: w }));
     S.wallet.okb = await pub.getBalance({ address: S.account }).catch(() => null);
@@ -150,7 +159,7 @@ async function loadTrades() {
   try {
     const [head, idx] = await Promise.all([pub.getBlock(), indexedTrades()]);
     const of = (v) => (idx || []).filter((t) => t.vault.toLowerCase() === v.toLowerCase());
-    for (const d of [...S.v2, ...S.v1]) {
+    for (const d of [...S.v2, ...S.v2old, ...S.v1]) {
       const last = d.version === 2 ? d.lastTradeAt : d.lastBuyAt;
       try { S.hist[d.address] = mergeTrades(of(d.address), await tradesOf(d.address, d.version, last, head)).slice(0, 50); }
       catch { S.hist[d.address] = idx ? mergeTrades(of(d.address)).slice(0, 50) : S.hist[d.address] === undefined ? null : S.hist[d.address]; }
@@ -543,14 +552,30 @@ function vaultCard1(d) {
     <p class="fine">Vault <span class="hex">${esc(short(d.address))}</span> (${link(d.address, 'address', 'OKLink')}) · goes to your connected wallet</p>
   </article>`;
 }
+/** Vaults of retired versions that still hold something: shown with Withdraw all only. */
+const retiredList = () => [...S.v2old.filter((d) => d.balance > 0n || d.stuck > 0n), ...S.v1.filter((d) => d.balance > 0n)];
+function vaultCardOld2(d) {
+  const busy = S.busy ? 'disabled' : '';
+  return `<article class="vault classic" data-v="${d.address}" data-ver="2" data-retired="1">
+    <header class="vault-head"><span class="vault-icon">${d.dir === 0 ? ICON.buy : ICON.sell}</span>
+      <div><h3>Retired vault (earlier version)</h3><p class="muted">Latch's vaults now let chip #${CID2} decide on the real safety facts. This vault is from the earlier version and no longer trades. Withdraw, then create a new vault if you like.</p></div>
+      <span class="status paused">Retired</span></header>
+    <dl class="vault-stats">
+      <div><dt>${d.dir === 0 ? 'USDT0' : 'WOKB'} left</dt><dd class="num">${d.dir === 0 ? usd(d.balance) : okb(d.balance, 4)}</dd></div>
+      ${d.stuck > 0n ? `<div><dt>${d.dir === 0 ? 'WOKB' : 'USDT0'} left</dt><dd class="num">${d.dir === 0 ? okb(d.stuck, 4) : usd(d.stuck)}</dd></div>` : ''}
+    </dl>
+    <div class="actions"><button class="btn primary sm" data-a="vwithdraw" ${busy}>Withdraw all</button></div>
+    <p class="fine">Vault <span class="hex">${esc(short(d.address))}</span> (${link(d.address, 'address', 'OKLink')}) · goes to your connected wallet</p>
+  </article>`;
+}
 function pageVaults() {
   if (!S.account) return `<section class="wrap block narrow"><h1 class="pg">My vaults</h1><div class="empty"><p>Connect the wallet that owns your vaults.</p><button class="btn primary" data-a="connect">Connect wallet</button></div></section>`;
-  const none = !S.v1.some((d) => d.balance > 0n) && !S.v2.length;
+  const none = !retiredList().length && !S.v2.length;
   return `<section class="wrap block"><div class="row between"><h1 class="pg">My vaults</h1><span class="row gap"><a class="btn primary sm" href="#/create">New vault</a><button class="btn quiet sm" data-a="refresh">${S.loading ? 'Loading…' : 'Refresh'}</button></span></div>
     ${errBox()}
     ${none ? (S.loading ? '<p class="muted">Loading…</p>' : `<div class="empty"><p>No vault yet. It takes one transaction to create one.</p><a class="btn primary" href="#/create">Create a vault</a></div>`) : ''}
     ${S.v2.map(vaultCard2).join('')}
-    ${S.v1.some((d) => d.balance > 0n) ? `<h2 class="sub">Retired vaults</h2>${S.v1.filter((d) => d.balance > 0n).map(vaultCard1).join('')}` : ''}
+    ${retiredList().length ? `<h2 class="sub">Retired vaults</h2>${retiredList().map((d) => (d.version === 1 ? vaultCard1(d) : vaultCardOld2(d))).join('')}` : ''}
     ${S.txs.length ? `<p class="fine">Last action: ${esc(S.txs[0].label)}, ${esc(S.txs[0].state)}. ${link(S.txs[0].hash, 'tx')}</p>` : ''}</section>`;
 }
 
@@ -795,7 +820,7 @@ function pageActivity() {
     </dl>
     <h2 class="sub">Latest trades on X Layer</h2>
     ${S.feed == null ? '<p class="muted">Loading trades from the chain…</p>' : S.feed.length ? feedList(S.feed) : '<p class="muted">No trades yet.</p>'}
-    ${n && n.classic.trades > 0n ? `<p class="fine">Not counted above: ${n.classic.trades} earlier ${n.classic.trades === 1n ? 'trade' : 'trades'} (${usd(n.classic.usdtIn)} USDT0 for ${okb(n.classic.okb, 4)} OKB) from Latch's retired classic vault, which used safety circuit #${C.circuitId} (${link(C.factory, 'address', 'classic factory')}).</p>` : ''}
+    ${n && n.classic.trades > 0n ? `<p class="fine">Not counted above: ${n.classic.trades} earlier ${n.classic.trades === 1n ? 'trade' : 'trades'} (${usd(n.classic.usdtIn)} USDT0 for ${okb(n.classic.okb, 4)} OKB) from Latch's retired earlier vaults (the first used safety circuit #${C.circuitId}: ${link(C.factory, 'address', 'classic factory')}${C.factory2Old ? `; the next, an earlier version of today's vault: ${link(C.factory2Old, 'address', 'earlier factory')}` : ''}).</p>` : ''}
     <p class="fine">Read live from the chain. Contracts: ${link(C.factory2, 'address', 'vault factory')} · ${link(C.processor, 'address', 'TapeOut processor')}</p></section>`;
 }
 
@@ -1030,14 +1055,14 @@ async function runDialog() {
 
 async function act(a, el) {
   const card = el.closest('[data-v]'); const v = card?.dataset.v;
-  const d = [...S.v2, ...S.v1].find((x) => x.address === v);
+  const d = [...S.v2, ...S.v2old, ...S.v1].find((x) => x.address === v);
   S.error = '';
   const c = S.c;
   if (a.startsWith('dm') && a !== 'dmShift' && demoAct(a, el)) return;
   switch (a) {
     case 'connect': return connect();
     case 'refresh': return refresh();
-    case 'disconnect': await disconnect(); S.v1 = []; S.v2 = []; S.dialog = null; render(); return refresh();
+    case 'disconnect': await disconnect(); S.v1 = []; S.v2 = []; S.v2old = []; S.dialog = null; render(); return refresh();
     case 'hideHelp': S.mobileHelp = false; return render();
     case 'copyAddr': {
       const addr = el.dataset.addr;
@@ -1165,7 +1190,7 @@ async function act(a, el) {
     case 'vwithdraw': {
       const what = d.version === 2 ? amt(d.balance, d.dir) : usd(d.balance) + ' USDT0';
       return openDialog({ kind: 'withdraw', d, title: 'Withdraw everything', ok: 'Withdraw all', danger: true,
-        text: `${esc(what)} goes back to your wallet ${esc(short(S.account))}.${d.version === 2 ? ' Pause first if you also want trading to stop.' : ''}` });
+        text: `${esc(what)} goes back to your wallet ${esc(short(S.account))}.${d.version === 2 && !d.retired ? ' Pause first if you also want trading to stop.' : ''}` });
     }
     case 'closeDialog': S.dialog = null; return render();
     case 'pick': return choose(el.dataset.id);

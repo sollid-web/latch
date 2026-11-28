@@ -84,8 +84,15 @@ export async function recordTrades(opts) {
   if (!kv) return { skipped: 'no TRADES KV binding' };
   const state = (await kv.get(KEY, 'json')) || { cursor: null, start: null, trades: [], savedAt: 0 };
   // vault lists: given by the caller, or read from the factories (only new entries each run)
-  let vaults1 = opts.vaults1, vaults2 = opts.vaults2;
+  let vaults1 = opts.vaults1, vaults2 = opts.vaults2, listsReset = false;
   if (!vaults1 || !vaults2) {
+    // A factory address changed (e.g. option B's new LatchFactory2): its vault list is a new list, so start it fresh.
+    // Without this, the new factory's first vaults would be skipped until it had more vaults than the old one.
+    const fs = [String(opts.factories?.[0] || '').toLowerCase(), String(opts.factories?.[1] || '').toLowerCase()];
+    if (state.f1 !== undefined && state.f1 !== fs[0]) { state.v1 = []; listsReset = true; }
+    if (state.f2 !== undefined && state.f2 !== fs[1]) { state.v2 = []; listsReset = true; }
+    if (state.f1 === undefined || state.f2 === undefined) listsReset = true; // first run with this field: save it
+    state.f1 = fs[0]; state.f2 = fs[1];
     state.v1 = state.v1 || []; state.v2 = state.v2 || [];
     for (const [f, key] of [[opts.factories?.[0], 'v1'], [opts.factories?.[1], 'v2']]) {
       if (!f) continue;
@@ -180,7 +187,7 @@ export async function recordTrades(opts) {
   if (state.trades.length > MAX_KEEP) state.trades.length = MAX_KEEP;
   const catchingUp = BigInt(state.cursor) < head - 5n;
   const due = (opts.now ?? Date.now()) - (state.savedAt || 0) > 30 * 60 * 1000;
-  return save(kv, state, found > 0 || catchingUp || due || !!state.error, found, opts.now);
+  return save(kv, state, found > 0 || catchingUp || due || listsReset || !!state.error, found, opts.now);
 }
 
 const FACT = parseAbi(['function vaultCount() view returns (uint256)', 'function vaults(uint256) view returns (address)']);

@@ -284,6 +284,15 @@ try {
     const got6 = await readTrades(kv6);
     check('recorder: a bundle the RPC always calls "over rate limit" → bundle shrinks (6 → ' + got6.windowsPerRequest + '), still finds every trade', refusedB > 0 && got6.windowsPerRequest <= 3 && got6.complete && got6.trades.length === real, { n, refusedB, got6: { ...got6, trades: got6.trades.length } });
     check('recorder: /trades says which endpoint last refused and why', /over rate limit/.test(got6.lastRateLimit || ''), got6.lastRateLimit);
+  // option B swaps in a new LatchFactory2: the recorder must start that factory's vault list fresh
+    const fac2n = await dep(Fac2, [{ processor: proc, circuitId: 2n, router, pool, quoteToken: usdt, baseToken: wokb, treasury: admin.address,
+      hostedKeeper: bot.address, twapWindow: 1800, slippageBps: 100n, minBuy: 1_000_000n, minSell: 10n ** 16n }]);
+    await tx(W(alice), fac2n, Fac2.abi, 'createVault', [0, 2, SAV2, 1n * U, 3n * U, 6n * U, 60n * U, 50n * U, 0n, Z]);
+    const nv = (await rd(fac2n, Fac2.abi, 'vaultsOf', [alice.address]))[0].toLowerCase();
+    const before = JSON.parse(kv6.m.get('trades.v1')).v2.length;
+    await recordTrades({ kv: kv6, rpc: RPC, factories: [fac, fac2n], windowSize: 6, minWindow: 6, perBatch: 6, requests: 2, parallel: 1, pauseMs: 0, since: '2000-01-01T00:00:00Z' });
+    const after = JSON.parse(kv6.m.get('trades.v1')).v2;
+    check('recorder: new vault factory → its vault list starts fresh (the new factory\'s first vault is watched)', before > 1 && after.length === 1 && after[0] === nv, { before, after });
   }
   check('recorder: no KV binding → skipped, never throws', (await recordTrades({ kv: null, rpc: RPC, factories: [fac] })).skipped);
   check('keeper: every RPC batch fits X Layer\'s limit of 10 calls (none refused with -32014)', batchesSeen > 0 && batchesRefused === 0 && biggestBatch <= 10, { batchesSeen, batchesRefused, biggestBatch });

@@ -130,12 +130,15 @@ async function askChip(input) {
 }
 
 /* ------------------------------------------------------------------ vault reads */
+const RETIRED = 'is a retired vault from the earlier version (before the chip decided on the real safety facts). It no longer trades: only `latch withdraw` works. Then create a new vault with `latch create`.';
+const notRetired = (v, r) => { if (r.retired) throw new UserError(`${v} ${RETIRED}`); };
 async function vaultInfo(v) {
-  if (!(await read(C.factory2, FACTORY2, 'isVault', [v]))) throw new UserError(`${v} is not a Latch vault on X Layer. Check the address: \`latch vaults --owner <wallet>\` lists a wallet's vaults.`);
+  const retired = !(await read(C.factory2, FACTORY2, 'isVault', [v])) && !!C.factory2Old && (await read(C.factory2Old, FACTORY2, 'isVault', [v]));
+  if (!retired && !(await read(C.factory2, FACTORY2, 'isVault', [v]))) throw new UserError(`${v} is not a Latch vault on X Layer. Check the address: \`latch vaults --owner <wallet>\` lists a wallet's vaults.`);
   const F = ['owner', 'keeper', 'savings', 'paused', 'direction', 'mode', 'tokenIn', 'tokenOut', 'baseAmount', 'perTxCap', 'dailyCap', 'refPrice', 'limitPrice',
     'minInterval', 'minAmount', 'nextTradeAt', 'spentTodayNow', 'volumeIn', 'totalOut', 'trades', 'feeBpsNow', 'twapPrice'];
   const r = Object.fromEntries(await Promise.all(F.map(async (f) => [f, await read(v, VAULT2, f)])));
-  r.dir = Number(r.direction); r.modeIx = Number(r.mode);
+  r.dir = Number(r.direction); r.modeIx = Number(r.mode); r.retired = retired;
   r.balance = await read(r.tokenIn, ERC20, 'balanceOf', [v]);
   r.leftover = await read(r.tokenOut, ERC20, 'balanceOf', [v]);
   return r;
@@ -199,10 +202,13 @@ async function run() {
     case 'vaults': {
       const owner = addr('owner', 'owner address');
       const list = await read(C.factory2, FACTORY2, 'vaultsOf', [owner]);
-      return out({ owner, vaults: await Promise.all(list.map(async (v) => summary(v, await vaultInfo(v)))) });
+      const old = C.factory2Old ? await read(C.factory2Old, FACTORY2, 'vaultsOf', [owner]) : [];
+      return out({ owner, vaults: await Promise.all(list.map(async (v) => summary(v, await vaultInfo(v)))),
+        retired: old.length ? await Promise.all(old.map(async (v) => { const r = await vaultInfo(v); return { vault: v, holds: amtOf(r.balance, r.dir), note: 'retired: withdraw only' }; })) : undefined });
     }
     case 'status': {
       const v = addr('vault', 'vault address'); const r = await vaultInfo(v);
+      if (r.retired) return out({ ...summary(v, r), retired: true, now: { tradeNow: false, why: `this ${RETIRED}` } });
       return out({ ...summary(v, r), now: await decision(v, r, r.keeper) });
     }
     case 'create': {
@@ -229,7 +235,7 @@ async function run() {
         warning, next: 'After it confirms: `latch vaults --owner <the signing wallet>` to get the vault address, then `latch fund`.' });
     }
     case 'fund': {
-      const v = addr('vault', 'vault address'); const r = await vaultInfo(v); const dec = r.dir === 0 ? 6 : 18;
+      const v = addr('vault', 'vault address'); const r = await vaultInfo(v); notRetired(v, r); const dec = r.dir === 0 ? 6 : 18;
       const amount = parseUnits(need('amount', (x) => Number(x) > 0, 'amount'), dec);
       // check the paying wallet first (default: the vault's owner), so the agent gets a plain answer, not a revert
       const from = opt.from ? addr('from', 'paying wallet') : r.owner;
@@ -262,11 +268,11 @@ async function run() {
       return out({ transactions: [tx(`Wrap ${formatUnits(amount, 18)} OKB into WOKB (1:1, unwrap any time)`, C.wokb, encodeFunctionData({ abi: WOKB, functionName: 'deposit' }), amount)] });
     }
     case 'pause': case 'resume': {
-      const v = addr('vault', 'vault address');
+      const v = addr('vault', 'vault address'); if (cmd === 'resume') notRetired(v, await vaultInfo(v));
       return out({ transactions: [tx(`${cmd === 'pause' ? 'Pause' : 'Resume'} the vault (owner only)`, v, encodeFunctionData({ abi: VAULT2, functionName: 'setPaused', args: [cmd === 'pause'] }))] });
     }
     case 'strategy': {
-      const v = addr('vault', 'vault address'); const r = await vaultInfo(v); const dec = r.dir === 0 ? 6 : 18;
+      const v = addr('vault', 'vault address'); const r = await vaultInfo(v); notRetired(v, r); const dec = r.dir === 0 ? 6 : 18;
       const base = opt.base ? parseUnits(opt.base, dec) : r.baseAmount;
       if (base > r.perTxCap) throw new UserError(`--base can be at most the per-trade limit, ${amtOf(r.perTxCap, r.dir)} (limits can only go down)`);
       const mode = opt.mode ? modeOf(opt.mode) : r.modeIx;
@@ -283,7 +289,7 @@ async function run() {
       return out({ transactions: t, note: t.length ? 'Run them in order.' : 'The vault is already empty.' });
     }
     case 'tick': {
-      const v = addr('vault', 'vault address'); const as = addr('as', "the agent wallet address (must be the vault's own agent)"); const r = await vaultInfo(v);
+      const v = addr('vault', 'vault address'); const as = addr('as', "the agent wallet address (must be the vault's own agent)"); const r = await vaultInfo(v); notRetired(v, r);
       const d = await decision(v, r, as);
       return out({ ...d, transactions: d.tradeNow ? [tx(`Trade now: ${d.why}`, v, encodeFunctionData({ abi: VAULT2, functionName: 'tick' }))] : [],
         note: d.tradeNow ? 'Sign it now; the vault re-checks everything at the moment of the trade.' : 'Nothing to do now. Ask again later (Latch\u2019s agent checks about once a minute).' });

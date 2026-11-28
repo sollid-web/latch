@@ -12,7 +12,7 @@
 >   28 Nov: RPC batches capped at 8 (X Layer refuses >10); before that **every v2 check failed** live.
 > - **Mainnet so far:** 3 trades, all from the classic vault (circuit #1). **No circuit #2 trade on mainnet yet.**
 > - **CLI / skill:** npm `latch-xlayer` (repo 0.1.2; npm still 0.1.0 until published), skill `plugin/latch-plugin`.
-> - **Tests:** web 60 · tool 31 · agent 45 · v2 contracts 47 (`audit/v2`) · deposit helper 11. All need anvil.
+> - **Tests:** web 64 · tool 36 · agent 46 · v2 contracts 53 (`audit/v2`) · deposit helper 11. All need anvil.
 > - **Known design point (from the 28 Nov audit):** the vault asks the chip once, assuming the safety facts pass, and stops
 >   in Solidity if one fails. The circuit's own "no" for failing facts is proven exhaustively but not exercised on chain.
 
