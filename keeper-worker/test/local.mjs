@@ -4,6 +4,7 @@
 import { spawn } from 'node:child_process';
 import { createRequire } from 'node:module';
 import fs from 'node:fs';
+import http2 from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createPublicClient, createWalletClient, http } from 'viem';
@@ -46,6 +47,20 @@ const Router = uni('swap-router-contracts/artifacts/contracts/SwapRouter02.sol/S
 
 const PORT = 8641, RPC = `http://127.0.0.1:${PORT}`;
 const anvil = spawn(process.env.ANVIL || 'anvil', ['--port', String(PORT), '--chain-id', '196', '--silent', '--code-size-limit', '100000']);
+// The keeper talks to anvil through a stand-in for X Layer's public RPC, which refuses a JSON-RPC batch of more
+// than 10 calls (-32014 "too many RPC calls in batch request"). Anvil has no such limit, so without this the
+// tests passed while the live keeper failed every vault (found by an independent audit, 28 Nov).
+let batchesSeen = 0, batchesRefused = 0, biggestBatch = 0;
+const XPORT = PORT + 1, XRPC = `http://127.0.0.1:${XPORT}`;
+const xlayerLike = http2.createServer((req, res) => {
+  let body = ''; req.on('data', (d) => (body += d)).on('end', async () => {
+    let j; try { j = JSON.parse(body); } catch { j = null; }
+    if (Array.isArray(j)) { batchesSeen++; biggestBatch = Math.max(biggestBatch, j.length);
+      if (j.length > 10) { batchesRefused++; res.writeHead(200, { 'content-type': 'application/json' }); return res.end(JSON.stringify({ jsonrpc: '2.0', id: null, error: { code: -32014, message: 'too many RPC calls in batch request' } })); } }
+    const r = await fetch(RPC, { method: 'POST', headers: { 'content-type': 'application/json' }, body });
+    res.writeHead(r.status, { 'content-type': 'application/json' }); res.end(await r.text());
+  });
+}).listen(XPORT);
 await new Promise((r) => setTimeout(r, 1500));
 const KEYS = [ // anvil's public dev keys
   '0xac0974bec39a17e36ba4a6b4d238ff944bacb478cbed5efcae784d7bf4f2ff80',
@@ -88,7 +103,7 @@ try {
 
   const fac = await dep(Fac, [proc, 1n, usdt, wokb, router, pool, admin.address, bot.address, 1800, 100n, 1_000_000n]);
   const U = 10n ** 6n, Z = '0x0000000000000000000000000000000000000000';
-  const env = { KEEPER_PRIVATE_KEY: KEYS[1], RPC_URL: RPC, FACTORY_ADDRESS: fac, CHAIN_ID: '196' };
+  const env = { KEEPER_PRIVATE_KEY: KEYS[1], RPC_URL: XRPC, FACTORY_ADDRESS: fac, CHAIN_ID: '196' };
   const P = (x) => [{ venue: 'A', ok: true, price: x }, { venue: 'B', ok: true, price: x + 0.1 }, { venue: 'C', ok: true, price: x - 0.1 }];
 
   check('market check: pool 77 vs exchanges 77 → safe', marketCheck(P(77), 77, 2).safe === true);
@@ -263,8 +278,9 @@ try {
     check('recorder: /trades says which endpoint last refused and why', /over rate limit/.test(got6.lastRateLimit || ''), got6.lastRateLimit);
   }
   check('recorder: no KV binding → skipped, never throws', (await recordTrades({ kv: null, rpc: RPC, factories: [fac] })).skipped);
+  check('keeper: every RPC batch fits X Layer\'s limit of 10 calls (none refused with -32014)', batchesSeen > 0 && batchesRefused === 0 && biggestBatch <= 10, { batchesSeen, batchesRefused, biggestBatch });
 } catch (err) {
   console.error('TEST CRASHED:', err); failures++;
-} finally { anvil.kill(); }
+} finally { anvil.kill(); xlayerLike.close(); }
 console.log(failures ? `\n${failures} FAILED` : '\nALL PASS');
 process.exit(failures ? 1 : 0);

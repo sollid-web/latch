@@ -76,7 +76,7 @@ function decode(log, v2set) {
 
 /**
  * One step of catching up. `vaults1/vaults2` are the factories' vault lists (the bot reads them anyway).
- * opts: { kv, rpc, factories, windowSize=100, perBatch=25, batches=6, fetchFn, now }
+ * opts: { kv, rpc, factories, windowSize=100, perBatch=8, batches=6, fetchFn, now }
  */
 export async function recordTrades(opts) {
   const { kv, rpc } = opts;
@@ -114,7 +114,7 @@ export async function recordTrades(opts) {
   const minWin = BigInt(opts.minWindow || 100);
   if (!state.rangeHit && state.window != null && state.window < (opts.windowSize || 2000)) state.window = null; // only a real range refusal may keep it small
   let win = BigInt(state.window || opts.windowSize || 2000); if (win < minWin) win = minWin;
-  let per = state.perBatch ?? (opts.perBatch || 25);
+  let per = state.perBatch ?? (opts.perBatch || 8) /* X Layer refuses batches over 10 */;
   const requests = opts.requests || 6;
   const v2set = new Set(vaults2.map((a) => a.toLowerCase()));
   const seen = new Set(state.trades.map((t) => t.id));

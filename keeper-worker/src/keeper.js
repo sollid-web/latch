@@ -153,7 +153,7 @@ function clients(cfg) {
   const account = privateKeyToAccount(cfg.key);
   return {
     account,
-    pub: createPublicClient({ chain, transport: http(cfg.rpc, { batch: { batchSize: 100, wait: 10 } }) }),
+    pub: createPublicClient({ chain, transport: http(cfg.rpc, { batch: { batchSize: 8, wait: 10 } /* X Layer's public RPC refuses batches over 10 (-32014) */ }) }),
     wallet: createWalletClient({ account, chain, transport: http(cfg.rpc) })
   };
 }
