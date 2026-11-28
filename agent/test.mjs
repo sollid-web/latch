@@ -102,6 +102,12 @@ r = latch('resume', '--vault', v1); await sign(r.transactions[0]);
 await sign({ to: web.usdt, inputData: erc(v1, 1_000_000n), amt: '0' }); // someone sends exactly 1 USDT0 straight to the vault
 r = latch('status', '--vault', v1);
 ok('status: a vault holding exactly 1 USDT0 says why it can\'t trade (not "above the ceiling")', /holds 1 USDT0, but the smallest trade needs 1\.01 USDT0/.test(JSON.stringify(r)) && !/ceiling/.test(JSON.stringify(r.next || r.why || '')), r);
+r = latch('create', '--dir', 'buy', '--mode', 'smart', '--savings', SAVE, '--base', '1', '--ref', String(P), '--limit', String(Math.floor(P * 0.6)));
+ok('create: a Buy ceiling far under today\'s price is allowed but warned (buys nothing until OKB falls below it)', r.transactions?.length === 1 && /buys nothing until OKB falls below/.test(r.warning || ''), r);
+r = latch('create', '--dir', 'buy', '--mode', 'smart', '--savings', SAVE, '--base', '1', '--ref', String(P), '--limit', String(Math.ceil(P * 1.2)));
+ok('create: a normal ceiling above today\'s price → no warning', r.transactions?.length === 1 && !r.warning, r);
+r = latch('status', '--vault', SAVE);
+ok('status: an address that is not a vault → plain "not a Latch vault", not a raw RPC error', /is not a Latch vault on X Layer/.test(r.error || ''), r);
 r = latch('pause', '--vault', v2);
 ok('a stranger cannot pause someone else’s vault (refused at signing)', !(await sign(r.transactions[0], SAVE)), r);
 console.log(fails ? `\n${fails} FAILED` : '\nALL PASS');

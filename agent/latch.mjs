@@ -36,6 +36,7 @@ const C = { ...MAINNET, ...(process.env.LATCH_CONFIG ? JSON.parse(fs.readFileSyn
 const FACTORY2 = parseAbi([
   'function createVault(uint8 direction, uint8 mode, address savings, uint256 baseAmount, uint256 perTxCap, uint256 dailyCap, uint256 refPrice, uint256 limitPrice, uint256 minInterval, address keeper) returns (address)',
   'function vaultsOf(address owner) view returns (address[])',
+  'function isVault(address) view returns (bool)',
   'function treasury() view returns (address)',
   'function hostedKeeper() view returns (address)',
   'function minBuy() view returns (uint256)',
@@ -130,6 +131,7 @@ async function askChip(input) {
 
 /* ------------------------------------------------------------------ vault reads */
 async function vaultInfo(v) {
+  if (!(await read(C.factory2, FACTORY2, 'isVault', [v]))) throw new UserError(`${v} is not a Latch vault on X Layer. Check the address: \`latch vaults --owner <wallet>\` lists a wallet's vaults.`);
   const F = ['owner', 'keeper', 'savings', 'paused', 'direction', 'mode', 'tokenIn', 'tokenOut', 'baseAmount', 'perTxCap', 'dailyCap', 'refPrice', 'limitPrice',
     'minInterval', 'minAmount', 'nextTradeAt', 'spentTodayNow', 'volumeIn', 'totalOut', 'trades', 'feeBpsNow', 'twapPrice'];
   const r = Object.fromEntries(await Promise.all(F.map(async (f) => [f, await read(v, VAULT2, f)])));
@@ -217,10 +219,14 @@ async function run() {
       if (perTx < base || daily < perTx) throw new UserError('need base ≤ per-trade ≤ daily');
       const every = EVERY[opt.every || 'day']; if (every === undefined) throw new UserError('--every must be any, hour, day or week');
       const keeper = opt.keeper ? getAddress(opt.keeper) : ZERO;
+      // Legal, but worth saying: a Buy ceiling under today's price (or a Take Profit floor above it) means nothing trades until OKB moves past it.
+      const now = (await market()).avg30min, lim = Number(opt.limit);
+      const warning = dir === 0 && lim < now ? `OKB is ${now} now, above your ceiling of ${lim}: this vault buys nothing until OKB falls below ${lim} (${((lim / now - 1) * 100).toFixed(0)}%). If that's not what you meant, raise --limit.`
+        : dir === 1 && lim > now ? `OKB is ${now} now, under your floor of ${lim}: this vault sells nothing until OKB rises above ${lim} (+${((lim / now - 1) * 100).toFixed(0)}%). If that's not what you meant, lower --limit.` : undefined;
       const data = encodeFunctionData({ abi: FACTORY2, functionName: 'createVault',
         args: [dir, mode, savings, base, perTx, daily, parseUnits(need('ref', (v) => Number(v) > 0, 'reference price'), 6), parseUnits(need('limit', (v) => Number(v) > 0, dir === 0 ? 'ceiling price' : 'floor price'), 6), every, keeper] });
       return out({ transactions: [tx(`Create a ${dir === 0 ? 'Buy OKB' : 'Take profit'} vault (${MODES[mode]}): ${amtOf(base, dir)} per trade, up to ${amtOf(perTx, dir)} per trade and ${amtOf(daily, dir)} per day, output to ${savings}, bot: ${keeper === ZERO ? `Latch hosted (${hosted})` : keeper}`, C.factory2, data)],
-        next: 'After it confirms: `latch vaults --owner <the signing wallet>` to get the vault address, then `latch fund`.' });
+        warning, next: 'After it confirms: `latch vaults --owner <the signing wallet>` to get the vault address, then `latch fund`.' });
     }
     case 'fund': {
       const v = addr('vault', 'vault address'); const r = await vaultInfo(v); const dec = r.dir === 0 ? 6 : 18;
