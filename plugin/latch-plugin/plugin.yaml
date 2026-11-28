@@ -23,7 +23,7 @@ components:
 build:
   lang: node
   source_repo: "sollid-web/latch"
-  source_commit: 121f1e018989ec7384c47c9e2449eb0d56028e14
+  source_commit: 1c6ea3a30c2d9ba73e1a89c39092e86acf7a7a4c
   source_dir: "agent"
   main: "latch.mjs"
   binary_name: latch
