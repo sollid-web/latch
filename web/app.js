@@ -428,13 +428,30 @@ function pageCreate() {
 }
 
 /* ---------- My vaults ---------- */
+/** The vault pays the fee on top of each trade, so its smallest possible trade needs minimum × (1 + fee). */
+const needToTrade = (d) => (d.minAmount != null && d.feeBpsNow != null ? (d.minAmount * (10_000n + d.feeBpsNow) + 9_999n) / 10_000n : d.minAmount);
+const tokAmt = (x, dir) => (dir === 0 ? usd(x) + ' USDT0' : okb(x, 4) + ' WOKB');
+/** '' if fine; otherwise why adding `amount` would leave a v2 vault that can never trade (it reads the vault itself). */
+async function strandCheck(vault, token, dir, amount) {
+  try {
+    const [min, bps, bal] = await Promise.all([
+      pub.readContract({ address: vault, abi: VAULT2, functionName: 'minAmount' }),
+      pub.readContract({ address: vault, abi: VAULT2, functionName: 'feeBpsNow' }),
+      pub.readContract({ address: token, abi: ERC20, functionName: 'balanceOf', args: [vault] })]);
+    const need = needToTrade({ minAmount: min, feeBpsNow: bps });
+    if (bal + amount >= need) return '';
+    return `After adding ${tokAmt(amount, dir)} the vault would hold ${tokAmt(bal + amount, dir)}, but the smallest trade needs ${tokAmt(need, dir)} `
+      + `(the ${tokAmt(min, dir)} minimum plus the ${Number(bps) / 100}% fee), so it could never trade. Add at least ${tokAmt(need - bal, dir)}.`;
+  } catch { return ''; } // classic vaults have no such rule; a failed read never blocks the deposit (the wallet still shows the amount)
+}
 function reasonV2(d) {
   if (d.paused) return 'Paused. Nothing trades until you resume.';
   if (d.previewError) return 'Checks unavailable right now: ' + d.previewError;
   if (d.amount > 0n) return `The chip says ${d.dir === 0 ? 'buy' : 'sell'} ${d.k}× (${amt(d.amount, d.dir)}). Latch's agent trades within about a minute.`;
+  if (d.balance === 0n) return `Add ${d.dir === 0 ? 'USDT0' : 'WOKB'} so Latch has something to ${d.dir === 0 ? 'buy with' : 'sell'}.`;
+  if (d.balance < needToTrade(d)) return `The vault holds ${tokAmt(d.balance, d.dir)}, but the smallest trade needs ${tokAmt(needToTrade(d), d.dir)} (the ${tokAmt(d.minAmount, d.dir)} minimum plus the ${Number(d.feeBpsNow) / 100}% fee). Add at least ${tokAmt(needToTrade(d) - d.balance, d.dir)}.`;
   if (d.dailyCap - d.spentTodayNow < d.minAmount) return 'Today’s limit is used. Next trade after midnight UTC.';
   if (d.nextTradeAt > 0n) return `Next trade possible in ${when(d.nextTradeAt)}.`;
-  if (d.balance < d.minAmount) return `Add ${d.dir === 0 ? 'USDT0' : 'WOKB'} so Latch has something to ${d.dir === 0 ? 'buy with' : 'sell'}.`;
   if (d.strategyNo) {
     const dep = (d.inputs >> 7) & 7, vol = (d.inputs >> 10) & 3;
     return vol === 3 && d.mode >= 2 ? 'The market is very jumpy; the strategy waits for it to calm down.'
@@ -449,9 +466,9 @@ function safetyWord(d) {
   if (d.inputs == null) return '…';
   if ((d.inputs & 0x7f) === SAFE) return 'all 7 pass';
   if (d.paused) return 'paused by you';
+  if (d.balance < needToTrade(d)) return 'needs funds';
   if (d.dailyCap - d.spentTodayNow < d.minAmount) return 'daily limit used';
   if (d.nextTradeAt > 0n) return 'spacing: wait';
-  if (d.balance < d.minAmount) return 'needs funds';
   if (d.strategyNo) return 'pass (strategy waits)';
   if (!((d.inputs >> 3) & 1)) return d.dir === 0 ? 'above your ceiling' : 'under your floor';
   return 'not met';
@@ -990,6 +1007,7 @@ async function runDialog() {
       const held = wokb ? S.wallet?.wokb : S.wallet?.usdt;
       if (want <= 0n) { S.error = 'Enter an amount above 0.'; return render(); }
       if (held != null && want > held) { S.error = `Your wallet holds ${wokb ? okb(held, 4) + ' WOKB' : usd(held) + ' USDT0'}, less than the ${g.fields[0].value} you entered. Lower the amount${wokb ? ' or wrap more OKB first' : ''}.`; return render(); }
+      if (d.version === 2) { const strand = await strandCheck(d.address, d.tokenIn, d.dir, want); if (strand) { S.error = strand; return render(); } }
       r = await addFunds(d.address, d.version === 2 ? d.tokenIn : C.usdt, parseUnits(g.fields[0].value, d.version === 2 && d.dir === 1 ? 18 : 6), { normalFee: !!g.retry });
       if (!r && S.sendErr && !declined(S.sendErr)) { // e.g. the wallet's free-gas service answered "network error"
         if (!g.retry) { g.retry = true; g.ok = 'Try again with a normal fee'; S.error = 'Your wallet could not send it. Try again with a normal network fee (a fraction of a cent in OKB), or send from your wallet app with the vault address below.'; }
@@ -1122,6 +1140,8 @@ async function act(a, el) {
       if (amount <= 0n) { S.error = 'Enter an amount above 0.'; return render(); }
       const held = c.dir === 0 ? S.wallet?.usdt : S.wallet?.wokb;
       if (held != null && amount > held) { S.error = `Your wallet holds ${c.dir === 0 ? usd(held) + ' USDT0' : okb(held, 4) + ' WOKB'}, less than the ${c.deposit} you entered. Lower the amount${c.dir === 1 ? ' or wrap more OKB first' : ''}.`; return render(); }
+      const strand = await strandCheck(c.created, c.dir === 0 ? C.usdt : C.wokb, c.dir, amount);
+      if (strand) { S.error = strand; return render(); }
       const r = await addFunds(c.created, c.dir === 0 ? C.usdt : C.wokb, amount);
       if (r) { S.c = null; location.hash = '#/vaults'; await refresh(); }
       return;

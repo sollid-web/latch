@@ -199,6 +199,14 @@ try {
   await tx(W(alice), vDip, Vault2.abi, 'withdraw', [usdt, alice.address, 2n ** 256n - 1n]);
   r = await runOnce(env3, { send: false, prices: P(45) });
   check('v2: empty vault → "not enough money in the vault"', /not enough money/.test(row(r, vDip).why), row(r, vDip));
+  { // found on mainnet by an independent audit: a vault holding exactly the 1 USDT0 minimum can never trade (the 1% fee
+    // comes on top, so it can afford 0.990099). The agent must say so, not just "waiting".
+    await tx(W(alice), fac2, Fac2.abi, 'createVault', [0, 2, SAV2, 1n * U, 3n * U, 6n * U, 60n * U, 50n * U, 0n, Z]);
+    const vs = await rd(fac2, Fac2.abi, 'vaultsOf', [alice.address]); const vMin = vs[vs.length - 1];
+    await fund(alice, vMin, 1n * U);
+    const rm = await runOnce(env3, { send: false, prices: P(45) });
+    check('v2: vault with exactly the 1 USDT0 minimum → "smallest trade needs 1.01 USDT0 (minimum plus fee)"', row(rm, vMin).action === 'hold' && /holds 1 USDT0, but the smallest trade needs 1\.01 USDT0 \(minimum plus fee\)/.test(row(rm, vMin).why), row(rm, vMin));
+  }
   check('optional fee-covers-gas filter holds tiny trades when gas is dear', ['hold', 'later'].includes(row(r, vSell).action) || row(r, vSell).action === 'sold', row(r, vSell));
 
   /* ---- trade recorder: full history in KV, walked in small windows like the public RPC forces ---- */

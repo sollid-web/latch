@@ -111,6 +111,8 @@ await page.click('[data-a=ccreate]'); await page.waitForTimeout(2500);
 ok('vault created → Add funds step', /Your vault is live/.test(await txt()), (await txt()).slice(0, 300));
 await page.fill('#c-deposit', '99999999'); await page.click('[data-a=cdeposit]'); await page.waitForTimeout(800);
 ok('Add funds: more than the wallet holds is refused plainly, before the wallet opens', /Your wallet holds [\d.,]+ USDT0, less than the 99999999 you entered/.test(await txt()) && (await page.evaluate(() => location.hash)) !== '#/vaults' && /Your vault is live/.test(await txt()), (await txt()).slice(0, 400));
+await page.fill('#c-deposit', '0.5'); await page.click('[data-a=cdeposit]'); await page.waitForTimeout(1500);
+ok('Add funds: an amount that leaves the vault unable to trade is refused (0.5 < 1 USDT0 minimum + 1% fee)', /so it could never trade\. Add at least 1\.01 USDT0/.test(await txt()) && (await page.evaluate(() => location.hash)) !== '#/vaults', (await txt()).slice(0, 500));
 await page.fill('#c-deposit', '20'); await page.click('[data-a=cdeposit]'); await page.waitForFunction(() => location.hash === '#/vaults', null, { timeout: 20000 }).catch(() => {}); await page.waitForTimeout(2500);
 ok('after funding: on My vaults with the Buy vault', /My vaults/.test(await txt()) && /Buy OKB · Smart/.test(await txt()), (await txt()).slice(0, 300));
 ok('My vaults: chip decision shows buy 3×', /buy 3×/.test(await txt()), (await txt()).match(/Decision[^\n]*\n[^\n]*/)?.[0]);
@@ -173,6 +175,17 @@ ok('Add funds box explains both ways, with the full vault address to copy', /Two
 await page.screenshot({ path: shots + '/5a-add-howto.png' });
 await page.fill('#dg-amt', '1.5'); await page.click('.sheet [type=submit]'); await page.waitForTimeout(5000);
 ok('wallet refuses plain token transfers (like OKX on X Layer): Add USDT0 still works through the deposit helper (approve once + deposit) → USDT0 left 1.50', /USDT0 left\s*\n?\s*1\.50/.test(await txt()), (await txt()).slice(0, 400));
+{ // found on mainnet by an independent audit: a vault holding exactly the 1 USDT0 minimum can never trade (the fee comes on top);
+  // the card must say so instead of "Waiting for the next check." The owner takes 0.50 back, leaving exactly 1.00, then resumes.
+  const v = await page.evaluate(() => document.querySelector('.vault[data-ver="2"] [data-a=copyAddr]').dataset.addr);
+  const node = async (method, params) => (await (await fetch(cfg.rpc[0], { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }) })).json()).result;
+  const h = await node('eth_sendTransaction', [{ from: cfg.user, to: v, data: '0xd9caed12' + cfg.usdt.slice(2).toLowerCase().padStart(64, '0') + cfg.user.slice(2).toLowerCase().padStart(64, '0') + (500000).toString(16).padStart(64, '0') }]);
+  for (let i = 0; i < 50 && !(await node('eth_getTransactionReceipt', [h])); i++) await page.waitForTimeout(100);
+  await page.click('.vault[data-ver="2"] >> nth=0 >> [data-a=vresume]'); await page.waitForTimeout(4000);
+  const card = await page.locator('.vault[data-ver="2"]').first().innerText();
+  ok('a vault holding exactly 1.00 USDT0 explains it can never trade: needs 1.01 (minimum plus fee), add at least 0.01', /The vault holds 1\.00 USDT0, but the smallest trade needs 1\.01 USDT0 \(the 1\.00 USDT0 minimum plus the 1% fee\)\. Add at least 0\.01 USDT0/.test(card), card.slice(0, 600));
+  await page.click('.vault[data-ver="2"] >> nth=0 >> [data-a=vpause]'); await page.waitForTimeout(3000);
+}
 
 /* ---- The chip, Activity, Safety ---- */
 await go('#/chip', 800);

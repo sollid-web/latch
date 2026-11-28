@@ -92,6 +92,16 @@ r = latch('pause', '--vault', v1);
 ok('pause', await sign(r.transactions[0]) && latch('status', '--vault', v1).paused === true, r);
 r = latch('withdraw', '--vault', v1, '--to', AGENT);
 ok('withdraw everything back', r.transactions.length === 1 && await sign(r.transactions[0]) && latch('status', '--vault', v1).balance === '0 USDT0', r);
+// Found on mainnet by an independent audit: a vault holding exactly the 1 USDT0 minimum can never trade (the 1% fee
+// comes on top). The tool must refuse to strand money like that, and explain such a vault plainly.
+r = latch('fund', '--vault', v1, '--amount', '0.5');
+ok('fund: 0.5 USDT0 into an empty vault refused (could never trade), says to add at least 1.01', /could never trade/.test(r.error || '') && /Add at least 1\.01 USDT0/.test(r.error || ''), r);
+r = latch('fund', '--vault', v1, '--amount', '1');
+ok('fund: exactly the 1 USDT0 minimum refused too (the 1% fee comes on top)', /smallest trade needs 1\.01 USDT0/.test(r.error || ''), r);
+r = latch('resume', '--vault', v1); await sign(r.transactions[0]);
+await sign({ to: web.usdt, inputData: erc(v1, 1_000_000n), amt: '0' }); // someone sends exactly 1 USDT0 straight to the vault
+r = latch('status', '--vault', v1);
+ok('status: a vault holding exactly 1 USDT0 says why it can\'t trade (not "above the ceiling")', /holds 1 USDT0, but the smallest trade needs 1\.01 USDT0/.test(JSON.stringify(r)) && !/ceiling/.test(JSON.stringify(r.next || r.why || '')), r);
 r = latch('pause', '--vault', v2);
 ok('a stranger cannot pause someone else’s vault (refused at signing)', !(await sign(r.transactions[0], SAVE)), r);
 console.log(fails ? `\n${fails} FAILED` : '\nALL PASS');

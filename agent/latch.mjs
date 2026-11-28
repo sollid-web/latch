@@ -138,6 +138,8 @@ async function vaultInfo(v) {
   r.leftover = await read(r.tokenOut, ERC20, 'balanceOf', [v]);
   return r;
 }
+/** The vault pays the fee on top of each trade, so its smallest possible trade needs minimum × (1 + fee). */
+const needToTrade = (r) => (r.minAmount * (10_000n + r.feeBpsNow) + 9_999n) / 10_000n;
 async function decision(v, r, caller) {
   const [inputs, k, amount, fee] = await read(v, VAULT2, 'preview', [caller]);
   const x = Number(inputs);
@@ -146,13 +148,16 @@ async function decision(v, r, caller) {
   if (amount > 0n) why = `the chip says ${r.dir === 0 ? 'buy' : 'sell'} ${Number(k)}× (${amtOf(amount, r.dir)})`;
   else if (r.paused) why = 'paused by the owner';
   else if (caller.toLowerCase() !== r.keeper.toLowerCase()) why = `only the vault's own agent (${r.keeper}) can trade`;
+  else if (r.balance === 0n) why = `the vault needs ${r.dir === 0 ? 'USDT0' : 'WOKB'}`;
+  else if (r.balance < needToTrade(r)) why = `the vault holds ${amtOf(r.balance, r.dir)}, but the smallest trade needs ${amtOf(needToTrade(r), r.dir)} (the ${amtOf(r.minAmount, r.dir)} minimum plus the ${Number(r.feeBpsNow) / 100}% fee): add at least ${amtOf(needToTrade(r) - r.balance, r.dir)}`;
   else if (r.dailyCap - r.spentTodayNow < r.minAmount) why = "today's limit is used";
   else if (r.nextTradeAt > 0n) why = `next trade possible at ${new Date(Number(r.nextTradeAt) * 1000).toISOString()}`;
-  else if (r.balance < r.minAmount) why = `the vault needs ${r.dir === 0 ? 'USDT0' : 'WOKB'}`;
   else {
     const [allow, kk] = await read(v, VAULT2, 'chip', [(x & 0xff80) | 0x7e]);
     if (!allow || Number(kk) === 0) why = vol === 3 && r.modeIx >= 2 ? 'the market is very jumpy; the strategy waits' : `OKB is ${DEPTHS[dep]} ${r.dir === 0 ? 'below' : 'above'} the reference; the strategy waits`;
-    else why = r.dir === 0 ? 'OKB is above the ceiling, or moving too fast' : 'OKB is under the floor, or moving too fast';
+    else if (!(x & 8)) why = r.dir === 0 ? 'OKB is above the ceiling, or moving too fast' : 'OKB is under the floor, or moving too fast';
+    else if (!(x & 16)) why = 'the trade size falls outside your limits';
+    else why = 'a safety check said no';
   }
   return { tradeNow: amount > 0n, multiplier: Number(k), amount: amtOf(amount, r.dir), fee: amtOf(fee, r.dir), why,
     chipSees: { move: DEPTHS[dep], market: VOLS[vol], safetyChecksPassed: (x & 0x7f) === 0x7e, inputBits: '0x' + x.toString(16).padStart(4, '0') } };
@@ -229,6 +234,10 @@ async function run() {
           + (r.dir === 0 ? 'Send USDT0 (X Layer network; some wallets call it USDT) to that wallet first, then try again.'
             : okb >= amount ? 'It has enough OKB: run `latch wrap --amount ' + formatUnits(amount, 18) + '` first (Take Profit vaults hold WOKB).' : 'Send OKB (X Layer) to that wallet, then `latch wrap`, then try again.'));
       }
+      // A vault left below minimum × (1 + fee) can never trade: refuse rather than strand the money.
+      if (r.balance + amount < needToTrade(r)) throw new UserError(`After adding ${amtOf(amount, r.dir)} the vault would hold ${amtOf(r.balance + amount, r.dir)}, `
+        + `but the smallest trade needs ${amtOf(needToTrade(r), r.dir)} (the ${amtOf(r.minAmount, r.dir)} minimum plus the ${Number(r.feeBpsNow) / 100}% fee), so it could never trade. `
+        + `Add at least ${amtOf(needToTrade(r) - r.balance, r.dir)}.`);
       // Through Latch's deposit helper (approve, then deposit), the same route as the website's Add funds button:
       // OKX's wallets refuse a plain USDT0 transfer on X Layer but sign contract calls. The helper only pays Latch vaults.
       const list = [];

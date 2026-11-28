@@ -43,6 +43,7 @@ export const VAULT2_ABI = parseAbi([
   'function spentTodayNow() view returns (uint256)',
   'function dailyCap() view returns (uint256)',
   'function minAmount() view returns (uint256)',
+  'function feeBpsNow() view returns (uint256)',
   'function tokenIn() view returns (address)',
   'function chip(uint16 inputs) view returns (bool allow, uint8 k)'
 ]);
@@ -186,7 +187,7 @@ export function why2(inputs, extra = {}) {
   if (!(inputs & 2)) return 'this agent is not allowed for this vault';
   if (extra.dailyDone) return 'daily limit reached';
   if (extra.waitUntil) return 'waiting for the next trade time';
-  if (extra.lowBalance) return 'not enough money in the vault';
+  if (extra.lowBalance) return extra.lowText || 'not enough money in the vault';
   if (extra.strategyNo) return 'strategy says wait (no dip / rise yet, or market too jumpy)';
   if (!(inputs & 8)) return 'price outside your limit, or market moving too fast';
   if (!(inputs & 16)) return 'trade size outside your limits';
@@ -317,11 +318,17 @@ export async function runOnce(env, opts = {}) {
   await Promise.all(holds.map(async (h) => {
     try {
       const tokenIn = await pub.readContract({ address: h.row.vault, abi: VAULT2_ABI, functionName: 'tokenIn' });
-      const [bal, [allow, k]] = await Promise.all([
+      const [bal, [allow, k], bps] = await Promise.all([
         pub.readContract({ address: tokenIn, abi: ERC20_ABI, functionName: 'balanceOf', args: [h.row.vault] }),
-        pub.readContract({ address: h.row.vault, abi: VAULT2_ABI, functionName: 'chip', args: [(h.inputs & 0xff80) | 0x7e] })
+        pub.readContract({ address: h.row.vault, abi: VAULT2_ABI, functionName: 'chip', args: [(h.inputs & 0xff80) | 0x7e] }),
+        pub.readContract({ address: h.row.vault, abi: VAULT2_ABI, functionName: 'feeBpsNow' })
       ]);
-      h.extra.lowBalance = bal < h.minAmt;
+      // The vault pays the fee on top of the trade, so the smallest possible trade needs minimum × (1 + fee).
+      const need = (h.minAmt * (10_000n + bps) + 9_999n) / 10_000n;
+      const buy = h.row.kind === 'buy', dec = buy ? 6 : 18, unit = buy ? 'USDT0' : 'WOKB';
+      const fmt = (x) => `${(Number(x) / 10 ** dec).toFixed(buy ? 6 : 8).replace(/\.?0+$/, '')} ${unit}`;
+      h.extra.lowBalance = bal < need;
+      if (h.extra.lowBalance && bal > 0n) h.extra.lowText = `the vault holds ${fmt(bal)}, but the smallest trade needs ${fmt(need)} (minimum plus fee): add funds`;
       h.extra.strategyNo = !allow || Number(k) === 0;
     } catch { /* reason from the bits alone */ }
     h.row.why = why2(h.inputs, h.extra);
