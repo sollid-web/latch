@@ -106,6 +106,8 @@ r = latch('create', '--dir', 'buy', '--mode', 'smart', '--savings', SAVE, '--bas
 ok('create: a Buy ceiling far under today\'s price is allowed but warned (buys nothing until OKB falls below it)', r.transactions?.length === 1 && /buys nothing until OKB falls below/.test(r.warning || ''), r);
 r = latch('create', '--dir', 'buy', '--mode', 'smart', '--savings', SAVE, '--base', '1', '--ref', String(P), '--limit', String(Math.ceil(P * 1.2)));
 ok('create: a normal ceiling above today\'s price → no warning', r.transactions?.length === 1 && !r.warning, r);
+r = latch('create', '--dir', 'buy', '--mode', 'smart', '--savings', 'XKO' + SAVE.slice(2).toUpperCase(), '--base', '1', '--ref', String(P), '--limit', String(Math.ceil(P * 1.2)));
+ok('create: --savings in OKX Wallet\'s XKO… form (any capitals) is accepted as the same address', r.transactions?.length === 1 && r.transactions[0].inputData.toLowerCase().includes(SAVE.slice(2).toLowerCase()), r);
 r = latch('status', '--vault', SAVE);
 ok('status: an address that is not a vault → plain "not a Latch vault", not a raw RPC error', /is not a Latch vault on X Layer/.test(r.error || ''), r);
 { // option B: a vault on the earlier factory is retired: status says so, changes are refused, withdraw still works

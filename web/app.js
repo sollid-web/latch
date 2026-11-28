@@ -163,7 +163,7 @@ async function loadTrades() {
       const last = d.version === 2 ? d.lastTradeAt : d.lastBuyAt;
       try { S.hist[d.address] = mergeTrades(of(d.address), await tradesOf(d.address, d.version, last, head)).slice(0, 50); }
       catch { S.hist[d.address] = idx ? mergeTrades(of(d.address)).slice(0, 50) : S.hist[d.address] === undefined ? null : S.hist[d.address]; }
-      render();
+      renderBg();
     }
     const recent = (S.netVaults || []).filter((x) => x.last > 0n).sort((a, b) => (b.last > a.last ? 1 : -1)).slice(0, 8);
     const feed = [];
@@ -171,7 +171,7 @@ async function loadTrades() {
       try { feed.push(...(await tradesOf(x.vault, x.version, x.last, head, 0n)).slice(0, 3)); } catch { /* skip */ }
     }
     S.feed = mergeTrades((idx || []).filter((t) => t.version === 2), feed).slice(0, 20);
-    render();
+    renderBg();
   } catch { /* keep the last values */ }
   finally { S.feedBusy = false; }
 }
@@ -199,18 +199,23 @@ async function recoverCreate() {
   } catch {}
 }
 
+/** Typing in a Create field? Then background redraws wait: on phones, a redraw closes the keyboard
+ *  (code can't reopen it), so the field seemed to "close" mid-edit. They run as soon as the field is left. */
+const typing = () => !S.dialog && !!document.activeElement?.matches?.('input[data-c]:not([type=checkbox])');
+function renderBg() { if (typing()) { S.renderPending = true; saveDraft(); return; } render(); }
+document.addEventListener('focusout', () => setTimeout(() => { if (S.renderPending && !typing()) { S.renderPending = false; render(); } }, 0));
 async function refresh() {
-  if (S.refreshing) { S.again = true; render(); return; }
-  S.refreshing = true; S.loading = true; render();
+  if (S.refreshing) { S.again = true; renderBg(); return; }
+  S.refreshing = true; S.loading = true; renderBg();
   try {
-    await readMarket(); render();
-    await Promise.all([readNetwork().then(render), readMine()]);
-  } finally { S.refreshing = false; S.loading = false; render(); }
+    await readMarket(); renderBg();
+    await Promise.all([readNetwork().then(renderBg), readMine()]);
+  } finally { S.refreshing = false; S.loading = false; renderBg(); }
   if (S.again) { S.again = false; return refresh(); }
   recoverCreate();
   loadTrades();
 }
-hooks(() => render(), () => refresh());
+hooks(() => renderBg(), () => refresh());
 
 /* ================================================================ shared bits */
 
@@ -948,6 +953,7 @@ function mobileHelp() {
 }
 
 function render() {
+  S.renderPending = false;
   saveDraft();
   const app = document.getElementById('app');
   const focus = document.activeElement?.id;
@@ -991,10 +997,18 @@ function validateCreate(c) {
   if (daily < perTx) return 'Most per day must be at least the most per trade.';
   if (!(Number(c.ref) > 0)) return 'Enter a reference price above 0.';
   if (!(Number(c.limit) > 0)) return `Enter a ${c.dir === 0 ? 'ceiling' : 'floor'} price above 0.`;
-  if (!isAddress(c.savings)) return 'The "Send to" address is not valid.';
+  if (!toAddr(c.savings)) return 'The "Send to" address is not valid. Paste an X Layer address: 0x followed by 40 letters and numbers (OKX Wallet’s XKO… form works too).';
+  c.savings = toAddr(c.savings);
   if (S.treasury && c.savings.toLowerCase() === S.treasury.toLowerCase()) return 'That wallet is Latch’s fee wallet. Choose another wallet to receive the output.';
-  if (c.ownBot && !isAddress(c.botAddr)) return 'Your agent address is not valid.';
+  if (c.ownBot && !toAddr(c.botAddr)) return 'Your agent address is not valid. Paste an X Layer address: 0x… (or OKX Wallet’s XKO… form).';
+  if (c.ownBot) c.botAddr = toAddr(c.botAddr);
   return '';
+}
+/** An X Layer address as typed or pasted: 0x… or OKX Wallet's XKO… form, any capitalisation, stray spaces.
+ *  Returns the checksummed 0x address, or '' if it isn't one. */
+function toAddr(x) {
+  const t = String(x || '').replace(/\s+/g, '').replace(/^xko/i, '0x');
+  return /^0x[0-9a-fA-F]{40}$/.test(t) ? getAddress(t.toLowerCase()) : '';
 }
 /** The two ways to put money in a vault, spelled out. */
 function fundSteps(d) {
@@ -1135,8 +1149,8 @@ async function act(a, el) {
       try { c.before = (await pub.readContract({ address: C.factory2, abi: FACTORY2, functionName: 'vaultsOf', args: [S.account] })).length; c.by = S.account; saveDraft(); } catch {}
       const r = await send('Creating your vault', {
         address: C.factory2, abi: FACTORY2, functionName: 'createVault',
-        args: [c.dir, c.mode, getAddress(c.savings), parseUnits(c.base, dec), parseUnits(c.perTx, dec), parseUnits(c.daily, dec),
-          parseUnits(c.ref, 6), parseUnits(c.limit, 6), BigInt(c.spacing), c.ownBot ? getAddress(c.botAddr) : ZERO]
+        args: [c.dir, c.mode, toAddr(c.savings), parseUnits(c.base, dec), parseUnits(c.perTx, dec), parseUnits(c.daily, dec),
+          parseUnits(c.ref, 6), parseUnits(c.limit, 6), BigInt(c.spacing), c.ownBot ? toAddr(c.botAddr) : ZERO]
       });
       if (!r) return;
       const list = await pub.readContract({ address: C.factory2, abi: FACTORY2, functionName: 'vaultsOf', args: [S.account] });

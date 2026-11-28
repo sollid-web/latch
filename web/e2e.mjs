@@ -41,7 +41,7 @@ await ctx.addInitScript(({ rpc, user }) => { // mock OKX wallet: the local chain
       }
       return call(method, params || []);
     },
-    on() {}
+    on(ev, fn) { (window.__walletL ||= {})[ev] = fn; } // lets the test fire wallet events (e.g. accountsChanged)
   };
 }, { rpc: cfg.rpc[0], user: cfg.user });
 const page = await ctx.newPage();
@@ -103,6 +103,18 @@ await page.click('[data-a=cmode][data-v="2"]'); await page.click('[data-a=cnext]
 await page.fill('#c-ref', '100'); await page.fill('#c-base', '2'); await page.locator('#c-base').dispatchEvent('change'); await page.waitForTimeout(200);
 ok('limits suggested from strategy (3 × base = 6)', (await page.inputValue('#c-perTx')) === '6' && (await page.inputValue('#c-daily')) === '6', await page.inputValue('#c-perTx'));
 await page.screenshot({ path: shots + '/3-create-amounts.png', fullPage: true });
+{ // found on a phone, 29 Nov: OKX Wallet copies X Layer addresses as XKO…, which was refused as "not valid"; and a wallet
+  // event while typing redrew the page, which closes a phone keyboard ("the field closes")
+  await page.click('#c-savings'); await page.fill('#c-savings', ' XKO' + cfg.user.slice(2).toLowerCase() + ' ');
+  await page.evaluate(() => { document.getElementById('c-savings').__same = 1; });
+  await page.evaluate((u) => window.__walletL?.accountsChanged?.([u]), cfg.user); await page.waitForTimeout(1500);
+  const kept = await page.evaluate(() => document.activeElement?.id === 'c-savings' && document.getElementById('c-savings').__same === 1);
+  ok('a wallet event while typing the Send-to address does not redraw the field (keyboard stays open)', kept);
+  await page.click('[data-a=cnext]'); await page.waitForTimeout(400);
+  ok('Send-to address pasted in OKX\'s XKO… form (with spaces) is accepted', !/not valid/.test(await txt()) && /Create my vault/.test(await txt()), (await txt()).slice(0, 300));
+  await page.click('[data-a=cback]').catch(() => {}); await page.waitForTimeout(300);
+  ok('…and stored as the normal 0x address', (await page.inputValue('#c-savings').catch(() => '')).toLowerCase() === cfg.user.toLowerCase(), await page.inputValue('#c-savings').catch(() => ''));
+}
 await page.click('[data-a=cnext]'); await page.waitForTimeout(300);
 const review = await txt();
 ok('review sentence in plain English', /Latch buys 2 USDT0 of OKB at most once a day, rising to 4 USDT0 when OKB is 10% or more below 100\.00, 6 USDT0 when OKB is 20% or more below 100\.00/.test(review), review.split('\n').find((l) => /Latch buys/.test(l)));

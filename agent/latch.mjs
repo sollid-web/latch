@@ -94,7 +94,9 @@ const need = (k, check, what) => {
   if (check && !check(v)) throw new UserError(`--${k} is not valid: ${what}`);
   return v;
 };
-const addr = (k, what) => getAddress(need(k, isAddress, what));
+// 0x… or OKX Wallet's XKO… form, any capitalisation
+const asAddr = (x) => { const t = String(x || '').replace(/\s+/g, '').replace(/^xko/i, '0x'); return /^0x[0-9a-fA-F]{40}$/.test(t) ? t.toLowerCase() : ''; };
+const addr = (k, what) => getAddress(asAddr(need(k, (x) => !!asAddr(x), what)));
 const dirOf = (v) => { if (v === 'buy' || v === '0') return 0; if (v === 'sell' || v === 'take-profit' || v === 'takeprofit' || v === '1') return 1; throw new UserError('--dir must be buy or sell'); };
 const modeOf = (v) => { const i = MODES.indexOf(String(v).toLowerCase()); if (i < 0) throw new UserError('--mode must be steady, dips, smart or ladder'); return i; };
 const usd = (v) => Number(formatUnits(v, 6));
