@@ -12,6 +12,9 @@
     { "pattern": "www.okblatch.xyz", "custom_domain": true }
   ],
   "workers_dev": true,
+  // public/ is generated (and gitignored), so every deploy builds it first. This also makes Cloudflare's automatic
+  // build on each push work: it runs `npx wrangler deploy` on a fresh clone, which used to fail with no public/.
+  "build": { "command": "node scripts/build-web.mjs" },
   "assets": {
     "directory": "public"
   }
