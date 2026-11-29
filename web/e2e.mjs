@@ -300,6 +300,7 @@ ok('agents page: shows people the tool directly, with read-only commands that ne
 await page.screenshot({ path: shots + '/7b-agents.png', fullPage: true });
 await go('#/safety', 500);
 ok('safety page', /What a stolen agent key could do/.test(await txt()) && /Questions/.test(await txt()));
+ok('safety page: the two locks, all seven facts, and what happens if Latch disappears', /The chip says yes or no/.test(await txt()) && /The vault checks again/.test(await txt()) && (await page.locator('.facts7 li').count()) === 7 && /If Latch disappears/.test(await txt()));
 ok('no page errors', errs.length === 0, errs.join(' | '));
 
 /* ---- Phone layout ---- */

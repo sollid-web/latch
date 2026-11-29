@@ -899,22 +899,48 @@ function pageAgents() {
 }
 
 function pageSafety() {
-  return `<section class="wrap block"><h1 class="pg">Safety</h1><div class="split">
+  const facts = [
+    ['Not paused', 'You haven’t paused the vault.'],
+    ['Your vault’s own agent', 'The trade was sent by the agent this vault names, and no one else.'],
+    ['Output to your wallet only', 'What the trade buys or sells can only go to the wallet you set, fixed forever.'],
+    ['Price inside your limit, market stable', 'Under your ceiling (or above your floor), and the live price within about 1% of the 30-minute average.'],
+    ['Size inside your per-trade limit', 'At least the minimum, never more than your most per trade.'],
+    ['Inside today’s limit and your spacing', 'Under your daily total, and not sooner than you allowed.'],
+    ['Enough money for the trade and the fee', 'The vault holds the amount plus the 1% fee.'],
+  ];
+  return `<section class="wrap block"><h1 class="pg">Safety</h1>
+    <p class="lead-s">Latch is built so that nobody, Latch included, can move your money anywhere but your own wallet.</p>
+    <div class="locks">
+      <div class="lock"><span class="lock-n">1</span><div><h2>The chip says yes or no</h2>
+        <p>Before every trade, your vault sends TapeOut circuit #${CID2} the seven facts below, as they really are. If any one fails, the chip says no, on chain, and the refusal records exactly which fact failed.</p></div></div>
+      <div class="lock"><span class="lock-n">2</span><div><h2>The vault checks again</h2>
+        <p>The vault’s own code checks the same seven rules a second time. Even a broken chip couldn’t push a trade through: a test with a fake chip that always says yes is stopped every time.</p></div></div>
+    </div>
+    <h2 class="sub">What every trade must pass</h2>
+    <ul class="facts7">${facts.map(([t, d]) => `<li><span class="ok-mark" aria-hidden="true"></span><div><b>${esc(t)}</b><span>${esc(d)}</span></div></li>`).join('')}</ul>
+    <p class="fine">Turn any of them off on <a href="#/chip">The chip</a> page and watch the answer change to Wait.</p></section>
+  <section class="wrap block"><div class="split">
     <div><h2>What a stolen agent key could do</h2>
       <p>Most trading bots and agents hold your keys. If they are hacked, your account is emptied. With Latch, the worst a stolen agent key can do is trigger the trades your own rules already allow, into your own wallet. Each fill must stay within about 1% of the 30-minute average price and inside your ceiling or floor, so a hostile agent could cost you at most that 1% per trade (for example by trading at a bad moment on purpose), never the money itself. Latch can also switch an agent key off for every vault at once; that switch can only stop trades, never move funds.</p>
-      <p>The vault refuses a trade if Uniswap's live price is more than about 1% away from its 30-minute average, or if the worst accepted fill would break your ceiling or floor. Latch's agent also refuses when Uniswap disagrees with the major exchanges.</p></div>
+      <p>Latch’s agent also refuses to trade when Uniswap’s price disagrees with the major exchanges.</p></div>
     <div><h2>What only you can do</h2>
-      <ul class="plain"><li>Withdraw everything, any time, even while paused</li><li>Pause and resume</li><li>Change the strategy, reference price, ceiling or floor, and spacing</li><li>Lower your limits (they can never be raised) or switch to your own agent</li></ul>
-      <h2 class="sub">Checked and open</h2><p>Open-source contracts. Tests against Uniswap's real contract code (47 for the vault, 34 for the agent), Slither static analysis, and three independent reviews by separate AI agents, with every finding fixed or answered in writing. This is not a professional audit: start small.</p>
-      <p><a href="${C.repo}" target="_blank" rel="noopener">Read the code, tests and reviews</a></p></div></div></section>
+      <ul class="plain"><li>Withdraw everything, any time, even while paused</li><li>Pause and resume</li><li>Change the strategy, reference price, ceiling or floor, and spacing</li><li>Lower your limits (they can never be raised) or switch to your own agent</li></ul></div>
+  </div></section>
   <section class="wrap block split">
-    <div><h2>Fees</h2><p>1% of each trade, falling to 0.75%, 0.5% and 0.25% as your vault's volume passes 1,000, 5,000 and 20,000 USDT0. Uniswap's pool keeps its own 0.05%. No sign-up, deposit or withdrawal fees. Latch's agent pays the gas.</p></div>
-    <div><h2>Risks</h2><p>OKB's price can keep falling after you buy, or keep rising after you sell. USDT0's issuer can freeze addresses. Smart contracts can have bugs. Prices come from one Uniswap pool, protected by the 30-minute average and the live-price check.</p></div></section>
+    <div><h2>If Latch disappears</h2>
+      <p>Your money stays in your vault, and only your wallet can take it out. Trading stops without Latch’s agent, but you can still withdraw: from this site, from its copy stored on X Layer itself (<span class="hex">2.2.435.tape</span>), or with Latch’s command-line tool (<code>latch withdraw</code>), which needs no website at all. You can also name your own agent for a vault.</p></div>
+    <div><h2>Checked and open</h2>
+      <p>Open-source contracts, published with an exact match on Sourcify and verified on OKLink. Tested against Uniswap’s real contract code: 53 checks for the vault, 46 for the agent, 77 for this site and 40 for the command-line tool. Slither static analysis, three reviews by separate AI agents, and an independent audit on 28 November; the bugs it found were fixed within two days. This is not a professional audit: start small.</p>
+      <p><a href="${C.repo}" target="_blank" rel="noopener">Read the code, tests and reviews</a></p></div></section>
+  <section class="wrap block split">
+    <div><h2>Fees</h2><p>1% of each trade, falling to 0.75%, 0.5% and 0.25% as your vault’s volume passes 1,000, 5,000 and 20,000 USDT0. Uniswap’s pool keeps its own 0.05%. No sign-up, deposit or withdrawal fees. Latch’s agent pays the gas for trades; you pay a tiny network fee in OKB when you create, fund or withdraw.</p></div>
+    <div><h2>Risks</h2><p>OKB’s price can keep falling after you buy, or keep rising after you sell. USDT0’s issuer can freeze addresses. Smart contracts can have bugs. Prices come from one Uniswap pool, protected by the 30-minute average and the live-price check.</p></div></section>
   <section class="wrap block faq"><h2>Questions</h2>
-    <details><summary>Can Latch take my money?</summary><p>No. Only the wallet that created the vault can withdraw. Latch's agent can only trigger trades within your rules, into your wallet.</p></details>
+    <details><summary>Can Latch take my money?</summary><p>No. Only the wallet that created the vault can withdraw. Latch’s agent can only trigger trades within your rules, into your wallet.</p></details>
+    <details><summary>What happened to older vaults?</summary><p>Latch now has one kind of vault, whose chip is asked about the real safety facts on every trade. Vaults made with earlier versions are retired: Latch’s agent no longer trades them, and their owners see only a Withdraw all button. Nothing can lock money inside them.</p></details>
     <details><summary>Why WOKB and not OKB?</summary><p>Uniswap trades the wrapped form of OKB. Each WOKB is always worth 1 OKB and can be unwrapped any time. Add the WOKB token in your wallet to see it.</p></details>
     <details><summary>What is the reference price?</summary><p>The price your strategy measures moves from. A Buy vault with reference 85 sees OKB at 76 as "10% below"; a Take Profit vault with reference 85 sees 98 as "15% above". You can change it any time.</p></details>
-    <details><summary>Which wallet do I need?</summary><p>Any wallet that supports X Layer. On a computer: a wallet extension such as OKX Wallet or MetaMask, or scan the code with a wallet app on your phone. On a phone: the OKX Wallet app, another WalletConnect wallet, or open this page in your wallet app's browser.</p></details>
+    <details><summary>Which wallet do I need?</summary><p>Any wallet that supports X Layer, with a little OKB for network fees. On a computer: a wallet extension such as OKX Wallet or MetaMask, or scan the code with a wallet app on your phone. On a phone: the OKX Wallet app, another WalletConnect wallet, or this page in your wallet app’s browser. Addresses copied from OKX Wallet as XKO… work too.</p></details>
     <details><summary>What happens when the market is jumpy?</summary><p>Smart and ladder strategies trade only the base amount when the live price is 0.35–0.6% away from the 30-minute average, and pause beyond that. Every strategy stops at about 1%.</p></details>
   </section>`;
 }
