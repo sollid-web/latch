@@ -171,8 +171,8 @@ All of it. The repository started on 2026-11-03 and has 129 commits since:
 
 ### Traction (honest)
 
-- As of 2026-11-28: 3 vaults, 0 trades sized by circuit #2 yet. Before that, the now-retired classic vault made 3 trades (3.00 USDT0 for 0.0365 OKB), checked by circuit #1; the Activity page lists them separately. `[update on submission day]`
-- **No vault has traded through circuit #2 on mainnet yet.** Two reasons, both found by an independent audit on 28 Nov: the hosted agent sent RPC batches larger than X Layer's public RPC accepts (limit 10), so every v2 check failed (fixed the same day, with a test that copies the limit); and two of the three v2 vaults were never funded. First circuit #2 trades on mainnet: `[links to the Traded events, with their 1×/2×/3× sizes]`
+- As of 2026-11-29: the first vault on the current contract (the chip decides on the real safety facts) made its first trade: **[first circuit #2 trade on mainnet](https://www.oklink.com/x-layer/evm/tx/0xef746d7f9b75d1747dd983237268c075e80a6d2605043124475120798f8aa9f7)**, 2.97 USDT0 → 0.035884 OKB at 82.78, chip size 1× (OKB not below the 82.80 reference). It is the builder's own vault, funded with 3 USDT0, so the vault shrank the 3 USDT0 base to what it could afford with the 1% fee. `[update on submission day]`
+- Before that, the now-retired classic vault made 3 trades (3.00 USDT0 for 0.0365 OKB), checked by circuit #1; the Activity page lists them separately. An independent audit on 28 Nov found why no circuit #2 trade had happened until then: the hosted agent's RPC batches were larger than X Layer's public RPC accepts (fixed the same day, with a test that copies the limit), and the earlier v2 vaults were unfunded or held exactly the minimum (now refused and explained).
 - These vaults are the builder's own (the Agentic Wallet ones prove the agent path). No outside users yet; we are inviting X Layer and TapeOut builders to try it with a few dollars. `[update with real users, if any]`
 
 ---

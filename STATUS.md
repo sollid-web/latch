@@ -10,7 +10,7 @@
 > - **Web:** https://okblatch.xyz (Worker `latch`) · **DeWEB:** https://2-2-435.tapekit.org/ (re-upload once at the feature freeze).
 > - **Hosted agent:** `latch-keeper` (cron every minute) + trade recorder (every 2 min, `/trades`).
 >   28 Nov: RPC batches capped at 8 (X Layer refuses >10); before that **every v2 check failed** live.
-> - **Mainnet so far:** 3 trades, all from the classic vault (circuit #1). **No circuit #2 trade on mainnet yet.**
+> - **Mainnet so far:** first circuit #2 trade on 29 Nov (https://www.oklink.com/x-layer/evm/tx/0xef746d7f9b75d1747dd983237268c075e80a6d2605043124475120798f8aa9f7), plus 3 earlier classic trades (circuit #1, retired).
 > - **CLI / skill:** npm `latch-xlayer` (repo 0.1.2; npm still 0.1.0 until published), skill `plugin/latch-plugin`.
 > - **Tests:** web 64 · tool 36 · agent 46 · v2 contracts 53 (`audit/v2`) · deposit helper 11. All need anvil.
 > - **Option B (28 Nov, from the audit):** the chip now answers the real 16 inputs and its answer decides; Solidity re-checks
