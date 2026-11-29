@@ -78,7 +78,7 @@ async function readNetwork() {
     // the earlier v2 version is retired too: its trades (if any) join the same "not counted above" line
     const r3 = await Promise.all(l3.map((v) => Promise.all(['direction', 'totalOut', 'volumeIn', 'trades']
       .map((f) => pub.readContract({ address: v, abi: VAULT2, functionName: f }))).catch(() => [0, 0n, 0n, 0n])));
-    r3.forEach(([d, out, inn, t]) => { if (Number(d) === 0) { n.classic.okb += out; n.classic.usdtIn += inn; } n.classic.trades += t; });
+    r3.forEach(([d, out, inn, t]) => { if (Number(d) === 0) { n.classic.okb += out; n.classic.usdtIn += inn; } n.classic.trades += t; n.classic.old2 = (n.classic.old2 || 0n) + t; });
     r2.forEach(([d, out, inn, t]) => {
       if (Number(d) === 0) { n.okb += out; n.usdtIn += inn; n.buyVaults++; } else { n.profit += out; n.okbSold += inn; n.sellVaults++; }
       n.trades += t;
@@ -383,6 +383,16 @@ function curveRow(dir, mode, vol = 0) {
     <div class="curve-x"><span>${dir === 0 ? 'no dip' : 'no rise'}</span><span>−/+5%</span><span>15%</span><span>30%+</span></div>`;
 }
 
+/** Legal, but worth saying before the vault exists: a Buy ceiling under today's price (or a Take Profit floor above it)
+ *  means nothing trades until OKB moves past it. */
+function limitWarning(dir, lim) {
+  const now = S.price;
+  if (!(now > 0) || !(lim > 0)) return '';
+  if (dir === 0 && lim < now) return `<p class="empty-note" role="status">OKB is ${P(now)} now, above your ceiling of ${P(lim)}. This vault buys nothing until OKB falls below ${P(lim)} (${((lim / now - 1) * 100).toFixed(0)}%). If that's not what you meant, go back and raise "Never pay more than".</p>`;
+  if (dir === 1 && lim > now) return `<p class="empty-note" role="status">OKB is ${P(now)} now, under your floor of ${P(lim)}. This vault sells nothing until OKB rises above ${P(lim)} (+${((lim / now - 1) * 100).toFixed(0)}%). If that's not what you meant, go back and lower "Never sell under".</p>`;
+  return '';
+}
+
 function pageCreate() {
   if (!HAS2) return `<section class="wrap block"><h1 class="pg">Create a vault</h1><p>Version 2 is not configured on this site yet.</p></section>`;
   if (!S.c) S.c = newCreate(null);
@@ -419,6 +429,7 @@ function pageCreate() {
     </div>${nav(true, 'cnext', 'Review')}`;
   } else if (c.step === 3) {
     body = `<p class="summary">${esc(describe(dir, c.mode, c.base, Number(c.ref), Number(c.limit), c.spacing, c.perTx))}</p>
+      ${limitWarning(dir, Number(c.limit))}
       ${curveRow(dir, c.mode)}
       <ul class="terms">
         <li>At most ${esc(c.perTx)} ${dir === 0 ? 'USDT0' : 'OKB'} per trade and ${esc(c.daily)} per day.</li>
@@ -831,7 +842,7 @@ function pageActivity() {
     </dl>
     <h2 class="sub">Latest trades on X Layer</h2>
     ${S.feed == null ? '<p class="muted">Loading trades from the chain…</p>' : S.feed.length ? feedList(S.feed) : '<p class="muted">No trades yet.</p>'}
-    ${n && n.classic.trades > 0n ? `<p class="fine">Not counted above: ${n.classic.trades} earlier ${n.classic.trades === 1n ? 'trade' : 'trades'} (${usd(n.classic.usdtIn)} USDT0 for ${okb(n.classic.okb, 4)} OKB) from Latch's retired earlier vaults (the first used safety circuit #${C.circuitId}: ${link(C.factory, 'address', 'classic factory')}${C.factory2Old ? `; the next, an earlier version of today's vault: ${link(C.factory2Old, 'address', 'earlier factory')}` : ''}).</p>` : ''}
+    ${n && n.classic.trades > 0n ? `<p class="fine">Not counted above: ${n.classic.trades} earlier ${n.classic.trades === 1n ? 'trade' : 'trades'} (${usd(n.classic.usdtIn)} USDT0 for ${okb(n.classic.okb, 4)} OKB) from Latch's retired earlier vaults (${n.classic.trades > (n.classic.old2 || 0n) ? `classic vaults, safety circuit #${C.circuitId}: ${link(C.factory, 'address', 'classic factory')}` : ''}${n.classic.trades > (n.classic.old2 || 0n) && n.classic.old2 ? '; ' : ''}${n.classic.old2 ? `an earlier version of today's vault: ${link(C.factory2Old, 'address', 'earlier factory')}` : ''}).</p>` : ''}
     <p class="fine">Read live from the chain. Contracts: ${link(C.factory2, 'address', 'vault factory')} · ${link(C.processor, 'address', 'TapeOut processor')}</p></section>`;
 }
 
@@ -1003,7 +1014,7 @@ function validateCreate(c) {
   if (daily < perTx) return 'Most per day must be at least the most per trade.';
   if (!(Number(c.ref) > 0)) return 'Enter a reference price above 0.';
   if (!(Number(c.limit) > 0)) return `Enter a ${c.dir === 0 ? 'ceiling' : 'floor'} price above 0.`;
-  if (!toAddr(c.savings)) return 'The "Send to" address is not valid. Paste an X Layer address: 0x followed by 40 letters and numbers (OKX Wallet’s XKO… form works too).';
+  if (!toAddr(c.savings)) return 'The "Send to" address is not valid (a mistyped character, or not 0x followed by 40 letters and numbers). Copy it again from your wallet; OKX Wallet’s XKO… form works too.';
   c.savings = toAddr(c.savings);
   if (S.treasury && c.savings.toLowerCase() === S.treasury.toLowerCase()) return 'That wallet is Latch’s fee wallet. Choose another wallet to receive the output.';
   if (c.ownBot && !toAddr(c.botAddr)) return 'Your agent address is not valid. Paste an X Layer address: 0x… (or OKX Wallet’s XKO… form).';
@@ -1013,8 +1024,15 @@ function validateCreate(c) {
 /** An X Layer address as typed or pasted: 0x… or OKX Wallet's XKO… form, any capitalisation, stray spaces.
  *  Returns the checksummed 0x address, or '' if it isn't one. */
 function toAddr(x) {
-  const t = String(x || '').replace(/\s+/g, '').replace(/^xko/i, '0x');
-  return /^0x[0-9a-fA-F]{40}$/.test(t) ? getAddress(t.toLowerCase()) : '';
+  const raw = String(x || '').replace(/\s+/g, '');
+  const t = raw.replace(/^xko/i, '0x');
+  if (!/^0x[0-9a-fA-F]{40}$/.test(t)) return '';
+  const sum = getAddress(t.toLowerCase());
+  // Mixed case in a 0x address is an EIP-55 checksum: if it doesn't match, the address has a typo. Refuse it, because
+  // the output wallet can never be changed. All-lower/all-upper and OKX's XKO… form carry no checksum.
+  const hex = t.slice(2);
+  if (/^0x/i.test(raw) && hex !== hex.toLowerCase() && hex !== hex.toUpperCase() && t !== sum) return '';
+  return sum;
 }
 /** The two ways to put money in a vault, spelled out. */
 function fundSteps(d) {

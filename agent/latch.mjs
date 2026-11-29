@@ -95,8 +95,15 @@ const need = (k, check, what) => {
   return v;
 };
 // 0x… or OKX Wallet's XKO… form, any capitalisation
-const asAddr = (x) => { const t = String(x || '').replace(/\s+/g, '').replace(/^xko/i, '0x'); return /^0x[0-9a-fA-F]{40}$/.test(t) ? t.toLowerCase() : ''; };
-const addr = (k, what) => getAddress(asAddr(need(k, (x) => !!asAddr(x), what)));
+// Mixed case in a 0x address is an EIP-55 checksum: a mismatch means a typo, so refuse it (a vault's output wallet is fixed forever).
+const asAddr = (x) => {
+  const raw = String(x || '').replace(/\s+/g, ''); const t = raw.replace(/^xko/i, '0x');
+  if (!/^0x[0-9a-fA-F]{40}$/.test(t)) return '';
+  const hex = t.slice(2);
+  if (/^0x/i.test(raw) && hex !== hex.toLowerCase() && hex !== hex.toUpperCase() && t !== getAddress(t.toLowerCase())) return '';
+  return t.toLowerCase();
+};
+const addr = (k, what) => getAddress(asAddr(need(k, (x) => !!asAddr(x), `${what} (0x + 40 hex characters, or OKX's XKO… form; check it for a mistyped character)`)));
 const dirOf = (v) => { if (v === 'buy' || v === '0') return 0; if (v === 'sell' || v === 'take-profit' || v === 'takeprofit' || v === '1') return 1; throw new UserError('--dir must be buy or sell'); };
 const modeOf = (v) => { const i = MODES.indexOf(String(v).toLowerCase()); if (i < 0) throw new UserError('--mode must be steady, dips, smart or ladder'); return i; };
 const usd = (v) => Number(formatUnits(v, 6));
@@ -227,7 +234,7 @@ async function run() {
       if (base < min) throw new UserError(`--base must be at least ${amtOf(min, dir)}`);
       if (perTx < base || daily < perTx) throw new UserError('need base ≤ per-trade ≤ daily');
       const every = EVERY[opt.every || 'day']; if (every === undefined) throw new UserError('--every must be any, hour, day or week');
-      const keeper = opt.keeper ? getAddress(opt.keeper) : ZERO;
+      const keeper = opt.keeper ? addr('keeper', 'your agent\'s address') : ZERO;
       // Legal, but worth saying: a Buy ceiling under today's price (or a Take Profit floor above it) means nothing trades until OKB moves past it.
       const now = (await market()).avg30min, lim = Number(opt.limit);
       const warning = dir === 0 && lim < now ? `OKB is ${now} now, above your ceiling of ${lim}: this vault buys nothing until OKB falls below ${lim} (${((lim / now - 1) * 100).toFixed(0)}%). If that's not what you meant, raise --limit.`

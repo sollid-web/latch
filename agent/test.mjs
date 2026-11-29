@@ -7,6 +7,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { getAddress } from 'viem';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const UI = process.env.UI_DIR || path.join(os.tmpdir(), 'latch-ui');
@@ -108,6 +109,14 @@ r = latch('create', '--dir', 'buy', '--mode', 'smart', '--savings', SAVE, '--bas
 ok('create: a normal ceiling above today\'s price → no warning', r.transactions?.length === 1 && !r.warning, r);
 r = latch('create', '--dir', 'buy', '--mode', 'smart', '--savings', 'XKO' + SAVE.slice(2).toUpperCase(), '--base', '1', '--ref', String(P), '--limit', String(Math.ceil(P * 1.2)));
 ok('create: --savings in OKX Wallet\'s XKO… form (any capitals) is accepted as the same address', r.transactions?.length === 1 && r.transactions[0].inputData.toLowerCase().includes(SAVE.slice(2).toLowerCase()), r);
+{ // found by an independent audit: the checksum was dropped, so a mistyped checksummed address was accepted (the output wallet is fixed forever)
+  const sum = getAddress(SAVE), i = [...sum.slice(2)].findIndex((ch) => /[a-f]/i.test(ch)) + 2;
+  const flipped = sum.slice(0, i) + (sum[i] === sum[i].toLowerCase() ? sum[i].toUpperCase() : sum[i].toLowerCase()) + sum.slice(i + 1);
+  r = latch('create', '--dir', 'buy', '--mode', 'smart', '--savings', flipped, '--base', '1', '--ref', String(P), '--limit', String(Math.ceil(P * 1.2)));
+  ok('create: --savings with a wrong checksum (a mistyped character) is refused', /--savings is not valid/.test(r.error || ''), r);
+  r = latch('create', '--dir', 'buy', '--mode', 'smart', '--savings', sum, '--base', '1', '--ref', String(P), '--limit', String(Math.ceil(P * 1.2)));
+  ok('create: --savings with a correct checksum is accepted', r.transactions?.length === 1, r);
+}
 r = latch('status', '--vault', SAVE);
 ok('status: an address that is not a vault → plain "not a Latch vault", not a raw RPC error', /is not a Latch vault on X Layer/.test(r.error || ''), r);
 { // option B: a vault on the earlier factory is retired: status says so, changes are refused, withdraw still works

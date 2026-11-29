@@ -21,7 +21,11 @@
     "CHAIN_ID": "196",
     "MAX_DIVERGENCE_PCT": "2",
     "MAX_SENDS_PER_RUN": "5",
-    "MAX_GAS_GWEI": "50"
+    "MAX_GAS_GWEI": "50",
+    // Cloudflare's free plan allows 50 subrequests per run; each vault costs ~1 (7 reads in batches of 8) plus its hold
+    // explanation, on top of ~25 fixed (prices, pool, nonce, gas, up to 5 sends). 10 per run keeps the worst case under 50;
+    // the rotating window still reaches every vault.
+    "MAX_CHECKS_PER_RUN": "10"
   }
   // KEEPER_PRIVATE_KEY is a secret: npx wrangler secret put KEEPER_PRIVATE_KEY
 }
