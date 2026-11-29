@@ -8,12 +8,14 @@
 //   CAPTIONS=en | zh | both | none  on-screen captions (default both: English on top, Chinese below)
 //   OUT=./demo-recording           where the video goes
 //   CHROME=/path/to/chrome         use your own Chrome instead of Playwright's Chromium
+//   OKLINK=1                       also click through to the trade on OKLink (needs the live site; checks it loaded, warns if not)
 //   SPEED=1                        1 = the pace of the voice-over script (about 2:55); 0.8 runs 25% slower
 //
 // What it does: follows the eight scenes of the "Latch: 3-minute demo video script" doc, moving a visible cursor
 // along curved, slightly uneven paths, pausing before each click, dragging the slider by hand.
-// What it does not do: record sound (Playwright cannot), or open OKLink. Record your voice over the video, and
-// record the OKLink trade page yourself, by hand, in your own browser (automated browsers can be blocked there).
+// What it does not do: record sound (Playwright cannot). Record your voice over the video.
+// OKLink is off by default (automated browsers can be blocked there): use OKLINK=1 to include it, and read the
+// warnings at the end; or record the OKLink page by hand in your own browser and splice it in.
 import fs from 'node:fs';
 import path from 'node:path';
 import { createRequire } from 'node:module';
@@ -30,6 +32,7 @@ const BASE = process.env.BASE || 'https://okblatch.xyz';
 const MODE = (process.env.CAPTIONS || 'both').toLowerCase();
 const OUT = path.resolve(process.env.OUT || 'demo-recording');
 const SPEED = Number(process.env.SPEED || 1);
+const OKLINK = process.env.OKLINK === '1';
 const W = 1920, H = 1080;
 fs.mkdirSync(OUT, { recursive: true });
 
@@ -207,15 +210,38 @@ await page.waitForFunction(() => /Chain says/.test(document.querySelector('[data
 await sleep(2500);
 await until(98);
 
-// 1:38–1:58  Activity: the first circuit #2 trade (OKLink is recorded by hand, not here)
+// 1:38–1:58  Activity: the first circuit #2 trade. With OKLINK=1 the video also opens it on OKLink.
 await clickOk(nav('Activity'), () => /#\/activity/.test(location.hash));
 await page.waitForSelector('table.hist tbody tr, .feed li', { timeout: 30000 }).catch(() => warn.push('no trade rows appeared on Activity'));
 await say('Live on mainnet: a real vault, a real Uniswap swap, the OKB sent straight to the owner.', '已在主网运行：真实金库、真实 Uniswap 兑换，OKB 直接转入所有者钱包。');
 await sleep(2500);
 const row = page.locator('table.hist tbody tr, .feed li').first();
 if (await row.count()) await hover(row);
-await sleep(5000);
-await say('Every number here is read from the chain.', '这里的每个数字都读取自链上。');
+if (OKLINK && await row.count()) {
+  // Same tab, so it is in the video (a new tab would be filmed as a separate file). The link is made to open here.
+  const link = row.locator('a[href*="/tx/"]').first();
+  const href = await link.getAttribute('href');
+  await link.evaluate((a) => a.removeAttribute('target'));
+  await click(link, 500);
+  await page.waitForURL(/oklink/, { timeout: 8000 }).catch(async () => { warn.push('the click did not open OKLink; went there directly'); await page.goto(href); });
+  const verdict = await page.waitForFunction(() => {
+    const t = document.body?.innerText || '';
+    if (/No data matching|wasn.t found|not found/i.test(t)) return 'notfound';
+    if (/Transaction details/i.test(t) && /Success/i.test(t)) return 'ok';
+    return false;
+  }, null, { timeout: 25000, polling: 500 }).then((h) => h.jsonValue()).catch(() => 'timeout');
+  if (verdict === 'notfound') warn.push('OKLink said the transaction was not found. Do not use this take: record the OKLink part by hand and run without OKLINK=1');
+  else if (verdict === 'timeout') warn.push('OKLink did not finish loading with a Success status within 25 s (it may still show Pending). Check that part of the take');
+  await say('Every number here is read from the chain. Verified on OKLink.', '这里的每个数字都读取自链上，并已在 OKLink 上验证。').catch(() => {});
+  await drift(mx + 120, my + 160);
+  await page.waitForTimeout(6500 / SPEED);
+  await page.goBack({ waitUntil: 'load' }).catch(() => warn.push('could not go back from OKLink'));
+  await page.waitForSelector('table.hist tbody tr, .feed li', { timeout: 30000 }).catch(() => {});
+  await sleep(600);
+} else {
+  await sleep(5000);
+  await say('Every number here is read from the chain.', '这里的每个数字都读取自链上。');
+}
 await until(118);
 
 // 1:58–2:19  Safety: the two locks, then the seven facts
