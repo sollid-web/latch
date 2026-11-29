@@ -7,13 +7,13 @@ Every address below is live on X Layer mainnet (chain 196).
 
 | Field | Answer |
 |---|---|
-| Full name | `[your full name]` |
+| Full name | Ozoani Philip Nnabuike |
 | Nationality | Nigerian |
 | Project name | Latch |
 | Project logo (256×256) | `brand/latch-logo-256.png` |
-| Telegram handle | `[@your_telegram]` |
-| Project X account | `[https://x.com/your_latch_handle]` |
-| Team contact email | `[team email]` |
+| Telegram handle | @wolvcapital |
+| Project X account | [@OKBLatch](https://x.com/OKBLatch) |
+| Team contact email | ozoaniphilip49@gmail.com |
 | Team size | 1 |
 | Team background | Solo builder from Lagos, Nigeria. `[One line on your experience, e.g. "Full-stack web developer"]`. I designed, built and shipped all of Latch during the event: the two TapeOut circuits, the vault contracts, the hosted agent, the web app, the DeWEB copy and the AI-agent skill. I used AI coding assistants (Claude) for implementation and review. |
 | Elevator pitch | Buy OKB on dips and take profit on rises from a vault only you control. A 101-gate TapeOut circuit on X Layer decides the size of every trade, so the agent that runs it can never trade more, pay more, or send your money anywhere else. Try it with no wallet: https://okblatch.xyz/#/demo |
@@ -96,7 +96,7 @@ Only the owner can withdraw (any time, even while paused), pause, change the str
 ### How we reach them
 
 - **Any X Layer wallet, no install for a first look:** Demo mode lets anyone try the whole journey with play money before connecting. Then Latch connects to wallet extensions (OKX Wallet, MetaMask and others), to phone wallets by QR (WalletConnect), and to the OKX Wallet app on phones. Next steps: an OKX Wallet Discover listing and an X Layer ecosystem listing.
-- **On X:** `[@handle]` shares each real trade with its transaction link (a plan, starting with the first circuit #2 trades).
+- **On X:** [@OKBLatch](https://x.com/OKBLatch) shares each real trade with its transaction link (a plan, starting with the first circuit #2 trades).
 - **Proof as marketing:** every trade links to its transaction and to the chip's decision. The Activity page and the on-chain explorer let anyone check a claim like "the chip said 3× and the swap obeyed" for themselves. We post those on X and in TapeOut and X Layer communities.
 - **Communities that DCA:** savings groups and crypto communities on WhatsApp, Telegram and X in Lagos and beyond, where "buy a little every week" is already the habit. Latch adds "more on the dips, never above my price" without custody.
 - **Bot and AI-agent builders:** "use my own agent" is built into the create flow. A keeper SDK and a guide bring their users in as vault owners.
