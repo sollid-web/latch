@@ -115,6 +115,15 @@ await page.screenshot({ path: shots + '/3-create-amounts.png', fullPage: true })
   await page.click('[data-a=cback]').catch(() => {}); await page.waitForTimeout(300);
   ok('…and stored as the normal 0x address', (await page.inputValue('#c-savings').catch(() => '')).toLowerCase() === cfg.user.toLowerCase(), await page.inputValue('#c-savings').catch(() => ''));
 }
+{ // found in the 29 Nov screen recording: the review promised "9 USDT0 when OKB is 20% below" with a 6 USDT0 per-trade
+  // limit (the vault caps it at 6); and a leftover "0" limit from an earlier draft was never re-suggested
+  await page.fill('#c-perTx', '4'); await page.fill('#c-daily', '6'); await page.click('[data-a=cnext]'); await page.waitForTimeout(400);
+  const rv = await txt();
+  ok('review sentence uses the per-trade limit: "rising to 4 USDT0 when OKB is 10%… (4 USDT0 is the most per trade you set)", never 6', /rising to 4 USDT0 when OKB is 10% or more below 100\.00 \(4 USDT0 is the most per trade you set\)/.test(rv) && !/6 USDT0 when OKB is 20%/.test(rv), rv.split('\n').find((l) => /Latch buys/.test(l)));
+  await page.click('[data-a=cback]'); await page.waitForTimeout(300);
+  await page.fill('#c-perTx', '0'); await page.fill('#c-daily', '0'); await page.fill('#c-base', '2'); await page.locator('#c-base').dispatchEvent('change'); await page.waitForTimeout(300);
+  ok('a leftover 0 limit is replaced by the suggestion when the base changes (3 × 2 = 6)', (await page.inputValue('#c-perTx')) === '6' && (await page.inputValue('#c-daily')) === '6', `${await page.inputValue('#c-perTx')} / ${await page.inputValue('#c-daily')}`);
+}
 await page.click('[data-a=cnext]'); await page.waitForTimeout(300);
 const review = await txt();
 ok('review sentence in plain English', /Latch buys 2 USDT0 of OKB at most once a day, rising to 4 USDT0 when OKB is 10% or more below 100\.00, 6 USDT0 when OKB is 20% or more below 100\.00/.test(review), review.split('\n').find((l) => /Latch buys/.test(l)));

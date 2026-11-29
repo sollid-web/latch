@@ -342,17 +342,23 @@ function setDefaults(c, p = S.price || 80) {
 }
 const maxK = (mode) => Math.max(...curve(mode, 0));
 function suggestLimits(c) {
-  if (c.limitsTouched) return;
   const b = Number(c.base) || 0; const m = maxK(c.mode);
+  // keep limits the person chose, unless they can't work with this base (e.g. a leftover 0 from an earlier draft)
+  if (c.limitsTouched && Number(c.perTx) >= b && Number(c.daily) >= Number(c.perTx)) return;
   c.perTx = trim(b * m); c.daily = trim(b * m);
 }
 const trim = (n) => String(Number(n.toFixed(6)));
 
 /** Plain-English sentence for a strategy (create review + vault cards). */
-function describe(dir, mode, baseStr, refP, limitP, spacing) {
+function describe(dir, mode, baseStr, refP, limitP, spacing, capStr) {
   const unit = dir === 0 ? 'USDT0 of OKB' : 'OKB';
   const u = dir === 0 ? 'USDT0' : 'OKB';
   const b = Number(baseStr);
+  // the vault never trades more than "most per trade": say the size it will really trade
+  const cap = Number(capStr) > 0 ? Number(capStr) : Infinity;
+  const amt = (k) => Math.min(b * k, cap);
+  const capped = curve(mode, 0).some((k) => b * k > cap);
+  const capNote = capped ? ` (${trim(cap)} ${u} is the most per trade you set)` : '';
   const cv = curve(mode, 0);
   const verb = dir === 0 ? 'buys' : 'sells';
   const rel = dir === 0 ? 'below' : 'above';
@@ -360,15 +366,15 @@ function describe(dir, mode, baseStr, refP, limitP, spacing) {
   const often = spacingText(BigInt(spacing));
   const guard = dir === 0 ? `never paying more than ${P(limitP)}` : `never selling under ${P(limitP)}`;
   const steps = []; let prev = 0;
-  cv.forEach((k, d) => { if (k !== prev) { steps.push([k, d]); prev = k; } });
+  cv.forEach((k, d) => { if (amt(k) !== prev) { steps.push([k, d]); prev = amt(k); } });
   if (mode === 0) return `Latch ${verb} ${trim(b)} ${unit} ${often}, whatever the move, ${guard}.`;
   const jumpy = mode >= 2 ? ' In a jumpy market it trades only the base amount; in a very jumpy one it waits.' : '';
   if (cv[0] > 0) {
-    const more = steps.filter(([, d]) => d > 0).map(([k, d]) => `${trim(b * k)} ${u} when OKB is ${at(d)}`).join(', ');
-    return `Latch ${verb} ${trim(b * cv[0])} ${unit} ${often}${more ? `, rising to ${more}` : ''}, ${guard}.${jumpy}`;
+    const more = steps.filter(([, d]) => d > 0).map(([k, d]) => `${trim(amt(k))} ${u} when OKB is ${at(d)}`).join(', ');
+    return `Latch ${verb} ${trim(amt(cv[0]))} ${unit} ${often}${more ? `, rising to ${more}${capNote}` : ''}, ${guard}.${jumpy}`;
   }
-  const parts = steps.map(([k, d]) => `${trim(b * k)} ${u} when OKB is ${at(d)}`).join(', ');
-  return `Latch ${verb} ${often}, only on a move: ${parts}, ${guard}.${jumpy}`;
+  const parts = steps.map(([k, d]) => `${trim(amt(k))} ${u} when OKB is ${at(d)}`).join(', ');
+  return `Latch ${verb} ${often}, only on a move: ${parts}${capNote}, ${guard}.${jumpy}`;
 }
 
 function curveRow(dir, mode, vol = 0) {
@@ -412,7 +418,7 @@ function pageCreate() {
       </details>
     </div>${nav(true, 'cnext', 'Review')}`;
   } else if (c.step === 3) {
-    body = `<p class="summary">${esc(describe(dir, c.mode, c.base, Number(c.ref), Number(c.limit), c.spacing))}</p>
+    body = `<p class="summary">${esc(describe(dir, c.mode, c.base, Number(c.ref), Number(c.limit), c.spacing, c.perTx))}</p>
       ${curveRow(dir, c.mode)}
       <ul class="terms">
         <li>At most ${esc(c.perTx)} ${dir === 0 ? 'USDT0' : 'OKB'} per trade and ${esc(c.daily)} per day.</li>
@@ -501,7 +507,7 @@ function vaultCard2(d) {
   const busy = S.busy ? 'disabled' : '';
   return `<article class="vault" data-v="${d.address}" data-ver="2">
     <header class="vault-head"><span class="vault-icon">${dir === 0 ? ICON.buy : ICON.sell}</span>
-      <div><h3>${dir === 0 ? 'Buy OKB' : 'Take profit'} · ${esc(m.name)}</h3><p class="muted">${esc(describe(dir, d.mode, formatUnits(d.baseAmount, dir === 0 ? 6 : 18), Number(d.refPrice) / 1e6, Number(d.limitPrice) / 1e6, String(d.minInterval)))}</p></div>
+      <div><h3>${dir === 0 ? 'Buy OKB' : 'Take profit'} · ${esc(m.name)}</h3><p class="muted">${esc(describe(dir, d.mode, formatUnits(d.baseAmount, dir === 0 ? 6 : 18), Number(d.refPrice) / 1e6, Number(d.limitPrice) / 1e6, String(d.minInterval), formatUnits(d.perTxCap, dir === 0 ? 6 : 18)))}</p></div>
       <span class="status ${status[1]}">${status[0]}</span></header>
     <dl class="vault-stats">
       <div><dt>${dir === 0 ? 'OKB bought' : 'USDT0 taken'}</dt><dd class="num">${dir === 0 ? okb(d.totalOut, 6) : usd(d.totalOut)}</dd></div>
