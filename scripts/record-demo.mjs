@@ -86,13 +86,26 @@ async function moveTo(x, y) {
   }
   mx = x; my = y;
 }
-async function target(loc) {
-  await loc.scrollIntoViewIfNeeded();
-  await sleep(250);
-  const b = await loc.boundingBox();
-  if (!b) throw new Error('not visible: ' + loc);
-  return [b.x + b.width * rnd(0.35, 0.65), b.y + b.height * rnd(0.4, 0.6)];
+// The page redraws itself when live data arrives (the OKB price, the trade list), so a button can be replaced
+// under us. Find it again each time, scroll it to the middle, and only trust a position that held for a moment.
+async function steadyBox(loc) {
+  let last = '';
+  for (let i = 0; i < 25; i++) {
+    try {
+      await loc.first().evaluate((el) => el.scrollIntoView({ block: 'center', inline: 'center' }), null, { timeout: 2000 });
+      await page.waitForTimeout(220);
+      const b = await loc.first().boundingBox({ timeout: 2000 });
+      if (b && b.width > 0 && b.height > 0 && b.y >= 0 && b.y + b.height <= H) {
+        await page.waitForTimeout(120);
+        const b2 = await loc.first().boundingBox({ timeout: 2000 });
+        if (b2 && Math.abs(b2.x - b.x) < 2 && Math.abs(b2.y - b.y) < 2) return b2;
+      }
+    } catch (e) { last = String(e.message || e).split('\n')[0]; } // replaced while we looked: try again
+    await page.waitForTimeout(250);
+  }
+  throw new Error('could not find a steady element on screen: ' + loc + (last ? ' (' + last + ')' : ''));
 }
+async function target(loc) { const b = await steadyBox(loc); return [b.x + b.width * rnd(0.35, 0.65), b.y + b.height * rnd(0.4, 0.6)]; }
 async function hover(loc) { const [x, y] = await target(loc); await moveTo(x, y); }
 async function click(loc, pause = 450) {
   const [x, y] = await target(loc);
@@ -139,8 +152,7 @@ await sleep(1800);
 // drag "Pretend OKB moves" to −25% by hand
 const slider = page.locator('input[data-a="dmShift"]');
 {
-  await slider.scrollIntoViewIfNeeded(); await sleep(300);
-  const b = await slider.boundingBox();
+  const b = await steadyBox(slider);
   const at = (v) => b.x + 10 + (b.width - 20) * ((v + 45) / 90);
   await moveTo(at(0), b.y + b.height / 2); await sleep(350);
   await page.mouse.down();
@@ -200,7 +212,7 @@ await until(139);
 await click(nav('Home'));
 await page.waitForSelector('.ways-tabs');
 await sleep(600);
-await page.locator('.ways-tabs').scrollIntoViewIfNeeded();
+await steadyBox(page.locator('.ways-tabs'));
 await sleep(800);
 await say('You do not even need the website. Type one command, or ask your AI agent.', '你甚至不需要网站。输入一条命令，或者直接问你的 AI 代理。');
 await click(page.locator('.ways-tabs button[data-w="term"]'));
