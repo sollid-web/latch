@@ -15,7 +15,7 @@ Every address below is live on X Layer mainnet (chain 196).
 | Project X account | [@OKBLatch](https://x.com/OKBLatch) |
 | Team contact email | ozoaniphilip49@gmail.com |
 | Team size | 1 |
-| Team background | Solo builder from Lagos, Nigeria. `[One line on your experience, e.g. "Full-stack web developer"]`. I designed, built and shipped all of Latch during the event: the two TapeOut circuits, the vault contracts, the hosted agent, the web app, the DeWEB copy and the AI-agent skill. I used AI coding assistants (Claude) for implementation and review. |
+| Team background | I'm a solo builder from Lagos, Nigeria. Before Latch, I built wolv.space for a BNB Chain hackathon. I built everything in Latch myself during this event: the two TapeOut circuits, the vault contracts, the agent that places the trades, the website and its on-chain copy, and the skill that lets AI agents use Latch. I used Claude as a coding partner to help me write and review the code. |
 | Elevator pitch | Buy OKB on dips and take profit on rises from a vault only you control. A 101-gate TapeOut circuit on X Layer decides the size of every trade, so the agent that runs it can never trade more, pay more, or send your money anywhere else. Try it with no wallet: https://okblatch.xyz/#/demo |
 | GitHub | https://github.com/sollid-web/latch |
 | Demo video (≤ 3 min) | `[YouTube link]` |
