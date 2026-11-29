@@ -4,7 +4,7 @@
   "type": "module",
   "scripts": {
     "build": "node scripts/build-web.mjs",
-    "deploy": "node scripts/build-web.mjs && wrangler deploy"
+    "deploy": "wrangler deploy"
   },
   "devDependencies": {
     "@fontsource/ibm-plex-mono": "^5.3.0",
