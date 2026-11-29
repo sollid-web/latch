@@ -54,10 +54,13 @@ await ctx.addInitScript(() => {
   addEventListener('DOMContentLoaded', add);
 });
 const page = await ctx.newPage();
+const pageStart = Date.now();
 const warn = [];
 page.on('pageerror', (e) => warn.push('page error: ' + String(e).slice(0, 160)));
 
-const sleep = (ms) => page.waitForTimeout(Math.round(ms / SPEED));
+// If a scene is running late, its pauses get shorter until it is back on the script's clock (see `until`).
+let debt = 0;
+const sleep = async (ms) => { const want = ms / SPEED, cut = Math.min(debt, want * 0.75); debt -= cut; await page.waitForTimeout(Math.max(0, Math.round(want - cut))); };
 const rnd = (a, b) => a + Math.random() * (b - a);
 
 /* ---- captions ---- */
@@ -70,19 +73,20 @@ const hush = () => page.evaluate(() => { const c = document.getElementById('rec-
 
 /* ---- a hand-like mouse ---- */
 let mx = 960, my = 540;
-async function moveTo(x, y) {
+async function moveTo(x, y, ms) {
   const dx = x - mx, dy = y - my, dist = Math.hypot(dx, dy);
   if (dist < 2) return;
-  const steps = Math.max(14, Math.min(70, Math.round(dist / 14)));
+  const dur = (ms || Math.min(750, 200 + dist * 0.3)) / SPEED; // how long the move takes, on the clock, not by step count
   const nx = -dy / dist, ny = dx / dist, bow = rnd(-0.12, 0.12) * dist; // a gentle arc, like a wrist
   const c1 = [mx + dx * 0.3 + nx * bow, my + dy * 0.3 + ny * bow], c2 = [mx + dx * 0.7 + nx * bow * 0.6, my + dy * 0.7 + ny * bow * 0.6];
-  const x0 = mx, y0 = my;
-  for (let i = 1; i <= steps; i++) {
-    const t0 = i / steps, t = t0 * t0 * (3 - 2 * t0), u = 1 - t; // ease in and out
+  const x0 = mx, y0 = my, start = Date.now();
+  for (;;) {
+    const t0 = Math.min(1, (Date.now() - start) / dur), t = t0 * t0 * (3 - 2 * t0), u = 1 - t; // ease in and out
     const px = u ** 3 * x0 + 3 * u * u * t * c1[0] + 3 * u * t * t * c2[0] + t ** 3 * x;
     const py = u ** 3 * y0 + 3 * u * u * t * c1[1] + 3 * u * t * t * c2[1] + t ** 3 * y;
-    await page.mouse.move(px + (i < steps ? rnd(-0.8, 0.8) : 0), py + (i < steps ? rnd(-0.8, 0.8) : 0));
-    await page.waitForTimeout(Math.round(rnd(8, 16) / SPEED));
+    await page.mouse.move(t0 < 1 ? px + rnd(-0.8, 0.8) : x, t0 < 1 ? py + rnd(-0.8, 0.8) : y);
+    if (t0 >= 1) break;
+    await page.waitForTimeout(10);
   }
   mx = x; my = y;
 }
@@ -93,10 +97,10 @@ async function steadyBox(loc) {
   for (let i = 0; i < 25; i++) {
     try {
       await loc.first().evaluate((el) => el.scrollIntoView({ block: 'center', inline: 'center' }), null, { timeout: 2000 });
-      await page.waitForTimeout(220);
+      await page.waitForTimeout(140);
       const b = await loc.first().boundingBox({ timeout: 2000 });
       if (b && b.width > 0 && b.height > 0 && b.y >= 0 && b.y + b.height <= H) {
-        await page.waitForTimeout(120);
+        await page.waitForTimeout(80);
         const b2 = await loc.first().boundingBox({ timeout: 2000 });
         if (b2 && Math.abs(b2.x - b.x) < 2 && Math.abs(b2.y - b.y) < 2) return b2;
       }
@@ -107,26 +111,36 @@ async function steadyBox(loc) {
 }
 async function target(loc) { const b = await steadyBox(loc); return [b.x + b.width * rnd(0.35, 0.65), b.y + b.height * rnd(0.4, 0.6)]; }
 async function hover(loc) { const [x, y] = await target(loc); await moveTo(x, y); }
-async function click(loc, pause = 450) {
+async function click(loc, pause = 280) {
   const [x, y] = await target(loc);
   await moveTo(x, y); await sleep(pause);
   await page.mouse.down(); await page.waitForTimeout(rnd(60, 120)); await page.mouse.up();
-  await sleep(350);
+  await sleep(220);
 }
 async function drift(x, y) { await moveTo(x, y); }
-async function scrollBy(px, ms) { // slow, even reading scroll
-  const n = Math.max(1, Math.round(ms / 40)); let done = 0;
-  for (let i = 1; i <= n; i++) { const want = Math.round(px * (i / n)); await page.mouse.wheel(0, want - done); done = want; await page.waitForTimeout(Math.round(40 / SPEED)); }
+async function scrollBy(px, ms) { // slow, even reading scroll, finished in `ms` whatever the machine's speed
+  const dur = ms / SPEED, start = Date.now(); let done = 0;
+  for (;;) {
+    const f = Math.min(1, (Date.now() - start) / dur), want = Math.round(px * f);
+    if (want !== done) { await page.mouse.wheel(0, want - done); done = want; }
+    if (f >= 1) break;
+    await page.waitForTimeout(30);
+  }
 }
 const nav = (label) => page.locator('header .nav a', { hasText: new RegExp('^' + label + '$') }).first();
 
 /* ---- the scenes ---- */
 const t0 = Date.now();
-const until = async (sec) => { const left = sec * 1000 / SPEED - (Date.now() - t0); if (left > 0) await page.waitForTimeout(left); }; // keeps each scene on the script's clock
+const late = [];
+const until = async (sec) => { // keeps each scene on the script's clock: wait if early; if late, the next pauses shrink to catch up
+  const left = sec * 1000 / SPEED - (Date.now() - t0);
+  if (left > 0) { debt = 0; await page.waitForTimeout(left); } else { debt = -left; if (-left > 2000) late.push(`${sec}s mark reached ${Math.round(-left * SPEED / 1000)} s late`); }
+};
 
 await page.goto(BASE, { waitUntil: 'load' });
 await page.waitForSelector('.story', { timeout: 30000 });
-await sleep(1200);
+const lead = Math.max(0, (Date.now() - pageStart) / 1000 - 0.4); // blank start-up seconds to cut from the front of the video
+await sleep(800);
 
 // 0:00–0:46  Home: the story plays itself
 await drift(1180, 420);
@@ -156,7 +170,8 @@ const slider = page.locator('input[data-a="dmShift"]');
   const at = (v) => b.x + 10 + (b.width - 20) * ((v + 45) / 90);
   await moveTo(at(0), b.y + b.height / 2); await sleep(350);
   await page.mouse.down();
-  for (let v = 0; v >= -25; v -= 1) { await page.mouse.move(at(v) + rnd(-0.6, 0.6), b.y + b.height / 2 + rnd(-1, 1)); await page.waitForTimeout(Math.round(rnd(28, 46) / SPEED)); }
+  const d0 = Date.now(), dd = 1300 / SPEED;
+  for (;;) { const f = Math.min(1, (Date.now() - d0) / dd), v = -25 * f * f * (3 - 2 * f); await page.mouse.move(at(v) + rnd(-0.6, 0.6), b.y + b.height / 2 + rnd(-1, 1)); if (f >= 1) break; await page.waitForTimeout(20); }
   await page.mouse.up(); mx = at(-25); my = b.y + b.height / 2;
   let val = Number(await slider.inputValue());
   while (val !== -25) { await page.keyboard.press(val > -25 ? 'ArrowLeft' : 'ArrowRight'); val += val > -25 ? -1 : 1; await sleep(120); } // nudge to exactly −25
@@ -181,7 +196,7 @@ await click(page.locator('button.pin', { hasText: 'Paused by the owner' }));
 await sleep(1500);
 await say('"Ask the real chip" sends the same input to the live processor on X Layer.', '“Ask the real chip”把同一输入发送到 X Layer 上的实时处理器。');
 await click(page.locator('[data-a="askChip"]'), 600);
-await page.waitForFunction(() => /Chain says/.test(document.querySelector('[data-a="askChip"]')?.innerText || ''), null, { timeout: 15000 }).catch(() => warn.push('the live chip did not answer in 15 s (check the RPC); this take shows no "Chain says"'));
+await page.waitForFunction(() => /Chain says/.test(document.querySelector('[data-a="askChip"]')?.innerText || ''), null, { timeout: 7000 }).catch(() => warn.push('the live chip did not answer in 7 s (check the RPC); this take shows no "Chain says"'));
 await sleep(2500);
 await until(98);
 
@@ -231,6 +246,7 @@ await until(175);
 await hush();
 await sleep(1200);
 
+const total = Math.round((Date.now() - t0) / 1000 * SPEED);
 const video = page.video();
 await ctx.close(); // finishes the video file
 const raw = await video.path();
@@ -239,7 +255,9 @@ const webm = path.join(OUT, 'latch-demo.webm');
 fs.renameSync(raw, webm);
 console.log('Recorded:', webm);
 const mp4 = path.join(OUT, 'latch-demo.mp4');
-const ff = spawnSync('ffmpeg', ['-y', '-v', 'error', '-i', webm, '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '20', '-pix_fmt', 'yuv420p', mp4], { stdio: 'inherit' });
+const ff = spawnSync('ffmpeg', ['-y', '-v', 'error', '-ss', lead.toFixed(2), '-i', webm, '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '20', '-pix_fmt', 'yuv420p', mp4], { stdio: 'inherit' });
 console.log(ff.status === 0 ? 'Also saved as ' + mp4 : 'ffmpeg not found: the .webm plays in Chrome and imports into most editors; install ffmpeg for an .mp4.');
+console.log(`Recording length: about ${total} s plus a few seconds of start-up (the script's clock ends at 175 s). Under 180 s is what you need.`);
+warn.push(...late);
 if (warn.length) console.log('\nCheck before you use this take:\n - ' + warn.join('\n - '));
 else console.log('No warnings. Watch it once, end to end, before you use it.');
