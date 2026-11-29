@@ -14,7 +14,7 @@
 //   latch pause|resume --vault 0x…
 //   latch strategy --vault 0x… [--mode --base --ref --limit --every]
 //   latch withdraw --vault 0x… --to 0x…            everything back to the owner
-//   latch tick --vault 0x… --as 0x…                for an agent that IS the vault's bot: trade now if the chip allows
+//   latch tick --vault 0x… --as 0x…                for an agent that IS the vault's own agent: trade now if the chip allows
 // Global: --rpc <url> (or LATCH_RPC), LATCH_CONFIG=<json file> to point at other deployments (tests).
 import fs from 'node:fs';
 import { createPublicClient, http, parseAbi, encodeFunctionData, parseUnits, formatUnits, getAddress, isAddress, decodeErrorResult } from 'viem';
@@ -241,7 +241,7 @@ async function run() {
         : dir === 1 && lim > now ? `OKB is ${now} now, under your floor of ${lim}: this vault sells nothing until OKB rises above ${lim} (+${((lim / now - 1) * 100).toFixed(0)}%). If that's not what you meant, lower --limit.` : undefined;
       const data = encodeFunctionData({ abi: FACTORY2, functionName: 'createVault',
         args: [dir, mode, savings, base, perTx, daily, parseUnits(need('ref', (v) => Number(v) > 0, 'reference price'), 6), parseUnits(need('limit', (v) => Number(v) > 0, dir === 0 ? 'ceiling price' : 'floor price'), 6), every, keeper] });
-      return out({ transactions: [tx(`Create a ${dir === 0 ? 'Buy OKB' : 'Take profit'} vault (${MODES[mode]}): ${amtOf(base, dir)} per trade, up to ${amtOf(perTx, dir)} per trade and ${amtOf(daily, dir)} per day, output to ${savings}, bot: ${keeper === ZERO ? `Latch hosted (${hosted})` : keeper}`, C.factory2, data)],
+      return out({ transactions: [tx(`Create a ${dir === 0 ? 'Buy OKB' : 'Take profit'} vault (${MODES[mode]}): ${amtOf(base, dir)} per trade, up to ${amtOf(perTx, dir)} per trade and ${amtOf(daily, dir)} per day, output to ${savings}, agent: ${keeper === ZERO ? `Latch hosted (${hosted})` : keeper}`, C.factory2, data)],
         warning, next: 'After it confirms: `latch vaults --owner <the signing wallet>` to get the vault address, then `latch fund`.' });
     }
     case 'fund': {

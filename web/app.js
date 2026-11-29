@@ -8,6 +8,7 @@ import {
   esc, usd, okb, short, link, when, spacingText
 } from './core.js';
 import { evalChip, pack, MODES, DEPTHS, depthWord, VOLS, SAFETY, curve, depthOf, GATE_COUNT, SAFE } from './strategy.js';
+import { storyNode, waysNode } from './story.js';
 
 const HAS2 = !!C.factory2;
 const CID2 = C.circuit2Id ?? 2;
@@ -309,8 +310,11 @@ function pageHome() {
         <div><dt>Vaults</dt><dd class="num">${n ? n.vaults : '…'}</dd></div>
       </dl>
     </div>
-    ${chipWidget(false)}
+    <div class="story-slot"></div>
   </section>
+  <section class="wrap block"><h2>Use Latch your way</h2>
+    <p class="lead-s">The same vaults, three ways in: click through the website, type one command, or ask your AI agent.</p>
+    <div class="ways-slot"></div></section>
   <section class="wrap block"><h2>Two jobs, one vault each</h2>
     <div class="jobs">
       <a class="job" href="#/create?buy"><span class="job-icon">${ICON.buy}</span><b>Buy OKB</b><span>Holds USDT0. Buys a little every day, or only on dips, or more the deeper it falls. OKB goes straight to your wallet.</span></a>
@@ -325,6 +329,9 @@ function pageHome() {
       <li><b>Your wallet receives</b><span>OKB (as WOKB) or USDT0. Never anywhere else.</span></li>
     </ol>
     <p class="fine">Prefer to ask an AI assistant? With the OKX Agentic Wallet, your AI agent can create and manage vaults for you. <a href="#/agents">How agents use Latch</a></p></section>
+  <section class="wrap block"><h2>Play with the chip yourself</h2>
+    <p class="lead-s">Move the dip, change the market, and watch circuit #${CID2} answer. "Ask the real chip" sends the same inputs to the live processor on X Layer.</p>
+    ${chipWidget(false)}</section>
   ${feed.length ? `<section class="wrap block"><div class="row between"><h2>Latest trades</h2><a href="#/activity">All activity</a></div>${feedList(feed)}</section>` : ''}`;
 }
 
@@ -876,8 +883,8 @@ function pageAgents() {
       <p class="ai">Done: vault 0x…, funded with 5 USDT0. Latch's agent checks it every minute.</p>
     </div>
     <p class="fine">Illustrative conversation. The assistant uses the <code>latch</code> tool: check the market, preview the chip, create, fund, pause, change strategy, withdraw. The tool only prepares transactions; the Agentic Wallet signs them after you confirm.</p>
-    <h2 class="sub">Or use the tool yourself</h2>
-    <p>No AI needed. Anyone with Node.js can ask Latch about the market, the chip and any vault from a terminal, with no wallet and no sign-up:</p>
+    <h2 class="sub">Latch on the command line</h2>
+    <p>No AI needed. Install once with <code>npm i -g latch-xlayer</code> and the command is just <code>latch</code> (<code>latch market</code>, <code>latch try …</code>), or run any command without installing, as below. Asking about the market, the chip and any vault needs no wallet and no sign-up:</p>
     ${cmd('npx -y latch-xlayer market')}
     <p class="fine">Live OKB price as the vaults see it: Uniswap now, its 30-minute average, and whether the market is calm or jumpy.</p>
     ${cmd('npx -y latch-xlayer try --dir buy --mode smart --ref 85 --limit 95 --base 1')}
@@ -977,6 +984,9 @@ function render() {
   const page = { home: pageHome, demo: pageDemo, try: pageTry, create: pageCreate, vaults: pageVaults, chip: pageChip, activity: pageActivity, agents: pageAgents, safety: pageSafety }[S.page] || pageHome;
   app.innerHTML = header() + `<main id="main">${mobileHelp()}${S.note ? `<p class="wrap note" role="status">${esc(S.note)}</p>` : ''}${page()}</main>
     <footer class="wrap foot"><span>${C.onchain ? 'You are on the on-chain copy of Latch, served from X Layer (DeWEB). ' : ''}Latch runs on X Layer. Every vault trade is sized by TapeOut circuit #${CID2}.${!C.onchain && C.deweb ? ` Also on chain: <a href="${esc(C.deweb.url)}" target="_blank" rel="noopener">${esc(C.deweb.name)}</a>.` : ''}</span><span>${HAS2 ? link(C.factory2, 'address', 'Vault factory') + ' · ' : ''}<a href="${C.repo}" target="_blank" rel="noopener">GitHub</a></span><span class="indep">Independent project on X Layer. Not affiliated with OKX.</span></footer>` + dialogView() + pickerView();
+  // the home story and the ways section live across re-renders (they keep animating instead of restarting)
+  app.querySelector('.story-slot')?.replaceWith(storyNode());
+  app.querySelector('.ways-slot')?.replaceWith(waysNode());
   if (focus) document.getElementById(focus)?.focus();
   if (S.dialog && !focus) document.querySelector('.sheet input, .sheet select')?.focus();
 }

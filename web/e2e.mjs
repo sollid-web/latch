@@ -58,6 +58,27 @@ const verdict = () => page.evaluate(() => document.querySelector('.verdict').inn
 await page.goto(url); await page.waitForTimeout(2000);
 await page.screenshot({ path: shots + '/1-home.png', fullPage: true });
 ok('home: headline + two jobs', /Buy OKB on dips\. Take profit on rises/.test(await txt()) && /Two jobs, one vault each/.test(await txt()));
+{ // the home story: scenes with the real circuit's answers, kept alive across re-renders
+  const word = () => page.evaluate(() => document.querySelector('.story .st-word')?.textContent + ' | ' + document.querySelector('.story .st-in')?.textContent);
+  ok('home story: 5 scenes with controls', (await page.locator('.story .st-dots button').count()) === 5 && (await page.locator('.story .st-play').count()) === 1);
+  await page.click('.story [data-s="1"]'); await page.waitForTimeout(2300);
+  ok('story scene 2 (OKB −12%, calm, Smart): the chip answers Buy 2× for input 0x21fe', /^Buy 2× \| input 0x21fe$/.test(await word()), await word());
+  await page.click('.story [data-s="3"]'); await page.waitForTimeout(2300);
+  ok('story scene 4 (spike past the ceiling: price fact off): the chip answers Wait', /^Wait \| input 0x2876$/.test(await word()), await word());
+  await page.click('.story .st-play'); await page.waitForTimeout(200);
+  ok('story Pause button stops it (shows Play, aria-pressed=true)', (await page.locator('.story .st-play').innerText()) === 'Play' && (await page.locator('.story .st-play').getAttribute('aria-pressed')) === 'true');
+  await page.evaluate(() => { document.querySelector('.story').__same = 1; document.querySelector('.ways').__same = 1; });
+  await page.goto(url + '#/demo'); await page.waitForTimeout(400); await page.goto(url + '#/'); await page.waitForTimeout(600);
+  ok('story and ways survive re-renders (same elements, no restart)', await page.evaluate(() => document.querySelector('.story').__same === 1 && document.querySelector('.ways').__same === 1));
+  await page.click('.story .st-play');
+  const panes = () => page.evaluate(() => [...document.querySelectorAll('.ways-pane')].filter((p) => p.offsetParent !== null).map((p) => p.dataset.p).join(','));
+  ok('ways: only the Website panel shows at first', (await panes()) === 'web', await panes());
+  await page.click('.ways [data-w=term]'); await page.waitForTimeout(3500);
+  ok('ways: Terminal shows alone and types the real install + market commands', (await panes()) === 'term' && /\$ npm i -g latch-xlayer[\s\S]*\$ latch market/.test(await page.locator('.ways .term').innerText()), await panes());
+  await page.click('.ways [data-w=ai]'); await page.waitForTimeout(4500); // the command bubble appears 3.1 s in
+  ok('ways: AI agent shows alone and plays the chat with the real latch create command', (await panes()) === 'ai' && /latch create --dir buy --mode smart/.test(await page.locator('.ways .chat').innerText()), await panes());
+  await page.click('.ways [data-w=web]');
+}
 ok('home chip: smart, 10–15% dip, calm → Buy 2×', /Buy 2×/.test(await verdict()), await verdict());
 await page.click('[data-a=askChip]'); await page.waitForTimeout(1500);
 ok('real chip on chain agrees (buy 2×)', /Chain says: buy 2×/.test(await verdict()), await verdict());
@@ -275,7 +296,7 @@ await page.click('[data-a=dm][data-k=mood][data-v="4"]'); await page.click('[dat
 ok('demo: very jumpy market → Smart waits, and says why', /very jumpy, so this strategy waits/.test(await txt()), (await txt()).slice(0, 900));
 await go('#/agents', 500);
 ok('agents page: Latch agent + AI agents with the Agentic Wallet, install command, live vault', /Latch's agent runs your vault/.test(await txt()) && /npx skills add sollid-web\/latch/.test(await txt()) && /OKX Agentic Wallet/.test(await txt()));
-ok('agents page: shows people the tool directly, with read-only commands that need no wallet', /Or use the tool yourself/.test(await txt()) && /npx -y latch-xlayer market/.test(await txt()) && /npx -y latch-xlayer try --dir buy --mode smart --ref 85 --limit 95 --base 1/.test(await txt()) && /npx -y latch-xlayer vaults --owner 0x/.test(await txt()));
+ok('agents page: shows people the tool directly, with read-only commands that need no wallet', /Latch on the command line/.test(await txt()) && /npm i -g latch-xlayer/.test(await txt()) && /npx -y latch-xlayer market/.test(await txt()) && /npx -y latch-xlayer try --dir buy --mode smart --ref 85 --limit 95 --base 1/.test(await txt()) && /npx -y latch-xlayer vaults --owner 0x/.test(await txt()));
 await page.screenshot({ path: shots + '/7b-agents.png', fullPage: true });
 await go('#/safety', 500);
 ok('safety page', /What a stolen agent key could do/.test(await txt()) && /Questions/.test(await txt()));
