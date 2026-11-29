@@ -117,6 +117,13 @@ async function click(loc, pause = 280) {
   await page.mouse.down(); await page.waitForTimeout(rnd(60, 120)); await page.mouse.up();
   await sleep(220);
 }
+async function clickOk(loc, ok, pause) { // a click that must change the page: check, and press again if it was missed
+  for (let i = 0; i < 4; i++) {
+    await click(loc, pause);
+    for (let j = 0; j < 8; j++) { if (await page.evaluate(ok).catch(() => false)) return; await page.waitForTimeout(150); }
+  }
+  throw new Error('a click had no effect after 4 tries: ' + loc);
+}
 async function drift(x, y) { await moveTo(x, y); }
 async function scrollBy(px, ms) { // slow, even reading scroll, finished in `ms` whatever the machine's speed
   const dur = ms / SPEED, start = Date.now(); let done = 0;
@@ -154,13 +161,13 @@ await say('Then OKB spikes past your ceiling, and the chip says no. Nothing trad
 await until(46);
 
 // 0:46–1:12  Demo mode: play money, no wallet
-await click(nav('Demo'));
+await clickOk(nav('Demo'), () => /#\/demo/.test(location.hash));
 await page.waitForSelector('[data-a="dmCreate"]');
 await say('Demo mode: the whole journey with play money. No sign-up, no wallet.', '演示模式：用模拟资金体验完整流程，无需注册，无需钱包。');
-await click(page.locator('[data-a="dm"][data-k="dir"]', { hasText: 'Buy OKB' }));
-await click(page.locator('[data-a="dm"][data-k="mode"]', { hasText: 'Smart' }));
+await clickOk(page.locator('[data-a="dm"][data-k="dir"]', { hasText: 'Buy OKB' }), () => !!document.querySelector('[data-a="dm"][data-k="dir"][data-v="0"].on'));
+await clickOk(page.locator('[data-a="dm"][data-k="mode"]', { hasText: 'Smart' }), () => /Smart/.test(document.querySelector('[data-a="dm"][data-k="mode"].on')?.innerText || ''));
 await sleep(900);
-await click(page.locator('[data-a="dmCreate"]'));
+await clickOk(page.locator('[data-a="dmCreate"]'), () => !!document.querySelector('.demo-v'));
 await say('Latch spells out exactly what the vault will do, in one sentence.', 'Latch 用一句话写清楚这个金库会做什么。');
 await sleep(1800);
 // drag "Pretend OKB moves" to −25% by hand
@@ -178,21 +185,21 @@ const slider = page.locator('input[data-a="dmShift"]');
 }
 await say('OKB drops 25%. Market is calm. The agent checks, and the chip buys 3×.', 'OKB 下跌 25%，市场平静。代理检查后，芯片买入 3 倍。');
 await sleep(700);
-await click(page.locator('[data-a="dm"][data-k="mood"]', { hasText: /^calm$/ }));
+await clickOk(page.locator('[data-a="dm"][data-k="mood"]', { hasText: /^calm$/ }), () => /^calm$/.test(document.querySelector('[data-a="dm"][data-k="mood"].on')?.innerText?.trim() || ''));
 await sleep(500);
-await click(page.locator('[data-a="dmRun"]'), 600);
+await clickOk(page.locator('[data-a="dmRun"]'), () => /agent (checked|made)/.test(document.querySelector('.note-in')?.innerText || ''), 600);
 await sleep(2500);
 await until(72);
 
 // 1:12–1:38  The chip page: pause → Wait → Ask the real chip
-await click(nav('The chip'));
+await clickOk(nav('The chip'), () => /#\/chip/.test(location.hash));
 await page.waitForSelector('[data-a="askChip"]');
 await say('A real TapeOut circuit: 101 NAND gates, checked on all 65,536 possible inputs.', '真正的 TapeOut 电路：101 个 NAND 门，已在全部 65,536 种输入上验证。');
 await sleep(3500);
-await click(page.locator('button.pin', { hasText: 'Not paused' }));
+await clickOk(page.locator('button.pin', { hasText: 'Not paused' }), () => /Wait/.test(document.querySelector('.verdict-word')?.innerText || ''));
 await say('Pause the vault and the answer turns to Wait.', '暂停金库，答案立刻变成“等待”。');
 await sleep(3500);
-await click(page.locator('button.pin', { hasText: 'Paused by the owner' }));
+await clickOk(page.locator('button.pin', { hasText: 'Paused by the owner' }), () => !/Wait/.test(document.querySelector('.verdict-word')?.innerText || ''));
 await sleep(1500);
 await say('"Ask the real chip" sends the same input to the live processor on X Layer.', '“Ask the real chip”把同一输入发送到 X Layer 上的实时处理器。');
 await click(page.locator('[data-a="askChip"]'), 600);
@@ -201,7 +208,7 @@ await sleep(2500);
 await until(98);
 
 // 1:38–1:58  Activity: the first circuit #2 trade (OKLink is recorded by hand, not here)
-await click(nav('Activity'));
+await clickOk(nav('Activity'), () => /#\/activity/.test(location.hash));
 await page.waitForSelector('table.hist tbody tr, .feed li', { timeout: 30000 }).catch(() => warn.push('no trade rows appeared on Activity'));
 await say('Live on mainnet: a real vault, a real Uniswap swap, the OKB sent straight to the owner.', '已在主网运行：真实金库、真实 Uniswap 兑换，OKB 直接转入所有者钱包。');
 await sleep(2500);
@@ -212,30 +219,30 @@ await say('Every number here is read from the chain.', '这里的每个数字都
 await until(118);
 
 // 1:58–2:19  Safety: the two locks, then the seven facts
-await click(nav('Safety'));
+await clickOk(nav('Safety'), () => /#\/safety/.test(location.hash));
 await page.waitForSelector('.locks');
 await say('Two locks: the chip is asked about seven real safety facts, then the vault checks again.', '两把锁：芯片先检查七项真实的安全事实，然后金库再检查一遍。');
-await sleep(4500);
-await scrollBy(430, 4500);
-await say('The agent can never withdraw, raise your limits, or send money anywhere but your wallet.', '代理永远不能提款、提高你的限额，或把钱转到你的钱包之外。');
 await sleep(3500);
-await scrollBy(450, 4500);
+await scrollBy(430, 4000);
+await say('The agent can never withdraw, raise your limits, or send money anywhere but your wallet.', '代理永远不能提款、提高你的限额，或把钱转到你的钱包之外。');
+await sleep(2500);
+await scrollBy(450, 4000);
 await say('If Latch disappeared tomorrow, your money is still yours to withdraw.', '即使 Latch 明天消失，你的资金仍然可以自己取回。');
-await until(139);
+await until(134);
 
 // 2:19–2:36  Use Latch your way: Terminal, then AI agent
-await click(nav('Home'));
+await clickOk(nav('Home'), () => !location.hash || /^#\/?$/.test(location.hash));
 await page.waitForSelector('.ways-tabs');
 await sleep(600);
 await steadyBox(page.locator('.ways-tabs'));
 await sleep(800);
 await say('You do not even need the website. Type one command, or ask your AI agent.', '你甚至不需要网站。输入一条命令，或者直接问你的 AI 代理。');
-await click(page.locator('.ways-tabs button[data-w="term"]'));
-await sleep(6500);
-await click(page.locator('.ways-tabs button[data-w="ai"]'));
+await clickOk(page.locator('.ways-tabs button[data-w="term"]'), () => document.querySelector('.ways-tabs button[data-w="term"]')?.getAttribute('aria-selected') === 'true');
+await page.waitForTimeout(9800 / SPEED); // the typed commands take 9.2 s: always let all four finish, even when behind
+await clickOk(page.locator('.ways-tabs button[data-w="ai"]'), () => document.querySelector('.ways-tabs button[data-w="ai"]')?.getAttribute('aria-selected') === 'true');
 await say('It prepares the vault and your OKX Agentic Wallet signs.', '代理准备好金库，由你的 OKX Agentic Wallet 签名。');
-await sleep(4500);
-await until(156);
+await page.waitForTimeout(8800 / SPEED); // the chat takes 8.3 s: always let it reach the finished vault
+await until(160);
 
 // 2:36–2:55  Back to the top: the story, on its last scene
 await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'smooth' }));
