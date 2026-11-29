@@ -110,12 +110,16 @@ ok('create: a normal ceiling above today\'s price → no warning', r.transaction
 r = latch('create', '--dir', 'buy', '--mode', 'smart', '--savings', 'XKO' + SAVE.slice(2).toUpperCase(), '--base', '1', '--ref', String(P), '--limit', String(Math.ceil(P * 1.2)));
 ok('create: --savings in OKX Wallet\'s XKO… form (any capitals) is accepted as the same address', r.transactions?.length === 1 && r.transactions[0].inputData.toLowerCase().includes(SAVE.slice(2).toLowerCase()), r);
 { // found by an independent audit: the checksum was dropped, so a mistyped checksummed address was accepted (the output wallet is fixed forever)
-  const sum = getAddress(SAVE), i = [...sum.slice(2)].findIndex((ch) => /[a-f]/i.test(ch)) + 2;
+  // an address with many letters, so flipping one keeps it mixed-case (all-upper/all-lower carry no checksum by EIP-55);
+  // SAVE has only two letters, so a flip there made it all-caps and the test never hit a real checksum mismatch
+  const sum = getAddress('0x52908400098527886e0f7030069857d2e4169ee7'), i = [...sum.slice(2)].findIndex((ch) => /[a-f]/i.test(ch)) + 2;
   const flipped = sum.slice(0, i) + (sum[i] === sum[i].toLowerCase() ? sum[i].toUpperCase() : sum[i].toLowerCase()) + sum.slice(i + 1);
   r = latch('create', '--dir', 'buy', '--mode', 'smart', '--savings', flipped, '--base', '1', '--ref', String(P), '--limit', String(Math.ceil(P * 1.2)));
   ok('create: --savings with a wrong checksum (a mistyped character) is refused', /--savings is not valid/.test(r.error || ''), r);
   r = latch('create', '--dir', 'buy', '--mode', 'smart', '--savings', sum, '--base', '1', '--ref', String(P), '--limit', String(Math.ceil(P * 1.2)));
   ok('create: --savings with a correct checksum is accepted', r.transactions?.length === 1, r);
+  r = latch('create', '--dir', 'buy', '--mode', 'smart', '--savings', sum.toLowerCase(), '--base', '1', '--ref', String(P), '--limit', String(Math.ceil(P * 1.2)));
+  ok('create: the same address all lowercase (no checksum) is accepted', r.transactions?.length === 1, r);
 }
 r = latch('status', '--vault', SAVE);
 ok('status: an address that is not a vault → plain "not a Latch vault", not a raw RPC error', /is not a Latch vault on X Layer/.test(r.error || ''), r);
