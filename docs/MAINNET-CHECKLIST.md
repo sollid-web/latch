@@ -33,7 +33,7 @@ Use https://okblatch.xyz in your phone's browser unless a step says otherwise.
 - [ ] **Demo:** Pause → check again → no new trade · Withdraw all → play wallet goes up · Start over works
 - [ ] **Try it:** change the strategy and prices → the verdict changes · **Ask the real chip** → "Chain says: …"
 - [ ] **The chip:** move the controls → the gates and verdict change
-- [ ] **Activity:** totals show; the trade list shows **both** of your classic buys (full history)
+- [ ] **Activity:** totals show; the trade list shows your circuit #2 trades, with the retired classic trades listed separately
 - [ ] **Agents** and **Safety** read well, with no broken links
 
 ### 2. Wallet

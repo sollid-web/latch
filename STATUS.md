@@ -1,18 +1,19 @@
 # Latch — current status (handoff)
 
-> **Up to date as of 28 Nov 2026.** Everything below the line "History" further down is the 22 Nov snapshot,
+> **Up to date as of 30 Nov 2026.** Everything below the line "History" further down is the 22 Nov snapshot,
 > kept for the record; where it disagrees with this box, this box wins.
 >
 > - **Product:** Buy and Take Profit vaults (LatchFactory2 `0x6950d27b335c88995F125B9f5Fe6F9e0b11B74d9` since 28 Nov, option B: the chip is asked about the real safety facts; earlier `0x9C647a631fe59813c430D03330C3A4Da21df6428` retired), each trade
 >   sized by **TapeOut circuit #2** (101 NAND: 95 logic gates + 6 output buffers, taped out, all 65,536 inputs checked on
 >   the live processor `0x3728…6813`). Classic vaults (LatchFactory `0xc700…ABD11`, circuit #1) are retired: Withdraw only.
 > - **Deposit helper:** LatchDeposit `0xfCa40B1336959B68047330e471424f9b1b90e646` (earlier `0x948ea5060786167f1d9f7fdfbF3301c59893E3D4`) (OKX wallets refuse plain USDT0 transfers on X Layer).
-> - **Web:** https://okblatch.xyz (Worker `latch`) · **DeWEB:** https://2-2-435.tapekit.org/ (re-upload once at the feature freeze).
+> - **Web:** https://okblatch.xyz (Worker `latch`) · **DeWEB:** https://2-2-435.tapekit.org/ (re-uploaded 30 Nov with the current site; phone wallets connect there only from a wallet's in-app browser, by design).
 > - **Hosted agent:** `latch-keeper` (cron every minute) + trade recorder (every 2 min, `/trades`).
 >   28 Nov: RPC batches capped at 8 (X Layer refuses >10); before that **every v2 check failed** live.
 > - **Mainnet so far:** first circuit #2 trade on 29 Nov (https://www.oklink.com/x-layer/evm/tx/0xef746d7f9b75d1747dd983237268c075e80a6d2605043124475120798f8aa9f7), plus 3 earlier classic trades (circuit #1, retired).
-> - **CLI / skill:** npm `latch-xlayer` (repo 0.1.5; npm 0.1.3 published), skill `plugin/latch-plugin`.
-> - **Tests:** web 69 · tool 40 · agent 46 · v2 contracts 53 (`audit/v2`) · deposit helper 11. All need anvil.
+> - **CLI / skill:** npm `latch-xlayer` 0.1.5 (published), skill `plugin/latch-plugin`.
+> - **Demo video:** https://youtu.be/9L8wffVMMys (2:05).
+> - **Tests:** web 78 · tool 40 · agent 46 · v2 contracts 53 (`audit/v2`) · deposit helper 11. All need anvil.
 > - **Option B (28 Nov, from the audit):** the chip now answers the real 16 inputs; with every safety fact holding its answer decides the trade and size, and with one failing the trade is sized 0 and the chip's "no" is in the revert; Solidity re-checks
 >   afterwards only as a second lock (`Backstop`). Vaults on the earlier factory are retired (Withdraw only).
 

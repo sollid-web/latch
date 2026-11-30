@@ -1,13 +1,43 @@
-# Latch
+<p align="center">
+  <img src="brand/latch-logo-256.png" width="104" alt="Latch logo">
+</p>
 
-**Buy OKB on dips. Take profit on rises. A chip on X Layer decides how much.**
+<h1 align="center">Latch</h1>
 
-**English** · [中文简介](#中文简介)
+<p align="center">
+  <b>Buy OKB on dips. Take profit on rises. A chip on X Layer decides how much.</b>
+</p>
+
+<p align="center">
+  <a href="https://okblatch.xyz">Live app</a> ·
+  <a href="https://okblatch.xyz/#/demo">Try it with no wallet</a> ·
+  <a href="https://youtu.be/9L8wffVMMys">Demo video</a> ·
+  <a href="https://2-2-435.tapekit.org/">On-chain copy</a> ·
+  <a href="https://www.npmjs.com/package/latch-xlayer">npm</a> ·
+  <a href="#中文简介">中文简介</a>
+</p>
 
 Latch lets anyone put USDT0 or OKB in a vault only they control and have it traded automatically on Uniswap.
 The size of every trade is decided on chain by a 101-gate TapeOut circuit: more when the move is bigger,
 less when the market is jumpy, nothing when the owner's rules say no. The agent that runs it can never
 withdraw, raise a limit, or send money anywhere but the owner's wallet.
+
+<table>
+  <tr>
+    <td align="center" width="20%"><img src="docs/img/vault.jpg" alt="A real vault on mainnet"></td>
+    <td align="center" width="20%"><img src="docs/img/chip-controls.jpg" alt="The strategy chip's inputs"></td>
+    <td align="center" width="20%"><img src="docs/img/chip-answer.jpg" alt="The chip's answer"></td>
+    <td align="center" width="20%"><img src="docs/img/ai-agent.jpg" alt="Using Latch from an AI agent"></td>
+    <td align="center" width="20%"><img src="docs/img/command-line.jpg" alt="Using Latch from the command line"></td>
+  </tr>
+  <tr>
+    <td align="center"><sub>A real vault on mainnet, after its first trade sized by circuit #2</sub></td>
+    <td align="center"><sub>The chip's inputs: job, strategy, market and the 7 safety facts</sub></td>
+    <td align="center"><sub>Its answer, from the same 101 gates that run on X Layer</sub></td>
+    <td align="center"><sub>Or ask your AI agent (illustrative chat)</sub></td>
+    <td align="center"><sub>Or one command: <code>latch</code></sub></td>
+  </tr>
+</table>
 
 ## For judges (X Layer TapeOut Accelerate)
 
@@ -15,10 +45,10 @@ withdraw, raise a limit, or send money anywhere but the owner's wallet.
 |---|---|
 | **Live app** | https://okblatch.xyz · **no wallet needed:** [Demo mode](https://okblatch.xyz/#/demo) runs the whole journey (create, market moves, the agent trades, pause, withdraw) with play money, the live OKB price and the real circuit #2 netlist · [Try it](https://okblatch.xyz/#/try) previews one decision |
 | **On DeWEB** | https://2-2-435.tapekit.org/ (`2.2.435.tape`, stored in circuit #2's own container, served by TapeKit) |
-| **Demo video (≤ 3 min)** | `[YouTube link]` |
+| **Demo video (≤ 3 min)** | [Watch on YouTube](https://youtu.be/9L8wffVMMys) |
 | **TapeOut processor** | `0x3728a5dfE596F6bF7309cA911e61ecaC9b0b6813` (Latch's own processor, X Layer mainnet, chain 196) |
 | **Circuit IDs** | **#2**: strategy chip, 101 NAND (95 logic + 6 output placement), 16 inputs and 3 outputs, sizes every v2 trade · **#1**: Latch's first chip (safety, 13 NAND), used only by the classic vaults, now retired |
-| **Contracts** | LatchFactory2 [`0x6950…74d9`](https://www.oklink.com/xlayer/address/0x6950d27b335c88995F125B9f5Fe6F9e0b11B74d9) (Buy and Take Profit vaults; the chip is asked about the real safety facts) · retired earlier version [`0x9C64…6428`](https://www.oklink.com/xlayer/address/0x9C647a631fe59813c430D03330C3A4Da21df6428) · retired classic LatchFactory [`0xc700…BD11`](https://www.oklink.com/xlayer/address/0xc700C9865f237612b0bA86408BB4C182D41ABD11) (classic) · Uniswap V3 USDT0/WOKB 0.05% pool [`0xe3BE…5082`](https://www.oklink.com/xlayer/address/0xe3BE6A0137f1b0602Fc1a4841686f43B340a5082) |
+| **Contracts** | LatchFactory2 [`0x6950…74d9`](https://www.oklink.com/xlayer/address/0x6950d27b335c88995F125B9f5Fe6F9e0b11B74d9) (Buy and Take Profit vaults; the chip is asked about the real safety facts) · retired earlier version [`0x9C64…6428`](https://www.oklink.com/xlayer/address/0x9C647a631fe59813c430D03330C3A4Da21df6428) · retired classic LatchFactory [`0xc700…BD11`](https://www.oklink.com/xlayer/address/0xc700C9865f237612b0bA86408BB4C182D41ABD11) · Uniswap V3 USDT0/WOKB 0.05% pool [`0xe3BE…5082`](https://www.oklink.com/xlayer/address/0xe3BE6A0137f1b0602Fc1a4841686f43B340a5082) |
 | **TapeOut features used** | **Circuits:** every trade calls `processor.eval(2, inputs)` in the same transaction with the real 16 inputs; when every safety fact holds, the chip's answer decides whether it trades and how big; when one fails, the vault sizes the trade at 0, still asks the chip about the real inputs and records its "no" in the revert (`ChipSaysNo`), and a "yes" there could not cause a trade (`Backstop`). **DeWEB + TapeKit:** the full app is stored in circuit #2's ERC-6551 container and passes TapeKit's "100% on-chain" rule. **Circuit explorer:** the site runs the same netlist in the browser and can ask the live processor about any input. |
 | **Business** | [Revenue and users](#revenue-model) below and in [SUBMISSION.md](SUBMISSION.md) |
 | **Usage, live** | [Activity](https://okblatch.xyz/#/activity): vaults, trades checked by a chip, OKB bought and profit taken, all read from chain. Full trade list, each with its tx hash: [agent.okblatch.xyz/trades](https://agent.okblatch.xyz/trades) |
@@ -104,7 +134,7 @@ The skill then installs the `latch` tool once from npm ([`latch-xlayer`](https:/
 
 ## Revenue model
 
-- **Trading fee:** 1% of each trade, falling to 0.75%, 0.5% and 0.25% as a vault's volume passes 1,000, 5,000 and 20,000 USDT0. It is enforced in the contract, and Latch's bot pays the gas.
+- **Trading fee:** 1% of each trade, falling to 0.75%, 0.5% and 0.25% as a vault's volume passes 1,000, 5,000 and 20,000 USDT0. It is enforced in the contract, and Latch's agent pays the gas.
 - **Next:**
   - premium strategy chips (new circuits as new strategies)
   - a keeper service for agent builders
@@ -115,7 +145,7 @@ Target users and the go-to-market plan are in [SUBMISSION.md](SUBMISSION.md).
 ## Architecture
 
 ```
-Browser (web/, viem, OKX Wallet: extension, in-app browser, or OKX Connect from a phone browser)
+Browser (web/, viem; wallet extensions, wallet in-app browsers, WalletConnect QR, or OKX Connect from a phone browser)
    │ createVault / fund / pause / setStrategy / withdraw
    ▼
 LatchFactory2 ──clones──► LatchVault (EIP-1167, one per user; Buy or Take Profit)
@@ -130,10 +160,12 @@ DeWEB: the same app, as one HTML file, in circuit #2's container (SiteRegistry) 
 | Folder | What |
 |---|---|
 | `circuits/` | `circuit2.py`: rules, NAND builder, exhaustive check on 65,536 inputs, TAP-02 export (`circuit2.json`) |
-| `contracts/` | `LatchVault.sol`, `LatchFactory2.sol`, `UniMath.sol`; classic `LatchSwap.sol` + `LatchFactory.sol` |
+| `contracts/` | `LatchVault.sol`, `LatchFactory2.sol`, `LatchDeposit.sol`, `UniMath.sol`; retired classic `LatchSwap.sol` + `LatchFactory.sol` |
 | `keeper-worker/` | Hosted agent (Cloudflare Worker) |
-| `web/` | Website source (Home, Try it, Create, My vaults, The chip, Activity, Safety); built by `scripts/build-web.mjs` |
+| `web/` | Website source (Home, Demo, Try it, Create, My vaults, The chip, Activity, Agents, Safety); built by `scripts/build-web.mjs` |
 | `audit/` | Test suites and independent reviews |
+| `agent/` | The `latch` command-line tool (npm `latch-xlayer`) |
+| `plugin/` | The skill for AI agents on the OKX Agentic Wallet |
 | `scripts/` | Fork rehearsals, go-live scripts, the on-chain circuit verifier, DeWEB publishing |
 
 ## Run it yourself
@@ -165,6 +197,18 @@ ONCHAIN=1 node scripts/build-web.mjs && node scripts/check-onchain.mjs   # DeWEB
   - the app went on chain on DeWEB (`2.2.435.tape`)
   - the "Try it" page shows what a vault would do right now, with no wallet
   - the OKX Plugin Store skill lets AI agents use Latch through the OKX Agentic Wallet
+- **25–27 November:**
+  - Demo mode: the whole journey with play money and no wallet
+  - the `latch` tool published on npm as `latch-xlayer`; GitHub Copilot created a vault on mainnet from the skill alone
+  - the site moved to its own domain, okblatch.xyz, with the agent at agent.okblatch.xyz
+- **28 November, after an independent audit:**
+  - the vault now asks the chip about the real safety facts, with Solidity as a second lock; new factory and deposit helper deployed, earlier vaults retired
+  - the agent's RPC batches fixed to fit X Layer's public RPC limit, which had stopped every check
+  - the classic vaults and circuit #1 retired, so the product has one vault type and one chip
+- **29–30 November:**
+  - the first trade sized by circuit #2 on mainnet ([transaction](https://www.oklink.com/x-layer/evm/tx/0xef746d7f9b75d1747dd983237268c075e80a6d2605043124475120798f8aa9f7))
+  - an animated story on the home page, the command line and AI agent shown on the site, a rewritten Safety page
+  - the on-chain copy re-uploaded with all of it; demo video published
 
 ---
 
@@ -172,9 +216,11 @@ ONCHAIN=1 node scripts/build-web.mjs && node scripts/check-onchain.mjs   # DeWEB
 
 **Latch：逢跌买入 OKB，逢涨止盈。每笔交易的金额由 X Layer 上的一颗芯片决定。**
 
-- **怎么用：** 用户把 USDT0（买入）或 OKB（止盈）存入只有自己能控制的金库（vault），选择策略：定投、只在下跌/上涨时、智能（波动越大买/卖越多），或阶梯。然后设定参考价、价格上限/下限、每笔和每日限额。Latch 的托管机器人每分钟检查一次，在 Uniswap 上完成兑换，所得直接进入用户自己的钱包。
+- **怎么用：** 用户把 USDT0（买入）或 OKB（止盈）存入只有自己能控制的金库（vault），选择策略：定投、只在下跌/上涨时、智能（波动越大买/卖越多），或阶梯。然后设定参考价、价格上限/下限、每笔和每日限额。Latch 的托管代理（agent）每分钟检查一次，在 Uniswap 上完成兑换，所得直接进入用户自己的钱包。
 - **TapeOut 电路：** 每一笔交易的大小由 TapeOut 电路 #2（101 个 NAND 门，16 位输入、3 位输出）在链上决定：不交易、1 倍、2 倍或 3 倍。该电路已对全部 65,536 种输入在主网处理器上逐一核验。
-- **安全：** 机器人只能触发交易，不能提款、不能提高限额、不能把资金转到别处。限额只能下调。所有者可随时暂停或全部提取。
-- **生态集成：** 自有 TapeOut 处理器 `0x3728…6813`，电路 #1 和 #2；整个网站以单个 HTML 文件存放在电路 #2 的 ERC-6551 容器中（DeWEB），域名 `2.2.435.tape`，通过 TapeKit 网关访问：https://2-2-435.tapekit.org/ ，并通过 TapeKit 的"100% 链上"静态规则检查。
-- **商业模式：** 每笔交易收取 1% 手续费，随交易量降至 0.25%。机器人支付 Gas。
-- **免钱包体验：** https://okblatch.xyz/#/try ：输入策略，立即看到金库此刻会怎么做（使用实时 Uniswap 价格和链上真实芯片）。
+- **安全：** 代理只能触发交易，不能提款、不能提高限额、不能把资金转到别处。限额只能下调。所有者可随时暂停或全部提取。
+- **生态集成：** 自有 TapeOut 处理器 `0x3728…6813`，电路 #2（电路 #1 是最早的芯片，已随经典金库一起停用）；整个网站以单个 HTML 文件存放在电路 #2 的 ERC-6551 容器中（DeWEB），域名 `2.2.435.tape`，通过 TapeKit 网关访问：https://2-2-435.tapekit.org/ ，并通过 TapeKit 的"100% 链上"静态规则检查。
+- **商业模式：** 每笔交易收取 1% 手续费，随交易量降至 0.25%。代理支付 Gas。
+- **免钱包体验：** 演示模式 https://okblatch.xyz/#/demo 用模拟资金走完整个流程；https://okblatch.xyz/#/try ：输入策略，立即看到金库此刻会怎么做（使用实时 Uniswap 价格和链上真实芯片）。
+- **演示视频：** https://youtu.be/9L8wffVMMys
+- **首笔由电路 #2 决定的主网交易：** https://www.oklink.com/x-layer/evm/tx/0xef746d7f9b75d1747dd983237268c075e80a6d2605043124475120798f8aa9f7

@@ -1,6 +1,6 @@
 # Latch: submission kit (X Layer TapeOut Accelerate)
 
-Audited 2026-11-27 against the event rules and the live product. `[brackets]` are the only things still to fill.
+Checked 2026-11-30 against the event rules and the live product. `[brackets]` are the only things still to fill (traction, on submission day).
 Every address below is live on X Layer mainnet (chain 196).
 
 ## Google Form answers (copy into https://forms.gle/EoDNbxQ65dev1wFd9)
@@ -18,7 +18,7 @@ Every address below is live on X Layer mainnet (chain 196).
 | Team background | I'm a web developer and solo builder from Enugu, Nigeria. Before Latch, I built wolv.space for a BNB Chain hackathon. I built everything in Latch myself during this event: the two TapeOut circuits, the vault contracts, the agent that places the trades, the website and its on-chain copy, and the skill that lets AI agents use Latch. I used Claude as a coding partner to help me write and review the code. |
 | Elevator pitch | Buy OKB on dips and take profit on rises from a vault only you control. A 101-gate TapeOut circuit on X Layer decides the size of every trade, so the agent that runs it can never trade more, pay more, or send your money anywhere else. Try it with no wallet: https://okblatch.xyz/#/demo |
 | GitHub | https://github.com/sollid-web/latch |
-| Demo video (≤ 3 min) | `[YouTube link]` |
+| Demo video (≤ 3 min) | [Watch on YouTube](https://youtu.be/9L8wffVMMys) |
 | Project website | https://okblatch.xyz |
 
 How each event requirement is met:
@@ -27,7 +27,7 @@ How each event requirement is met:
 |---|---|
 | Builds in the TapeOut ecosystem: circuits, contracts, on-chain data on X Layer, DeWEB | Own processor + circuits #1 and #2 on X Layer; every trade calls `processor.eval`; all stats read from chain; the app is also served from DeWEB (`2.2.435.tape`). See "TapeOut ecosystem integration". |
 | Product, target users and how to reach them, revenue model, why users pay and stay | Sections below with those exact names. |
-| Circuit projects: processor address and circuit ID | Processor `0x3728a5dfE596F6bF7309cA911e61ecaC9b0b6813`; circuit IDs **2** (strategy) and **1** (safety). |
+| Circuit projects: processor address and circuit ID | Processor `0x3728a5dfE596F6bF7309cA911e61ecaC9b0b6813`; circuit ID **2** (strategy, runs every vault); **1** (safety) was Latch's first chip and is retired. |
 | Apps: access link and which TapeOut features are used | https://okblatch.xyz (and https://2-2-435.tapekit.org/); "TapeOut ecosystem integration". |
 | Existing projects: what was added | Not an existing project: the repo started on 2026-11-03, during the event. See "What was built during the event". |
 
@@ -52,7 +52,7 @@ Buy OKB on dips and take profit on rises from a vault only you control. A 101-ga
 - **Access link:** https://okblatch.xyz. Also fully on chain at https://2-2-435.tapekit.org/ (`tape://2.2.435.tape`), served from circuit #2's own container.
 - **Try it with no wallet:** https://okblatch.xyz/#/demo. Demo mode runs the whole journey with play money: create a vault, move the market, watch Latch's agent trade (sized by the real circuit #2 netlist at the live OKB price), pause, withdraw.
 - **Repo:** https://github.com/sollid-web/latch
-- **Demo video:** `[YouTube link]`
+- **Demo video:** [Watch on YouTube](https://youtu.be/9L8wffVMMys)
 
 ### Product / service
 
@@ -132,27 +132,27 @@ Only the owner can withdraw (any time, even while paused), pause, change the str
   - An AI agent creates and manages vaults, or acts as a vault's own agent, with the `latch` tool, which prepares transactions. The tool is published on npm as [`latch-xlayer`](https://www.npmjs.com/package/latch-xlayer) (`npx latch-xlayer market`), so agents install it without cloning anything.
   - The agent's OKX Agentic Wallet signs them with `onchainos wallet contract-call` inside OKX's TEE, after the user confirms.
   - The vault and the chip enforce every limit on chain, so even a tricked agent can't overspend.
-  - **Live proof on mainnet:** an OKX Agentic Wallet (`0xFd6A…721C`) created Latch vault [`0x367F…10b7`](https://www.oklink.com/x-layer/address/0x367F3EB73E6C5e7883Aa7D1db76Cb29C11E710b7) through the `latch` tool and `onchainos wallet contract-call` (Buy OKB, Smart, Latch's hosted agent trading it).
-  - **Independent agent test:** GitHub Copilot, given only the skill, installed the tool, checked the wallet and market, asked the user for each setting, and created vault [`0xB7e0…3F65`](https://www.oklink.com/x-layer/address/0xB7e0B824Da8C744A55a6950cC7863960B1A33F65) on mainnet ([tx](https://www.oklink.com/x-layer/tx/0x455bfa51f940d9b7cd9b8e44426771d7f3399f3a777bf3c9a09a1479e71a9a45)).
+  - **Live proof on mainnet:** an OKX Agentic Wallet (`0xFd6A…721C`) created Latch vault [`0x367F…10b7`](https://www.oklink.com/x-layer/address/0x367F3EB73E6C5e7883Aa7D1db76Cb29C11E710b7) through the `latch` tool and `onchainos wallet contract-call` (Buy OKB, Smart; on the earlier factory, now retired).
+  - **Independent agent test:** GitHub Copilot, given only the skill, installed the tool, checked the wallet and market, asked the user for each setting, and created vault [`0xB7e0…3F65`](https://www.oklink.com/x-layer/address/0xB7e0B824Da8C744A55a6950cC7863960B1A33F65) on mainnet, also on the earlier factory ([tx](https://www.oklink.com/x-layer/tx/0x455bfa51f940d9b7cd9b8e44426771d7f3399f3a777bf3c9a09a1479e71a9a45)).
 - **On-chain data, no database:** the stats, activity and history pages read the factories, vaults and trade events straight from X Layer.
 
 ### What was built during the event
 
-All of it. The repository started on 2026-11-03 and has 129 commits since:
+All of it. The repository started on 2026-11-03 and has more than 190 commits since:
 
 - **Circuits:** circuit #2 (strategy, 101 NAND, with a NAND builder and exhaustive checks) runs every vault; circuit #1 (safety, 13 NAND) came first and is retired with the classic vaults. Both taped out on our own processor.
 - **v1 contracts:**
-  - LatchSwap vaults + LatchFactory (live)
+  - LatchSwap vaults + LatchFactory (the classic vaults, retired on 28 Nov)
   - first real buy: 1 USDT0 into 0.012537 WOKB
 - **v2 contracts:**
-  - LatchVault (EIP-1167 clones) + LatchFactory2 (live), with Buy and Take Profit, chip-sized trades and every safety rule enforced in Solidity
+  - LatchVault (EIP-1167 clones) + LatchFactory2 (live; redeployed on 28 Nov so the chip is asked about the real safety facts), with Buy and Take Profit, chip-sized trades and every safety rule enforced in Solidity
   - Uniswap V3 TWAP pricing with a live-price check and worst-fill limits
 - **Deposit helper (LatchDeposit):** OKX Wallet on X Layer refuses a plain token transfer requested by a website, so Add funds goes through a small helper after a one-time approval. 11 security checks (`audit/deposit.test.mjs`).
 - **Verified source:** LatchFactory2, the LatchVault template, LatchDeposit and the retired factories are verified on **OKLink** (https://www.oklink.com/xlayer/address/0x6950d27b335c88995F125B9f5Fe6F9e0b11B74d9#code) and on Sourcify with an exact match (https://repo.sourcify.dev/196/0x6950d27b335c88995F125B9f5Fe6F9e0b11B74d9)
 - **Verification:**
   - 53 tests on Uniswap's real V3 + SwapRouter02 code
   - Slither
-  - three independent reviews by separate AI agents, every finding fixed or answered in writing (`audit/`)
+  - three independent reviews by separate AI agents, every finding fixed or answered in writing (`audit/`), plus an independent audit on 28 Nov whose bugs were fixed within two days
   - fork rehearsals on a copy of mainnet before every mainnet step
 - **Hosted agent (Cloudflare cron, every minute):**
   - serves every vault fairly
@@ -165,6 +165,7 @@ All of it. The repository started on 2026-11-03 and has 129 commits since:
   - **Demo mode:** the whole journey with play money and no wallet, using the live OKB price and the real circuit #2 netlist
   - a wallet picker: browser extensions, WalletConnect QR for any phone wallet, and the OKX Wallet app via OKX's official connect library
   - step-by-step funding help, copy-address buttons, and drafts that survive the phone reloading the page
+  - an animated story on the home page with the chip's real answers through one dip, and the command line and AI agent shown on the site
   - 78 browser checks
   - an on-chain DeWEB copy
 - **AI-agent tool:** the `latch` CLI (published on npm as `latch-xlayer`) and skill for the OKX Agentic Wallet, 40 checks; mainnet vaults created by an Agentic Wallet, including one by GitHub Copilot from the skill alone
@@ -177,19 +178,15 @@ All of it. The repository started on 2026-11-03 and has 129 commits since:
 
 ---
 
-## Demo video script (≤ 3:00, screen capture + voice)
+## Demo video
 
-_To revise at recording time (after the 4 Dec freeze): add Demo mode (no-wallet try-out), the wallet picker, Add funds and the Agents page; record on okblatch.xyz._
+[Watch on YouTube](https://youtu.be/9L8wffVMMys) (2:05, voice-over with English and Chinese captions, no wallet needed to follow along):
 
-| Time | Screen | Voice |
-|---|---|---|
-| 0:00–0:15 | Home. The chip widget: drag the slider; the 101 gates switch; "Buy 1×" becomes "Buy 3×". | "Trading bots want your keys. Latch doesn't. You keep the money in your own vault, and a chip on X Layer decides how much every trade can be." |
-| 0:15–0:35 | Phone: Connect wallet, then approve in the OKX Wallet app; the address appears. | "Connect with the OKX Wallet app." |
-| 0:35–1:05 | Create, then Buy OKB, then Smart (the bar chart), then amounts, then the review sentence, then Create, then add USDT0. | "Pick a job and a strategy. Smart buys more on bigger dips and less when the market is jumpy. You set a ceiling, a daily limit and how often. One transaction, and it's live." |
-| 1:05–1:35 | My vaults: "What the chip sees now: 20–30% below, calm, all 7 pass, buy 3×". Then the agent's trade appears, with Recent trades showing 3× and a link to the transaction. | "Every minute Latch's agent asks. The vault turns the market into 16 bits, circuit #2 answers 3×, Uniswap swaps, and the OKB lands in my wallet. Not in the vault, not anywhere else." |
-| 1:35–1:55 | Take profit vault, Ladder, the sentence; a trade showing "Sold 0.02 OKB, chip 1×". | "The same vault in reverse takes profit as OKB rises, more on bigger rises, never under my floor." |
-| 1:55–2:20 | The chip page: flip "Paused", and the verdict becomes "Wait"; "Ask the real chip"; the full table of answers. | "This is the real netlist, running here and on chain. Every possible answer is public and was checked on all 65,536 inputs." |
-| 2:20–2:40 | Safety page: what a stolen agent key could do. Pause, then Withdraw all. | "If the agent key is stolen, the worst case is a trade I already allowed. I can pause or withdraw any time." |
-| 2:40–3:00 | The on-chain copy at `2-2-435.tapekit.org` with TapeKit's badge. Footer: "served from X Layer (DeWEB)". | "The app itself lives in the chip's container on X Layer. Latch: automation you don't have to trust." |
-
-Recording notes: fund the demo vaults beforehand so the 3× buy and the take-profit sale happen on camera, or cut to the trade a minute later. Keep the phone and the desktop on the same wallet. Speak slowly. Captions help judges who watch muted.
+| Time | What it shows |
+|---|---|
+| 0:00–0:36 | Demo mode: a −25% move previews a 3× buy with play money; why custody matters |
+| 0:36–0:57 | The chip page: pausing the vault turns the answer to Wait; "Ask the real chip" gets the answer from the live processor |
+| 0:57–1:10 | Activity, then the first circuit #2 trade on OKLink (accepted on L2, with its block number) |
+| 1:10–1:28 | Safety: the two locks, the seven facts, what the agent can't do, and how the owner can always withdraw |
+| 1:28–1:50 | The command line (four commands) and the AI agent flow |
+| 1:50–2:05 | Home: "your rules, the chip's decision, your wallet" |
