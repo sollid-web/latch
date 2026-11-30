@@ -39,6 +39,11 @@ withdraw, raise a limit, or send money anywhere but the owner's wallet.
   </tr>
 </table>
 
+> **After the hackathon: Latch for BTC, ETH and SOL is already under way.**
+> On the [`multi-asset`](https://github.com/sollid-web/latch/blob/multi-asset/docs/MULTI-ASSET.md) branch, [80 tests](https://github.com/sollid-web/latch/blob/multi-asset/audit/multi/assets.test.mjs) show that today's contracts work unchanged for BTC (8 decimals), ETH and SOL, buying on dips and taking profit, with every safety check still holding.
+> A check of the real X Layer pools found the tokens ready but their USDT0 pools still thin, so routing through deeper liquidity comes next.
+> **[See the progress, step by step →](https://github.com/sollid-web/latch/blob/multi-asset/docs/MULTI-ASSET.md)**
+
 ## For judges (X Layer TapeOut Accelerate)
 
 | | |
@@ -151,7 +156,7 @@ Latch is not a hackathon demo that stops on 7 December. The contracts, the agent
 **Building next, in order:**
 
 1. **Bigger trades at better prices:** route each trade through OKX DEX's aggregator across many pools instead of one, and split large orders into slices over minutes or hours, with the chip deciding every slice.
-2. **More cryptocurrencies, not only OKB:** buy dips and take profit on ETH, BTC and other tokens on X Layer, each with its own taped-out strategy chip.
+2. **More cryptocurrencies, not only OKB:** buy dips and take profit on BTC, ETH and SOL on X Layer. **Started:** today's contracts already pass [80 tests](https://github.com/sollid-web/latch/blob/multi-asset/audit/multi/assets.test.mjs) for these assets, and the [progress page](https://github.com/sollid-web/latch/blob/multi-asset/docs/MULTI-ASSET.md) tracks each step to mainnet.
 3. **A professional security audit** before inviting large deposits, on top of the AI reviews and the independent audit already done.
 4. **Larger-volume fee tiers** below 0.25%, so active traders and funds stay.
 5. **Reach:** an OKX Wallet Discover listing, an X Layer ecosystem listing, and a notification each time a vault trades.

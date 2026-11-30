@@ -118,7 +118,7 @@ Only the owner can withdraw (any time, even while paused), pause, change the str
 
 ### After the hackathon
 
-Latch stays live after 7 December, and development continues. Latch has no built-in limit on trade size (owners set their own limits; the traction numbers are the builder's own small test settings). The next work makes it fit larger investors: trades routed through OKX DEX's aggregator and large orders split over time, so size doesn't cost price; more cryptocurrencies than OKB (ETH, BTC and other tokens on X Layer), each with its own chip; a professional audit before inviting large deposits; lower fee tiers for high volume; and an OKX Wallet Discover listing with trade notifications.
+Latch stays live after 7 December, and development continues. Latch has no built-in limit on trade size (owners set their own limits; the traction numbers are the builder's own small test settings). The next work makes it fit larger investors: trades routed through OKX DEX's aggregator and large orders split over time, so size doesn't cost price; more cryptocurrencies than OKB: BTC, ETH and SOL, already started on the `multi-asset` branch, where 80 tests show today's contracts work unchanged for them ([progress](https://github.com/sollid-web/latch/blob/multi-asset/docs/MULTI-ASSET.md)); a professional audit before inviting large deposits; lower fee tiers for high volume; and an OKX Wallet Discover listing with trade notifications.
 
 ### TapeOut ecosystem integration
 
