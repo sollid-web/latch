@@ -142,6 +142,22 @@ The skill then installs the `latch` tool once from npm ([`latch-xlayer`](https:/
 
 Target users and the go-to-market plan are in [SUBMISSION.md](SUBMISSION.md).
 
+## Development continues after submission
+
+Latch is not a hackathon demo that stops on 7 December. The contracts, the agent and the site stay live, and work continues on making Latch useful for larger investors.
+
+**True today:** Latch has no built-in limit on trade size. Each owner sets their own per-trade and daily limits (the small amounts in the traction section are the builder's own test settings), and the fee already falls from 1% to 0.25% as a vault's volume grows. What holds back very large trades today is the depth of the single Uniswap pool every trade goes through, and that orders are not yet split over time.
+
+**Building next, in order:**
+
+1. **Bigger trades at better prices:** route each trade through OKX DEX's aggregator across many pools instead of one, and split large orders into slices over minutes or hours, with the chip deciding every slice.
+2. **More assets:** ETH, BTC and stablecoin pairs on X Layer, each with its own taped-out strategy chip.
+3. **A professional security audit** before inviting large deposits, on top of the AI reviews and the independent audit already done.
+4. **Larger-volume fee tiers** below 0.25%, so active traders and funds stay.
+5. **Reach:** an OKX Wallet Discover listing, an X Layer ecosystem listing, and a notification each time a vault trades.
+
+Progress is in this repo's history and on [@OKBLatch](https://x.com/OKBLatch).
+
 ## Architecture
 
 ```

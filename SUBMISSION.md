@@ -116,6 +116,10 @@ Only the owner can withdraw (any time, even while paused), pause, change the str
 - **Self-custody:** funds sit in the user's own vault, and the output lands in their wallet. Nothing is locked, and leaving takes one transaction, so they stay because it works, not because they're stuck.
 - **The fee falls as they use it more.**
 
+### After the hackathon
+
+Latch stays live after 7 December, and development continues. Latch has no built-in limit on trade size (owners set their own limits; the traction numbers are the builder's own small test settings). The next work makes it fit larger investors: trades routed through OKX DEX's aggregator and large orders split over time, so size doesn't cost price; more pairs (ETH, BTC, stablecoins), each with its own chip; a professional audit before inviting large deposits; lower fee tiers for high volume; and an OKX Wallet Discover listing with trade notifications.
+
 ### TapeOut ecosystem integration
 
 - **Our own TapeOut processor and two taped-out circuits.**
