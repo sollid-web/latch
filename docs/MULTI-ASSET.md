@@ -41,9 +41,10 @@ Read on mainnet with `scripts/check-asset-pools.mjs`, on the same Uniswap V3 dep
 
 What this means:
 
-- **Latch's agent would refuse these pools today anyway.** Before every trade it compares the pool's average price with
-  several exchanges and skips the run if they disagree; a BTC pool 20% under the market would be refused every time.
-  That check is the reason a thin or mispriced pool can't hurt a vault owner.
+- **Latch's agent is built to refuse a pool like this.** For OKB it compares the pool's average price with several
+  exchanges before every trade and skips the run if they disagree. Step 4 extends that check to each new asset, and a
+  BTC pool 20% under the market would then be refused every time. That check is what stops a thin or mispriced pool
+  from hurting a vault owner.
 - **The OKB pool is about 20 to 30 times deeper** than any of the new USDT0 pools. One small trade could move the
   BTC, ETH or SOL pools noticeably.
 - **Price history is cheap to fix:** anyone can pay a little gas to make a pool keep more history
