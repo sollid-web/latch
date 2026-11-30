@@ -1,6 +1,6 @@
 # Latch: submission kit (X Layer TapeOut Accelerate)
 
-Checked 2026-11-30 against the event rules and the live product. `[brackets]` are the only things still to fill (traction, on submission day).
+Checked 2026-11-30 against the event rules and the live product. `[brackets]` are the only things still to fill (the traction numbers, on submission day).
 Every address below is live on X Layer mainnet (chain 196).
 
 ## Google Form answers (copy into https://forms.gle/EoDNbxQ65dev1wFd9)
@@ -172,9 +172,15 @@ All of it. The repository started on 2026-11-03 and has more than 190 commits si
 
 ### Traction (honest)
 
-- As of 2026-11-29: the first vault on the current contract (the chip is asked about the real safety facts) made its first trade: **[first circuit #2 trade on mainnet](https://www.oklink.com/x-layer/evm/tx/0xef746d7f9b75d1747dd983237268c075e80a6d2605043124475120798f8aa9f7)**, 2.97 USDT0 → 0.035884 OKB at 82.78, chip size 1× (OKB not below the 82.80 reference). It is the builder's own vault, funded with 3 USDT0, so the vault shrank the 3 USDT0 base to what it could afford with the 1% fee. `[update on submission day]`
-- Before that, the now-retired classic vault made 3 trades (3.00 USDT0 for 0.0365 OKB), checked by circuit #1; the Activity page lists them separately. An independent audit on 28 Nov found why no circuit #2 trade had happened until then: the hosted agent's RPC batches were larger than X Layer's public RPC accepts (fixed the same day, with a test that copies the limit), and the earlier v2 vaults were unfunded or held exactly the minimum (now refused and explained).
-- These vaults are the builder's own (the Agentic Wallet ones prove the agent path). No outside users yet; we are inviting X Layer and TapeOut builders to try it with a few dollars. `[update with real users, if any]`
+As of 2026-11-30, read from chain (full list with transaction hashes: [agent.okblatch.xyz/trades](https://agent.okblatch.xyz/trades)):
+
+- **3 vaults on the current contract, 4 trades sized by circuit #2:** about 7.06 USDT0 turned into 0.0844 OKB, every trade sent straight to the owner's wallet.
+  - [`0x234e…7048`](https://www.oklink.com/x-layer/address/0x234e10195283a9a494323325E9d4BdE50FAa7048), the builder's own: 2 trades, including the **[first circuit #2 trade on mainnet](https://www.oklink.com/x-layer/evm/tx/0xef746d7f9b75d1747dd983237268c075e80a6d2605043124475120798f8aa9f7)** (2.97 USDT0 → 0.035884 OKB at 82.78, chip 1×).
+  - [`0x30FC…c6Db`](https://www.oklink.com/x-layer/address/0x30FC50Ce026635618ef355465B49baa1510Dc6Db), also the builder's, created and funded from MetaMask to test the full wallet flow: 1 trade (2.00 USDT0).
+  - [`0xa0FB…E46e`](https://www.oklink.com/x-layer/address/0xa0FBC99d9a96878025b62653D607008b1aFEE46e), a friend of the builder's, the first vault owned by someone else: 1 trade (1.00 USDT0).
+- **Before that:** the now-retired classic vault made 3 trades (3.00 USDT0 for 0.0365 OKB), checked by circuit #1; the Activity page lists them separately. An independent audit on 28 Nov found why no circuit #2 trade had happened until then: the hosted agent's RPC batches were larger than X Layer's public RPC accepts (fixed the same day, with a test that copies the limit), and the earlier v2 vaults were unfunded or held exactly the minimum (now refused and explained).
+- **The agent path:** vaults created by an OKX Agentic Wallet and by GitHub Copilot (on the earlier factory) prove that AI agents can set up Latch on their own.
+- **Next:** we are inviting X Layer and TapeOut builders to try it with a few dollars. `[update on submission day]`
 
 ---
 
