@@ -1,6 +1,6 @@
 # Latch: submission kit (X Layer TapeOut Accelerate)
 
-Checked 2026-11-30 against the event rules and the live product. `[brackets]` are the only things still to fill (the traction numbers, on submission day).
+Checked 2026-11-30 against the event rules and the live product. Final version, submitted 2026-11-30.
 Every address below is live on X Layer mainnet (chain 196).
 
 ## Google Form answers (copy into https://forms.gle/EoDNbxQ65dev1wFd9)
@@ -180,7 +180,7 @@ As of 2026-11-30, read from chain (full list with transaction hashes: [agent.okb
   - [`0xa0FB…E46e`](https://www.oklink.com/x-layer/address/0xa0FBC99d9a96878025b62653D607008b1aFEE46e), a friend of the builder's, the first vault owned by someone else: 1 trade (1.00 USDT0).
 - **Before that:** the now-retired classic vault made 3 trades (3.00 USDT0 for 0.0365 OKB), checked by circuit #1; the Activity page lists them separately. An independent audit on 28 Nov found why no circuit #2 trade had happened until then: the hosted agent's RPC batches were larger than X Layer's public RPC accepts (fixed the same day, with a test that copies the limit), and the earlier v2 vaults were unfunded or held exactly the minimum (now refused and explained).
 - **The agent path:** vaults created by an OKX Agentic Wallet and by GitHub Copilot (on the earlier factory) prove that AI agents can set up Latch on their own.
-- **Next:** we are inviting X Layer and TapeOut builders to try it with a few dollars. `[update on submission day]`
+- **Next:** we are inviting X Layer and TapeOut builders to try it with a few dollars.
 
 ---
 
