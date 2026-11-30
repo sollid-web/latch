@@ -19,12 +19,40 @@ order in the pool. The chip only sees "how far has the price moved, how jumpy is
 | # | Step | Status |
 |---|---|---|
 | 1 | Prove today's contracts work unchanged for other assets | **Done, 30 Nov.** `audit/multi/assets.test.mjs`: 80 checks on Uniswap's real V3 code, for an 8-decimal BTC, 18-decimal ETH, 9-decimal SOL and OKB as the control, each in both pool token orders. It reads the right price, a Smart buy 23% under the reference gets 3×, Take Profit sells above the floor, fees go to the treasury in the right token, volume counts in USDT0 for the fee ladder, and the ceiling and floor still refuse. |
-| 2 | Check the real X Layer pools: decimals, liquidity, 30-minute history | **Script ready, 30 Nov:** `node scripts/check-asset-pools.mjs` (read-only). Results go here when it is run. |
-| 3 | Rehearse a BTC factory on a copy of mainnet (create, fund, buy, take profit, withdraw) | To do |
+| 2 | Check the real X Layer pools: decimals, liquidity, 30-minute history | **Done, 30 Nov: the tokens are fine, the USDT0 pools are not ready yet** (results below). |
+| 3 | Find a deep enough route for each asset: other stablecoin pools (USDT, USDC, USDG) and OKX DEX's aggregator | To do: this is now the first job |
+| 3b | Rehearse a BTC factory on a copy of mainnet (create, fund, buy, take profit, withdraw) | To do |
 | 4 | Agent: check every factory, not only OKB's | To do |
 | 5 | Command line: `--asset btc / eth / sol / okb` on every command | To do |
 | 6 | Website: an asset picker on Create, Try it and Demo; vault cards and Activity per asset | To do |
 | 7 | Deploy the factories on mainnet (after the rehearsal, with the builder's approval for each), then merge into `main` | To do |
+
+## Step 2 results: the real X Layer pools (30 Nov 2026)
+
+Read on mainnet with `scripts/check-asset-pools.mjs`, on the same Uniswap V3 deployment as Latch's OKB pool
+(`0x4B2a…6804`). The token decimals match what step 1 tested: xBTC 8, xETH 18, xSOL 9.
+
+| Asset | Best USDT0 pool | Size | Price in that pool | Price history kept | Ready for a vault? |
+|---|---|---|---|---|---|
+| OKB (today) | `0xe3BE…5082`, 0.05% | ≈ 147,000 USDT0 | 85.85, in line with exchanges | 2,048 slots | Yes, in use |
+| xBTC | `0x5fcF…4D73`, 0.05% | ≈ 5,600 USDT0 | **58,148**, about 20% under exchange prices | 1 slot | No: too thin and mispriced |
+| xETH | `0x77ef…7dcC`, 0.05% | ≈ 4,500 USDT0 held, but **no active liquidity** | reads 0 | 1 slot | No: nothing tradable |
+| xSOL | `0x4651…9c7d`, 0.05% | ≈ 7,100 USDT0 | 71.70 | 1 slot | Not yet: thin, no history |
+
+What this means:
+
+- **Latch's agent would refuse these pools today anyway.** Before every trade it compares the pool's average price with
+  several exchanges and skips the run if they disagree; a BTC pool 20% under the market would be refused every time.
+  That check is the reason a thin or mispriced pool can't hurt a vault owner.
+- **The OKB pool is about 20 to 30 times deeper** than any of the new USDT0 pools. One small trade could move the
+  BTC, ETH or SOL pools noticeably.
+- **Price history is cheap to fix:** anyone can pay a little gas to make a pool keep more history
+  (`increaseObservationCardinalityNext`), and the vault's 30-minute average needs it. Liquidity and a fair price are
+  not something Latch can fix on its own.
+
+So the next step is not deploying BTC, ETH and SOL factories against these pools. It is finding where each asset
+actually trades deeply on X Layer: pools against other stablecoins, other DEXes, or OKX DEX's aggregator, which routes
+across all of them. That routing is also what larger OKB trades need, so it moves both goals forward.
 
 ## How to check this yourself
 
