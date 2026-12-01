@@ -13,6 +13,7 @@
   <a href="https://okblatch.xyz">Live app</a> ·
   <a href="https://okblatch.xyz/#/demo">Try it with no wallet</a> ·
   <a href="https://youtu.be/9L8wffVMMys">Demo video</a> ·
+  <a href="https://okblatch.xyz/#/roadmap">Roadmap</a> ·
   <a href="https://2-2-435.tapekit.org/">On-chain copy</a> ·
   <a href="https://www.npmjs.com/package/latch-xlayer">npm</a> ·
   <a href="#中文简介">中文简介</a>
@@ -184,7 +185,7 @@ DeWEB: the same app, as one HTML file, in circuit #2's container (SiteRegistry) 
 | `circuits/` | `circuit2.py`: rules, NAND builder, exhaustive check on 65,536 inputs, TAP-02 export (`circuit2.json`) |
 | `contracts/` | `LatchVault.sol`, `LatchFactory2.sol`, `LatchDeposit.sol`, `UniMath.sol`; retired classic `LatchSwap.sol` + `LatchFactory.sol` |
 | `keeper-worker/` | Hosted agent (Cloudflare Worker) |
-| `web/` | Website source (Home, Demo, Try it, Create, My vaults, The chip, Activity, Agents, Safety); built by `scripts/build-web.mjs` |
+| `web/` | Website source (Home, Demo, Try it, Create, My vaults, The chip, Activity, Agents, Safety, Roadmap); built by `scripts/build-web.mjs` |
 | `audit/` | Test suites and independent reviews |
 | `agent/` | The `latch` command-line tool (npm `latch-xlayer`) |
 | `plugin/` | The skill for AI agents on the OKX Agentic Wallet |

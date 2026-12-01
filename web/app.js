@@ -220,7 +220,7 @@ hooks(() => renderBg(), () => refresh());
 
 /* ================================================================ shared bits */
 
-const PAGES = [['home', 'Home'], ['demo', 'Demo'], ['try', 'Try it'], ['create', 'Create'], ['vaults', 'My vaults'], ['chip', 'The chip'], ['activity', 'Activity'], ['agents', 'Agents'], ['safety', 'Safety']];
+const PAGES = [['home', 'Home'], ['demo', 'Demo'], ['try', 'Try it'], ['create', 'Create'], ['vaults', 'My vaults'], ['chip', 'The chip'], ['activity', 'Activity'], ['agents', 'Agents'], ['safety', 'Safety'], ['roadmap', 'Roadmap']];
 const LOGO = `<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M8 3v4M12 3v4M16 3v4M8 17v4M12 17v4M16 17v4M3 8h4M3 12h4M3 16h4M17 8h4M17 12h4M17 16h4" stroke="currentColor" stroke-width="1.6"/><rect x="8.5" y="8.5" width="7" height="7" rx="1" fill="currentColor"/></svg>`;
 const ICON = {
   buy: `<svg viewBox="0 0 48 24" width="48" height="24" aria-hidden="true"><path d="M2 5 L14 8 L22 20 L30 13 L46 6" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="22" cy="20" r="3" fill="currentColor"/></svg>`,
@@ -898,6 +898,61 @@ function pageAgents() {
   </section>`;
 }
 
+// Roadmap: every status here must be true today. Live = on mainnet now; In progress = work pushed and tested on a branch;
+// Next = the job after that; Planned = not started. Change a status only when the work behind it changes.
+const MULTI = 'https://github.com/sollid-web/latch/blob/multi-asset/docs/MULTI-ASSET.md';
+function pageRoadmap() {
+  const ST = { live: 'Live', prog: 'In progress', next: 'Next', plan: 'Planned' };
+  const stages = [
+    ['live', 'Taped out', 'Strategy circuit #' + CID2 + ' runs on X Layer, and every vault trade is sized by it.'],
+    ['live', 'Proven on mainnet', 'Real vaults, real trades, an audit whose bugs were fixed, two locks on every trade.'],
+    ['prog', 'More markets', 'BTC, ETH and SOL. Today’s contracts already pass 80 tests for them.'],
+    ['next', 'Deeper liquidity', 'Route trades across X Layer’s pools and split big orders over time.'],
+    ['plan', 'Trusted with more', 'A professional security audit, and lower fees for high volume.'],
+    ['plan', 'Everywhere you are', 'An OKX Wallet Discover listing, and a message when your vault trades.'],
+  ];
+  const cols = [
+    ['For savers', 'Rules you set once, carried out while you’re away.', [
+      ['live', 'Buy OKB on dips: Smart, Steady, Dips only, Ladder'],
+      ['live', 'Take profit on rises, never below your floor'],
+      ['live', 'Demo mode with play money, no wallet'],
+      ['live', 'Withdraw any time, even from the on-chain copy'],
+      ['prog', 'Vaults for BTC, ETH and SOL', MULTI],
+      ['next', 'Bigger trades at better prices'],
+      ['plan', 'A message each time your vault trades'],
+    ], ['#/create', 'Create a vault']],
+    ['For builders and AI agents', 'Everything the site does, from a terminal or a prompt.', [
+      ['live', 'The latch command-line tool on npm', 'https://www.npmjs.com/package/latch-xlayer'],
+      ['live', 'A skill for the OKX Agentic Wallet'],
+      ['live', 'Run your own agent for your own vault'],
+      ['prog', 'Tests for every new asset, open on GitHub', MULTI],
+      ['plan', 'Pick the asset on every command'],
+    ], ['#/agents', 'Use Latch from code']],
+    ['For X Layer', 'Activity on X Layer that anyone can check.', [
+      ['live', 'Every trade decided on chain by a TapeOut circuit'],
+      ['live', 'The whole site also served from X Layer (DeWEB)'],
+      ['live', 'Every contract open and verified'],
+      ['plan', 'A professional security audit'],
+      ['plan', 'Lower fee tiers for high volume'],
+      ['plan', 'Listed in OKX Wallet Discover'],
+    ], ['#/activity', 'See the trades']],
+  ];
+  const pill = (k) => `<span class="rm-pill ${k}">${ST[k]}</span>`;
+  return `<section class="wrap block rm-hero">
+      <p class="rm-kick">Where Latch is going</p>
+      <h1 class="pg">One chip today. Every market next.</h1>
+      <p class="lead-s">Latch started with OKB on X Layer and keeps going after the hackathon. Each step below shows where it really stands, with the proof one click away.</p>
+      <ol class="rm-track">${stages.map(([k, t, d], i) => `<li class="rm-stage ${k}"><span class="rm-pad" aria-hidden="true"></span>
+        <div class="rm-card"><div class="rm-top"><span class="rm-n">${String(i + 1).padStart(2, '0')}</span>${pill(k)}</div><h2>${esc(t)}</h2><p>${esc(d)}</p></div></li>`).join('')}</ol>
+    </section>
+    <section class="wrap block"><h2 class="sub">What you can use, and what’s coming</h2>
+      <div class="rm-cols">${cols.map(([t, d, items, [href, label]]) => `<div class="rm-col"><h3>${esc(t)}</h3><p class="muted">${esc(d)}</p>
+        <ul>${items.map(([k, x, url]) => `<li><span>${url ? `<a href="${url}" target="_blank" rel="noopener">${esc(x)}</a>` : esc(x)}</span>${pill(k)}</li>`).join('')}</ul>
+        <a class="rm-go" href="${href}">${esc(label)}</a></div>`).join('')}</div>
+      <p class="fine">Live means on X Layer mainnet now. In progress means the work is pushed and tested in the open, on the <a href="${MULTI}" target="_blank" rel="noopener">multi-asset branch</a>. Next and Planned are not built yet. Statuses change only when the work does.</p>
+    </section>`;
+}
+
 function pageSafety() {
   const facts = [
     ['Not paused', 'You haven’t paused the vault.'],
@@ -930,7 +985,7 @@ function pageSafety() {
     <div><h2>If Latch disappears</h2>
       <p>Your money stays in your vault, and only your wallet can take it out. Trading stops without Latch’s agent, but you can still withdraw: from this site, from its copy stored on X Layer itself (<span class="hex">2.2.435.tape</span>), or with Latch’s command-line tool (<code>latch withdraw</code>), which needs no website at all. You can also name your own agent for a vault.</p></div>
     <div><h2>Checked and open</h2>
-      <p>Open-source contracts, published with an exact match on Sourcify and verified on OKLink. Tested against Uniswap’s real contract code: 53 checks for the vault, 46 for the agent, 77 for this site and 40 for the command-line tool. Slither static analysis, three reviews by separate AI agents, and an independent audit on 28 November; the bugs it found were fixed within two days. This is not a professional audit: start small.</p>
+      <p>Open-source contracts, published with an exact match on Sourcify and verified on OKLink. Tested against Uniswap’s real contract code: 53 checks for the vault, 46 for the agent, 81 for this site and 40 for the command-line tool. Slither static analysis, three reviews by separate AI agents, and an independent audit on 28 November; the bugs it found were fixed within two days. This is not a professional audit: start small.</p>
       <p><a href="${C.repo}" target="_blank" rel="noopener">Read the code, tests and reviews</a></p></div></section>
   <section class="wrap block split">
     <div><h2>Fees</h2><p>1% of each trade, falling to 0.75%, 0.5% and 0.25% as your vault’s volume passes 1,000, 5,000 and 20,000 USDT0. Uniswap’s pool keeps its own 0.05%. No sign-up, deposit or withdrawal fees. Latch’s agent pays the gas for trades; you pay a tiny network fee in OKB when you create, fund or withdraw.</p></div>
@@ -1007,7 +1062,7 @@ function render() {
   saveDraft();
   const app = document.getElementById('app');
   const focus = document.activeElement?.id;
-  const page = { home: pageHome, demo: pageDemo, try: pageTry, create: pageCreate, vaults: pageVaults, chip: pageChip, activity: pageActivity, agents: pageAgents, safety: pageSafety }[S.page] || pageHome;
+  const page = { home: pageHome, demo: pageDemo, try: pageTry, create: pageCreate, vaults: pageVaults, chip: pageChip, activity: pageActivity, agents: pageAgents, safety: pageSafety, roadmap: pageRoadmap }[S.page] || pageHome;
   app.innerHTML = header() + `<main id="main">${mobileHelp()}${S.note ? `<p class="wrap note" role="status">${esc(S.note)}</p>` : ''}${page()}</main>
     <footer class="wrap foot"><span>${C.onchain ? 'You are on the on-chain copy of Latch, served from X Layer (DeWEB). ' : ''}Latch runs on X Layer. Every vault trade is sized by TapeOut circuit #${CID2}. Built for the X Layer TapeOut Accelerate hackathon, 2026.${!C.onchain && C.deweb ? ` Also on chain: <a href="${esc(C.deweb.url)}" target="_blank" rel="noopener">${esc(C.deweb.name)}</a>.` : ''}</span><span>${HAS2 ? link(C.factory2, 'address', 'Vault factory') + ' · ' : ''}<a href="${C.repo}" target="_blank" rel="noopener">GitHub</a></span><span class="indep">Independent project on X Layer. Not affiliated with OKX.</span></footer>` + dialogView() + pickerView();
   // the home story and the ways section live across re-renders (they keep animating instead of restarting)

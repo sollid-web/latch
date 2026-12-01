@@ -13,7 +13,7 @@
 > - **Mainnet so far:** first circuit #2 trade on 29 Nov (https://www.oklink.com/x-layer/evm/tx/0xef746d7f9b75d1747dd983237268c075e80a6d2605043124475120798f8aa9f7), plus 3 earlier classic trades (circuit #1, retired).
 > - **CLI / skill:** npm `latch-xlayer` 0.1.5 (published), skill `plugin/latch-plugin`.
 > - **Demo video:** https://youtu.be/9L8wffVMMys (2:05).
-> - **Tests:** web 78 · tool 40 · agent 46 · v2 contracts 53 (`audit/v2`) · deposit helper 11. All need anvil.
+> - **Tests:** web 81 · tool 40 · agent 46 · v2 contracts 53 (`audit/v2`) · deposit helper 11. All need anvil.
 > - **Option B (28 Nov, from the audit):** the chip now answers the real 16 inputs; with every safety fact holding its answer decides the trade and size, and with one failing the trade is sized 0 and the chip's "no" is in the revert; Solidity re-checks
 >   afterwards only as a second lock (`Backstop`). Vaults on the earlier factory are retired (Withdraw only).
 

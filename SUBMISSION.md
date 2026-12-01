@@ -170,7 +170,7 @@ All of it. The repository started on 2026-11-03 and has more than 190 commits si
   - a wallet picker: browser extensions, WalletConnect QR for any phone wallet, and the OKX Wallet app via OKX's official connect library
   - step-by-step funding help, copy-address buttons, and drafts that survive the phone reloading the page
   - an animated story on the home page with the chip's real answers through one dip, and the command line and AI agent shown on the site
-  - 78 browser checks
+  - 81 browser checks
   - an on-chain DeWEB copy
 - **AI-agent tool:** the `latch` CLI (published on npm as `latch-xlayer`) and skill for the OKX Agentic Wallet, 40 checks; mainnet vaults created by an Agentic Wallet, including one by GitHub Copilot from the skill alone
 

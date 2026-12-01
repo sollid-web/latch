@@ -339,6 +339,36 @@ table.grid{border-collapse:collapse;font-size:.86rem;min-width:640px;width:100%}
 .ok-mark{flex:none;width:20px;height:20px;margin-top:2px;border-radius:50%;border:1px solid rgba(121,224,190,.55);position:relative}
 .ok-mark::after{content:"";position:absolute;left:6px;top:3px;width:5px;height:9px;border:solid var(--pass);border-width:0 2px 2px 0;transform:rotate(45deg)}
 @media (max-width:760px){.locks,.facts7{grid-template-columns:1fr}}
+
+/* ---- Roadmap: a chip trace with six pads; lit = live, pulsing = in progress ---- */
+.rm-kick{color:var(--gold-hi);font-size:.9rem;margin-bottom:6px}
+.rm-track{list-style:none;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:14px;margin:30px 0 6px;position:relative;padding-top:26px}
+.rm-track::before{content:"";position:absolute;left:8%;right:8%;top:8px;height:2px;background:linear-gradient(90deg,var(--gold) 0 33%,rgba(227,176,75,.55) 33% 50%,var(--line-2) 50%)}
+.rm-stage{position:relative}
+.rm-pad{position:absolute;top:-26px;left:50%;width:16px;height:16px;margin-left:-8px;border-radius:4px;border:2px solid var(--line-2);background:var(--substrate)}
+.rm-stage.live .rm-pad{border-color:var(--gold);background:var(--gold);box-shadow:0 0 12px rgba(227,176,75,.6)}
+.rm-stage.prog .rm-pad{border-color:var(--gold);background:var(--substrate);animation:rm-pulse 2.4s ease-in-out infinite}
+@keyframes rm-pulse{0%,100%{box-shadow:0 0 0 0 rgba(227,176,75,.5)}50%{box-shadow:0 0 0 7px rgba(227,176,75,0)}}
+.rm-card{height:100%;padding:16px 14px;border:1px solid var(--line);border-radius:var(--r-l);background:linear-gradient(180deg,var(--mask),#0e1c18)}
+.rm-stage.live .rm-card{border-color:rgba(227,176,75,.45)}
+.rm-stage.plan .rm-card{opacity:.82}
+.rm-top{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;gap:6px}
+.rm-n{font:.8rem var(--mono);color:var(--muted)}
+.rm-card h2{font-size:1.02rem;margin-bottom:6px}.rm-card p{color:#c9d8d1;font-size:.88rem;line-height:1.45}
+.rm-pill{font-size:.72rem;font-weight:600;padding:2px 9px;border-radius:999px;white-space:nowrap;border:1px solid var(--line-2);color:var(--muted)}
+.rm-pill.live{color:var(--pass);border-color:rgba(121,224,190,.5)}
+.rm-pill.prog{color:var(--gold-ink);background:var(--gold);border-color:var(--gold)}
+.rm-pill.next{color:var(--gold-hi);border-color:rgba(227,176,75,.55)}
+.rm-cols{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin:8px 0 14px}
+.rm-col{display:flex;flex-direction:column;padding:20px;border:1px solid var(--line);border-radius:var(--r-l);background:rgba(17,33,29,.6)}
+.rm-col h3{font-size:1.1rem;margin-bottom:4px}.rm-col>p{font-size:.9rem;margin-bottom:10px}
+.rm-col ul{list-style:none;margin:0 0 16px;flex:1}
+.rm-col li{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:11px 0;border-top:1px solid var(--line);font-size:.93rem}
+.rm-go{align-self:flex-start;font-weight:600}
+@media (max-width:980px){.rm-track{grid-template-columns:repeat(3,minmax(0,1fr))}.rm-track::before{display:none}.rm-cols{grid-template-columns:1fr}}
+@media (max-width:560px){.rm-track{grid-template-columns:1fr;padding-top:0;padding-left:26px}.rm-pad{top:18px;left:-26px;margin-left:0}
+  .rm-track::after{content:"";position:absolute;left:7px;top:22px;bottom:22px;width:2px;background:linear-gradient(180deg,var(--gold) 0 33%,rgba(227,176,75,.55) 33% 50%,var(--line-2) 50%)}}
+@media (prefers-reduced-motion:reduce){.rm-stage.prog .rm-pad{animation:none}}
 </style>
 <style>
 /* Glass + motion layer. Presentation only: everything is scoped to html.glass; remove that class for the original look. */
