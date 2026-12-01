@@ -5,7 +5,8 @@
 <h1 align="center">Latch</h1>
 
 <p align="center">
-  <b>Buy OKB on dips. Take profit on rises. A chip on X Layer decides how much.</b>
+  <b>Buy OKB on dips. Take profit on rises. A chip on X Layer decides how much.</b><br>
+  <sub>Built for the <a href="#for-judges-x-layer-tapeout-accelerate">X Layer TapeOut Accelerate</a> hackathon (Nov–Dec 2026) · live on X Layer mainnet</sub>
 </p>
 
 <p align="center">
