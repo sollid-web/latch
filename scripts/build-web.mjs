@@ -46,9 +46,23 @@ const fonts = [400, 500, 600, 700].map((w) => font('ibm-plex-sans', `ibm-plex-sa
   .concat([400, 500].map((w) => font('ibm-plex-mono', `ibm-plex-mono-latin-${w}-normal.woff2`, 'IBM Plex Mono', w))).join('');
 const icon = ONCHAIN ? 'data:image/png;base64,' + fs.readFileSync(path.join(root, 'web/icon.png')).toString('base64') : 'icon.png';
 
+// Link-preview tags (X, Telegram, WhatsApp). Left out of the on-chain copy, which may not point at outside files.
+const SITE = 'https://okblatch.xyz';
+const social = ONCHAIN ? '' : [
+  ['property', 'og:type', 'website'], ['property', 'og:site_name', 'Latch'], ['property', 'og:url', SITE + '/'],
+  ['property', 'og:title', 'Latch: buy OKB on dips, take profit on rises'],
+  ['property', 'og:description', 'A self-custodial trading vault on X Layer. A 101-gate TapeOut chip sizes every trade on chain.'],
+  ['property', 'og:image', SITE + '/og.png'], ['property', 'og:image:width', '1200'], ['property', 'og:image:height', '630'],
+  ['property', 'og:image:alt', 'Latch: buy OKB on dips, take profit on rises. A TapeOut chip answers Buy 2x after a 12% drop (example).'],
+  ['name', 'twitter:card', 'summary_large_image'], ['name', 'twitter:title', 'Latch: buy OKB on dips, take profit on rises'],
+  ['name', 'twitter:description', 'A self-custodial trading vault on X Layer. A 101-gate TapeOut chip sizes every trade on chain.'],
+  ['name', 'twitter:image', SITE + '/og.png']
+].map(([k, n, v]) => `<meta ${k}="${n}" content="${v}">`).join('\n');
+
 const html = fs.readFileSync(path.join(root, 'web/index.html'), 'utf8')
   .replace('__FONTS__', () => fonts)
   .replace('__ICON__', icon)
+  .replace('__SOCIAL__', () => social)
   .replace('__CONFIG__', JSON.stringify(config))
   .replace('__APP__', () => js);
 const outDir = path.join(root, ONCHAIN ? 'public-onchain' : 'public');
@@ -60,6 +74,7 @@ if (ONCHAIN) {
   console.log(`public-onchain/index.html written (${(html.length / 1024).toFixed(0)} KiB), on-chain pure (TapeKit static rule)`);
 } else {
   fs.copyFileSync(path.join(root, 'web/icon.png'), path.join(outDir, 'icon.png'));
+  fs.copyFileSync(path.join(root, 'web/og.png'), path.join(outDir, 'og.png'));
   fs.rmSync(path.join(outDir, 'v1.html'), { force: true });
   console.log(`public/index.html written (${(html.length / 1024).toFixed(0)} KiB) for vault factory ${config.factory2}`);
 }
