@@ -51,6 +51,7 @@ withdraw, raise a limit, or send money anywhere but the owner's wallet.
 | | |
 |---|---|
 | **Live app** | https://okblatch.xyz · **no wallet needed:** [Demo mode](https://okblatch.xyz/#/demo) runs the whole journey (create, market moves, the agent trades, pause, withdraw) with play money, the live OKB price and the real circuit #2 netlist · [Try it](https://okblatch.xyz/#/try) previews one decision |
+| **Check any trade yourself** | [Activity](https://okblatch.xyz/#/activity) → **Check this trade** on any trade opens the chip's working: the 16 bits the vault passed to the processor, each of the 7 safety facts, the move, the market and the strategy, what the chain recorded, the same netlist re-run in your browser, and a button that asks the live processor for the same input. Nothing there is taken on trust. |
 | **On DeWEB** | https://2-2-435.tapekit.org/ (`2.2.435.tape`, stored in circuit #2's own container, served by TapeKit) |
 | **Demo video (≤ 3 min)** | [Watch on YouTube](https://youtu.be/9L8wffVMMys) |
 | **TapeOut processor** | `0x3728a5dfE596F6bF7309cA911e61ecaC9b0b6813` (Latch's own processor, X Layer mainnet, chain 196) |
@@ -232,6 +233,9 @@ ONCHAIN=1 node scripts/build-web.mjs && node scripts/check-onchain.mjs   # DeWEB
   - the first trade sized by circuit #2 on mainnet ([transaction](https://www.oklink.com/x-layer/evm/tx/0xef746d7f9b75d1747dd983237268c075e80a6d2605043124475120798f8aa9f7))
   - an animated story on the home page, the command line and AI agent shown on the site, a rewritten Safety page
   - the on-chain copy re-uploaded with all of it; demo video published
+- **1–7 December:** a roadmap page; link-preview card for the site; the pages moved into a bottom bar on phones; **Check this trade**, which shows the chip's working for any real trade and lets anyone re-run it against the live processor
+
+**Built during the event.** Latch was started and finished inside the X Layer TapeOut Accelerate window (16 October – 7 December 2026). Every item in the history above was built during it: the processor and both circuits were taped out, the vaults, agent, site, command line, npm package and DeWEB copy were written, and the first real trades were made on X Layer mainnet. Nothing here predates the event.
 
 ---
 

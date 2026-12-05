@@ -16,7 +16,8 @@ Object.assign(S, {
   net: null, v1: [], v2: [], v2old: [], hist: {}, feed: null, loading: false, refreshing: false, feedBusy: false,
   c: null, dialog: null, mins: { buy: U6, sell: 10n ** 16n },
   x: { depth: 3, vol: 0, mode: 2, dir: 0, safety: SAFE, live: null }, // chip explorer input
-  t: { dir: 0, mode: 2, base: '2', ref: '', limit: '', mkt: null, live: null } // Try it (no wallet)
+  t: { dir: 0, mode: 2, base: '2', ref: '', limit: '', mkt: null, live: null }, // Try it (no wallet)
+  proofOf: null, proofLive: null // the trade whose chip working is open, and what the live processor answered for it
 });
 
 /* ================================================================ data */
@@ -838,10 +839,39 @@ function histTable(rows) {
     <td>${x.dir === 0 ? 'Buy' : 'Take profit'}</td><td class="num">${amt(x.inn, x.dir)}</td><td class="num">${outAmt(x.out, x.dir)}</td>
     <td class="num">${x.version === 2 ? x.k + '×' : 'fixed'}</td><td class="num">${price6(x.price)}</td><td>${link(x.hash, 'tx')}</td></tr>`).join('')}</tbody></table></div>`;
 }
+/** The chip's working for one real trade: the 16 bits the chain recorded, what the browser makes of them,
+ *  and what the live processor answers for the same input today. Nothing here is taken on trust. */
+function proofPanel(f) {
+  const r = evalChip(f.inputs);
+  const word = (allow, k) => (allow ? `${f.dir === 0 ? 'buy' : 'sell'} ${k}×` : 'wait');
+  const mine = word(r.allow, r.k); const chain = word(true, f.k);
+  const dep = (f.inputs >> 7) & 7, vol = (f.inputs >> 10) & 3, mode = (f.inputs >> 12) & 3;
+  const hex = '0x' + f.inputs.toString(16).padStart(4, '0');
+  return `<div class="proof" id="proof-${esc(f.hash)}">
+    <p class="chip-line">Chip input <span class="num">${hex}</span> · circuit #${CID2}, ${GATE_COUNT} NAND gates · ${link(C.processor, 'address', 'processor on chain')}</p>
+    <ul class="checks">${SAFETY.map(([l, b, inv]) => { const on = (f.inputs >> b) & 1; const pass = inv ? !on : !!on; return `<li class="${pass ? 'ok' : 'bad'}">${esc(inv ? 'Not paused by the owner' : l)}</li>`; }).join('')}</ul>
+    <dl class="facts">
+      <div><dt>Move</dt><dd>${esc(depthWord(dep, f.dir))}</dd></div>
+      <div><dt>Market</dt><dd>${esc(VOLS[vol])}</dd></div>
+      <div><dt>Strategy</dt><dd>${esc(MODES[f.dir][mode].name)}</dd></div>
+    </dl>
+    <ul class="plain proof-r">
+      <li><b>The chain recorded:</b> ${esc(chain)}</li>
+      <li class="${mine === chain ? 'ok' : 'bad'}"><b>The same netlist, re-run in your browser:</b> ${esc(mine)}${mine === chain ? ' — matches' : ' — does not match'}</li>
+      <li><b>The live processor, asked now:</b> ${S.proofLive === 'asking' ? 'asking the chain…' : S.proofLive ? esc(S.proofLive) + (S.proofLive === chain ? ' — matches' : '') : '<button class="btn quiet sm" data-a="proofAsk">Ask it</button>'}</li>
+    </ul>
+    <p class="fine">The vault passed these 16 bits to <span class="num">eval(${CID2}, ${hex})</span> in the same transaction as the trade. Anyone can send that call and get the same answer.</p>
+  </div>`;
+}
+
 function feedList(rows) {
-  return `<ul class="feed">${rows.map((f) => `<li><span class="tag ${f.dir === 0 ? 'buy' : 'sell'}">${f.dir === 0 ? 'Bought' : 'Sold'}</span>
+  return `<ul class="feed">${rows.map((f) => {
+    const open = f.version === 2 && S.proofOf === f.hash;
+    return `<li class="${open ? 'open' : ''}"><span class="tag ${f.dir === 0 ? 'buy' : 'sell'}">${f.dir === 0 ? 'Bought' : 'Sold'}</span>
     <span class="what"><b class="num">${f.dir === 0 ? okb(f.out, 4) : okb(f.inn, 4)} OKB</b> <span class="muted">for <span class="num">${f.dir === 0 ? usd(f.inn) : usd(f.out)}</span> USDT0</span></span>
-    <span class="meta"><span class="kx">${f.version === 2 ? 'chip ' + f.k + '×' : 'chip checked'}</span>${link(f.hash, 'tx', 'transaction')}</span></li>`).join('')}</ul>`;
+    <span class="meta"><span class="kx">${f.version === 2 ? 'chip ' + f.k + '×' : 'chip checked'}</span>${f.version === 2 ? `<button class="lnk proof-t" data-a="proof" data-h="${esc(f.hash)}" aria-expanded="${open}" aria-controls="proof-${esc(f.hash)}">${open ? 'Hide the chip’s working' : 'Check this trade'}</button>` : ''}${link(f.hash, 'tx', 'transaction')}</span>
+    ${open ? proofPanel(f) : ''}</li>`;
+  }).join('')}</ul>`;
 }
 function pageActivity() {
   const n = S.net;
@@ -1226,6 +1256,22 @@ async function act(a, el) {
       return render();
     }
     case 'xs': S.x.safety ^= 1 << Number(el.dataset.bit); S.x.live = null; return render();
+    case 'proof': {
+      const h = el.dataset.h;
+      S.proofOf = S.proofOf === h ? null : h; S.proofLive = null;
+      return render();
+    }
+    case 'proofAsk': {
+      const f = (S.feed || []).find((x) => x.hash === S.proofOf);
+      if (!f) return;
+      S.proofLive = 'asking'; render();
+      try {
+        const out = await pub.readContract({ address: C.processor, abi: PROC, functionName: 'eval', args: [BigInt(CID2), '0x' + (f.inputs & 0xff).toString(16).padStart(2, '0') + ((f.inputs >> 8) & 0xff).toString(16).padStart(2, '0')] });
+        const o = parseInt(out.slice(2, 4), 16);
+        S.proofLive = o & 1 ? `${f.dir === 0 ? 'buy' : 'sell'} ${(o >> 1) & 3}×` : 'wait';
+      } catch { S.proofLive = 'no answer (connection)'; }
+      return render();
+    }
     case 'askChip': {
       S.x.live = 'asking'; render();
       const input = pack(S.x);

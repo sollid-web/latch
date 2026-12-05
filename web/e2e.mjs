@@ -275,6 +275,22 @@ await go('#/activity', 6000);
 const act = await txt();
 ok('activity: totals + trades with chip sizes', /Trades checked by chip\s*\n?\s*2/.test(act) && /chip 3×/.test(act) && /chip 1×/.test(act), act.slice(0, 600));
 await page.screenshot({ path: shots + '/7-activity.png', fullPage: true });
+/* ---- "Check this trade": the chip's working for one real on-chain trade ---- */
+ok('activity: every chip-sized trade can be checked', (await page.locator('.feed .proof-t').count()) >= 2);
+await page.locator('.feed .proof-t').first().click(); await page.waitForTimeout(400);
+const pf = await page.locator('.feed .proof').first().innerText();
+ok('check a trade: the 16 bits the chain recorded, in hex', /Chip input\s+0x[0-9a-f]{4}/.test(pf), pf.slice(0, 300));
+ok('check a trade: the gate count and circuit id', new RegExp(`circuit #2, \\d+ NAND gates`).test(pf), pf.slice(0, 200));
+ok('check a trade: all seven safety facts are listed', (await page.locator('.feed .proof .checks li').count()) === 7);
+ok('check a trade: the move, the market and the strategy are spelled out', /Move/.test(pf) && /Market/.test(pf) && /Strategy/.test(pf), pf.slice(0, 400));
+ok('check a trade: the browser re-runs the netlist and agrees with the chain', /re-run in your browser:\s*(buy|sell) \d×\s*—\s*matches/.test(pf) && !/does not match/.test(pf), JSON.stringify(pf.slice(-280)));
+ok('check a trade: the live processor can be asked for the same input', (await page.locator('.feed .proof [data-a=proofAsk]').count()) === 1);
+await page.locator('.feed .proof [data-a=proofAsk]').click(); await page.waitForTimeout(1200);
+const pf2 = await page.locator('.feed .proof').first().innerText();
+ok('check a trade: the live processor answers, and it matches', /live processor, asked now:\s*(buy|sell) \d×\s*—\s*matches/.test(pf2), pf2.split('\n').filter((l) => /live processor/.test(l)).join(' | '));
+await page.screenshot({ path: shots + '/7c-proof.png', fullPage: true });
+await page.locator('.feed .proof-t').first().click(); await page.waitForTimeout(300);
+ok('check a trade: it closes again', (await page.locator('.feed .proof').count()) === 0);
 /* ---- Demo mode: whole journey with play money ---- */
 await go('#/demo', 3000);
 ok('demo: banner says play money, nothing on chain', /Play money, no wallet, nothing is sent on chain/.test(await txt()));
