@@ -236,11 +236,17 @@ function header() {
   const conn = S.account
     ? `<span class="row gap"><button class="btn quiet sm acct" data-a="refresh" title="Refresh">${esc(short(S.account))}</button><button class="btn quiet sm" data-a="disconnect" title="Disconnect this wallet from Latch">Disconnect</button></span>`
     : `<button class="btn primary sm" data-a="connect">Connect wallet</button>`;
-  const nav = PAGES.map(([id, label]) => `<a href="#/${id === 'home' ? '' : id}" class="${S.page === id ? 'on' : ''}" ${S.page === id ? 'aria-current="page"' : ''}>${label}</a>`).join('');
   return `<header class="hdr"><div class="wrap hdr-in">
     <a class="mark" href="#/" aria-label="Latch home">${LOGO}<span>Latch</span></a>
-    <nav class="nav" aria-label="Pages">${nav}</nav>${conn}</div>
-    <nav class="nav-m" aria-label="Pages">${nav}</nav></header>`;
+    <nav class="nav" aria-label="Pages">${navLinks()}</nav>${conn}</div></header>`;
+}
+
+const navLinks = () => PAGES.map(([id, label]) => `<a href="#/${id === 'home' ? '' : id}" class="${S.page === id ? 'on' : ''}" ${S.page === id ? 'aria-current="page"' : ''}>${label}</a>`).join('');
+
+/** On a phone the pages sit in a bar fixed to the bottom of the screen, within thumb reach.
+ *  It lives outside <header>, whose backdrop-filter would otherwise pin "fixed" to the header box. */
+function mobileNav() {
+  return `<nav class="nav-m" aria-label="Pages">${navLinks()}</nav>`;
 }
 
 function gateGrid(gates, small) {
@@ -1064,7 +1070,10 @@ function render() {
   const focus = document.activeElement?.id;
   const page = { home: pageHome, demo: pageDemo, try: pageTry, create: pageCreate, vaults: pageVaults, chip: pageChip, activity: pageActivity, agents: pageAgents, safety: pageSafety, roadmap: pageRoadmap }[S.page] || pageHome;
   app.innerHTML = header() + `<main id="main">${mobileHelp()}${S.note ? `<p class="wrap note" role="status">${esc(S.note)}</p>` : ''}${page()}</main>
-    <footer class="wrap foot"><span>${C.onchain ? 'You are on the on-chain copy of Latch, served from X Layer (DeWEB). ' : ''}Latch runs on X Layer. Every vault trade is sized by TapeOut circuit #${CID2}. Built for the X Layer TapeOut Accelerate hackathon, 2026.${!C.onchain && C.deweb ? ` Also on chain: <a href="${esc(C.deweb.url)}" target="_blank" rel="noopener">${esc(C.deweb.name)}</a>.` : ''}</span><span>${HAS2 ? link(C.factory2, 'address', 'Vault factory') + ' · ' : ''}<a href="${C.repo}" target="_blank" rel="noopener">GitHub</a></span><span class="indep">Independent project on X Layer. Not affiliated with OKX.</span></footer>` + dialogView() + pickerView();
+    <footer class="wrap foot"><span>${C.onchain ? 'You are on the on-chain copy of Latch, served from X Layer (DeWEB). ' : ''}Latch runs on X Layer. Every vault trade is sized by TapeOut circuit #${CID2}. Built for the X Layer TapeOut Accelerate hackathon, 2026.${!C.onchain && C.deweb ? ` Also on chain: <a href="${esc(C.deweb.url)}" target="_blank" rel="noopener">${esc(C.deweb.name)}</a>.` : ''}</span><span>${HAS2 ? link(C.factory2, 'address', 'Vault factory') + ' · ' : ''}<a href="${C.repo}" target="_blank" rel="noopener">GitHub</a></span><span class="indep">Independent project on X Layer. Not affiliated with OKX.</span></footer>` + mobileNav() + dialogView() + pickerView();
+  // the bottom bar scrolls sideways; keep the page you are on visible in it
+  const bar = app.querySelector('.nav-m'); const here = bar?.querySelector('a.on');
+  if (bar && here) bar.scrollLeft = here.offsetLeft - (bar.clientWidth - here.offsetWidth) / 2;
   // the home story and the ways section live across re-renders (they keep animating instead of restarting)
   app.querySelector('.story-slot')?.replaceWith(storyNode());
   app.querySelector('.ways-slot')?.replaceWith(waysNode());

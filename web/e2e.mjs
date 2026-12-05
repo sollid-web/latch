@@ -314,6 +314,28 @@ for (const [h, n] of [['#/', 'm-home'], ['#/create?buy', 'm-create'], ['#/vaults
   await page.screenshot({ path: `${shots}/${n}.png`, fullPage: true });
   const over = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
   ok(`phone ${h}: no sideways scrolling`, over <= 1, over);
+  const bar = await page.evaluate(() => {
+    const n = document.querySelector('.nav-m'); if (!n) return null;
+    const r = n.getBoundingClientRect(); const on = n.querySelector('a.on');
+    const o = on && on.getBoundingClientRect();
+    return { bottom: Math.round(r.bottom), top: Math.round(r.top), vh: window.innerHeight,
+      inHeader: !!n.closest('header'), links: n.querySelectorAll('a').length,
+      pad: parseFloat(getComputedStyle(document.body).paddingBottom),
+      onInView: !!o && o.left >= r.left - 1 && o.right <= r.right + 1, onLabel: on && on.textContent };
+  });
+  ok(`phone ${h}: the pages bar is pinned to the bottom of the screen`, !!bar && bar.bottom === bar.vh && bar.top < bar.vh, JSON.stringify(bar));
+  ok(`phone ${h}: the bar is outside <header> (a backdrop-filter ancestor would unpin it)`, !!bar && !bar.inHeader);
+  ok(`phone ${h}: every page is one tap away`, !!bar && bar.links === 10, bar && bar.links);
+  ok(`phone ${h}: the page you are on is scrolled into view in the bar`, !!bar && bar.onInView, bar && bar.onLabel);
+  ok(`phone ${h}: content clears the bar (body padding covers its height)`, !!bar && bar.pad >= bar.vh - bar.top, bar && `${bar.pad} vs ${bar && bar.vh - bar.top}`);
+  await page.evaluate(() => window.scrollTo(0, 400)); await page.waitForTimeout(150);
+  const stuck = await page.evaluate(() => { const r = document.querySelector('.nav-m').getBoundingClientRect(); return Math.round(r.bottom) === window.innerHeight; });
+  ok(`phone ${h}: the bar stays put while the page scrolls`, stuck);
+  await page.evaluate(() => window.scrollTo(0, 0));
 }
+await page.setViewportSize({ width: 1280, height: 900 });
+await go('#/', 500);
+ok('desktop: the bottom bar is hidden, the menu stays in the header',
+  (await page.locator('.nav-m').isVisible().catch(() => false)) === false && (await page.locator('header .nav a').count()) === 10);
 await b.close();
 console.log(process.exitCode ? '\nSOME FAILED' : '\nALL PASS');
