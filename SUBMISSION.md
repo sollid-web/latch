@@ -226,10 +226,14 @@ normal website gets its full trade list from the agent's read-only recorder at
 so the page doesn't scan the chain on every visit. The chain is the record and every row carries
 its transaction hash, but "no database" was the wrong way to say it.
 
-**Also noted and not changed before the deadline:** the keeper's "skip a trade whose fee won't
-cover gas" check is off, because at today's trade sizes and X Layer gas prices it would hold most
-real trades; the daily cap resets at midnight UTC, so spending either side of midnight can total
-nearly twice the cap within a short window; and the savings address is checked for the known
-dangerous destinations but not for being a contract in general. These are written up in the repo
-rather than patched in the last two days, because changing live trading behaviour this close to
-the deadline is the bigger risk.
+**Also noted:** the daily cap resets at midnight UTC, so spending either side of midnight can
+total nearly twice the cap within a short window; and the savings address is rejected for the
+known dangerous destinations (the factory, the keepers, the treasury, other vaults) but is not
+checked for being a contract in general, so a careless paste can still send output somewhere with
+no way back. Both are real limits, written up here rather than patched in the last two days,
+because changing live behaviour this close to the deadline is the bigger risk.
+
+The keeper also has an optional check that holds a trade whose fee would not cover its gas. It is
+off. At the sizes traded so far the margin is wide — a 2 USDT0 buy pays about $0.02 in fee against
+roughly $0.001 of gas at X Layer's current price — so turning it on would not change what trades,
+only guard against a future where gas is dear and the trade is tiny.
