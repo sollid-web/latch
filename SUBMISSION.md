@@ -200,3 +200,36 @@ As of 2026-11-30, read from chain (full list with transaction hashes: [agent.okb
 | 1:10–1:28 | Safety: the two locks, the seven facts, what the agent can't do, and how the owner can always withdraw |
 | 1:28–1:50 | The command line (four commands) and the AI agent flow |
 | 1:50–2:05 | Home: "your rules, the chip's decision, your wallet" |
+
+---
+
+## Corrections, 5 December 2026
+
+The text above is the version submitted on 30 November and is left unchanged. A later review found
+two sentences in it that claim more than the code does. Both are wording, not behaviour; the
+contracts are as described. They are corrected here rather than quietly rewritten above.
+
+**1. "its 'no' is on chain in the revert" (Section: how TapeOut is used).** When a safety fact
+fails, the vault really does size the trade at 0 and really does still ask the chip about the real
+inputs, and the refusal carries those inputs in `ChipSaysNo`. But a reverted transaction keeps no
+logs, and the agent normally reads `preview()` first and sends nothing at all when the answer is
+Wait. So there is no stored history of refusals. What is permanent is the other half: every
+completed trade keeps its 16 inputs and the chip's answer in the `Traded` event, which is what
+**Check this trade** on the Activity page reads back, re-runs in the browser and re-asks the live
+processor. Refusals are verifiable live, by calling `preview()` or `eval()` yourself, not by
+reading stored history.
+
+**2. "On-chain data, no database."** Vault state, balances and totals are read straight from X
+Layer, and the on-chain copy at `2-2-435.tapekit.org` reads the chain for everything. But the
+normal website gets its full trade list from the agent's read-only recorder at
+`agent.okblatch.xyz/trades`, which walks the same `Traded` events and keeps them in Cloudflare KV
+so the page doesn't scan the chain on every visit. The chain is the record and every row carries
+its transaction hash, but "no database" was the wrong way to say it.
+
+**Also noted and not changed before the deadline:** the keeper's "skip a trade whose fee won't
+cover gas" check is off, because at today's trade sizes and X Layer gas prices it would hold most
+real trades; the daily cap resets at midnight UTC, so spending either side of midnight can total
+nearly twice the cap within a short window; and the savings address is checked for the known
+dangerous destinations but not for being a contract in general. These are written up in the repo
+rather than patched in the last two days, because changing live trading behaviour this close to
+the deadline is the bigger risk.
