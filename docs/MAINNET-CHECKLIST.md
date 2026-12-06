@@ -1,87 +1,67 @@
-# Latch mainnet checklist
+# Latch X Layer mainnet checklist
 
-Run before the feature freeze (4 December) and again before recording. Everything here is real, on X Layer mainnet.
-Small amounts are enough: about 4 USDT0 and a little OKB for gas.
+Use this checklist for the current Latch system on X Layer chain 196.
 
-**Part A is automatic. Part B is on your phone.** Write down anything that looks wrong, confusing or slow, with a
-screenshot. Those go to Claude before anything else.
+## Read-only checks
 
----
-
-## Part A: automatic check (2 minutes, free, read-only)
-
-```
-cd ~/latch && git pull --rebase && node scripts/check-mainnet.mjs
+```bash
+cd ~/latch
+node scripts/check-mainnet.mjs
+node scripts/verify-circuit2.mjs https://rpc.xlayer.tech 0x3728a5dfE596F6bF7309cA911e61ecaC9b0b6813 2
 ```
 
-- [ ] Ends with **ALL OK**
+Verify:
 
-It checks the contracts, circuit #2's answer on chain, the deposit helper, the vaults, the live website and its
-version, Latch's agent and its price sources, the trade history, the on-chain DeWEB copy, and Sourcify verification.
+- the live app loads at https://okblatch.xyz
+- the hosted agent loads at https://agent.okblatch.xyz
+- trade history loads at https://agent.okblatch.xyz/trades
+- the DeWEB copy loads at https://2-2-435.tapekit.org/
+- the processor is `0x3728a5dfE596F6bF7309cA911e61ecaC9b0b6813`
+- the active factory is `0x6950d27b335c88995F125B9f5Fe6F9e0b11B74d9`
+- the vault template is `0xCf6b3C283D452AE4eFE6e01A378a5f7e0E8E10D1`
+- the deposit helper is `0xfCa40B1336959B68047330e471424f9b1b90e646`
+- Circuit #2 has 16 inputs, 3 outputs, and 101 NAND gates
 
----
+## Frontend
 
-## Part B: on your phone (about 30 minutes)
+- Home, Demo, Try it, Create, My vaults, The chip, Activity, Agents, and Safety open correctly.
+- Demo mode creates a vault and runs a preview without wallet access.
+- The chip page connects to the live processor.
+- Activity shows chain-backed vault and trade data.
+- Wallet connection supports the configured browser wallet or WalletConnect flow.
+- Funding uses `LatchDeposit`.
+- Owner controls pause, resume, strategy, and withdraw operations.
 
-Use https://okblatch.xyz in your phone's browser unless a step says otherwise.
+## Vault operation
 
-### 1. First look, no wallet
+- Create a vault through `LatchFactory2`.
+- Confirm the direction, strategy, limits, reference price, and savings wallet.
+- Fund Buy or Take Profit vault input tokens.
+- Confirm that `preview()` reports the circuit inputs and multiplier.
+- Confirm that `tick()` executes only under the on-chain rules.
+- Confirm that the output recipient is the owner's savings wallet.
+- Confirm that pause and withdrawal behavior matches the vault state.
 
-- [ ] **Home** loads fast; the OKB price and "Latest trades" show real numbers (not "…")
-- [ ] The menu scrolls sideways and every page opens: Home, Demo, Try it, Create, My vaults, The chip, Activity, Agents, Safety
-- [ ] **Demo:** Create demo vault → slide to −25% → tap **calm** → **Let the agent check now** → "Bought … chip 3×"
-- [ ] **Demo:** Pause → check again → no new trade · Withdraw all → play wallet goes up · Start over works
-- [ ] **Try it:** change the strategy and prices → the verdict changes · **Ask the real chip** → "Chain says: …"
-- [ ] **The chip:** move the controls → the gates and verdict change
-- [ ] **Activity:** totals show; the trade list shows your circuit #2 trades, with the retired classic trades listed separately
-- [ ] **Agents** and **Safety** read well, with no broken links
+## Hosted agent
 
-### 2. Wallet
+- Check the read-only agent report.
+- Confirm that it reads the active factory.
+- Confirm that eligible vaults are simulated before sending.
+- Confirm that the trade recorder exposes transaction hashes.
+- Confirm that RPC batches stay within the configured public-RPC limit.
 
-- [ ] **Connect wallet** opens the picker (not an instant connect)
-- [ ] **OKX Wallet app** → approve → back on the page, your address shows at the top
-- [ ] Reload the page → still connected
-- [ ] **Disconnect** → reload → still disconnected → Connect shows the picker again
-- [ ] On a computer, if you have one: **Scan with a phone wallet** → QR → scan with OKX Wallet → connected
+## DeWEB
 
-### 3. Create a vault (real, small)
+- Load https://2-2-435.tapekit.org/.
+- Confirm the hosted and DeWEB copies show the same active contract configuration.
+- Confirm the DeWEB copy contains no required off-chain page asset.
 
-Make sure "Send the OKB to" is **not** your fee wallet `0xb4bD…23a4`: use another account of yours.
+## Automated verification
 
-- [ ] **Create** → Buy OKB → Smart → base **1** USDT0 → reference about today's price → ceiling about +20%
-- [ ] Switch to the OKX app and back while filling in → your values are still there
-- [ ] **Review** reads as a clear sentence → **Create** → approve → it moves to **Add funds**
-- [ ] **Add funds 3 USDT0** → approve (the first time: "Approve" and then the deposit; the wallet may say "Unknown") → it moves to My vaults
-
-### 4. The vault works
-
-- [ ] **My vaults** shows the new vault with 3.00 USDT0 and "What the chip sees now"
-- [ ] Within a few minutes, if the market isn't very jumpy, Latch's agent buys (1 USDT0 at today's price) → **Trades 1**, "Recent trades" shows it with a transaction link
-- [ ] The OKB arrives in the "Send the OKB to" wallet (check in the OKX app)
-- [ ] **Activity** shows the new trade at the top
-- [ ] **Copy address** on the card copies the vault address
-
-### 5. Owner controls
-
-- [ ] **Add USDT0** on the card (1 USDT0) → approve → balance goes up (no "Approve" this time if you chose Unlimited)
-- [ ] **Change strategy** → for example Steady → the card says Steady
-- [ ] **Pause** → card says Paused, no trades · **Resume** → back on
-- [ ] **Withdraw all** → USDT0 back in your wallet; the card shows 0.00 and "This vault is empty"
-
-### 6. On-chain copy (DeWEB)
-
-- [ ] https://2-2-435.tapekit.org/ loads the latest site (it has Demo)
-- [ ] The Demo works there too; connecting there works inside the OKX app's own browser (Discover)
-
-### 7. AI agent (terminal, optional)
-
-- [ ] `npx -y latch-xlayer market` → live price (the npm package, no clone)
-- [ ] `npx -y latch-xlayer vaults --owner 0xFd6Afa2b7b7F50Be33050d5adB118fcD85b3721C` → the Agentic Wallet vaults
-
----
-
-## Results
-
-| Date | Part A | Part B | Problems found |
-|---|---|---|---|
-| | | | |
+```bash
+npm run build
+cd keeper-worker && npm test
+node audit/v2/vault.test.mjs
+node audit/deposit.test.mjs
+node scripts/check-onchain.mjs
+```

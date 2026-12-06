@@ -1,56 +1,38 @@
 {
   "chainId": 196,
-  "network": "X Layer mainnet",
+  "network": "X Layer",
+  "rpc": [
+    "https://rpc.xlayer.tech",
+    "https://xlayerrpc.okx.com"
+  ],
+  "explorer": "https://www.oklink.com/xlayer",
   "tapeout": {
-    "factory": "0x1f09daefa827f02cbb40967cc91b259763760761",
-    "opener": "0x536add8f30f03b69f6fbf29d425a816a0dc50106",
-    "bem": "0x60e62efa9405d6873c5deabd4e6cc91c25363952"
+    "processor": "0x3728a5dfE596F6bF7309cA911e61ecaC9b0b6813",
+    "circuitId": 2,
+    "circuitName": "Latch strategy",
+    "gates": 101,
+    "inputs": 16,
+    "outputs": 3
   },
-  "processor": {
-    "name": "Latch Policy",
-    "symbol": "LATCHP",
-    "address": "0x3728a5dfE596F6bF7309cA911e61ecaC9b0b6813",
-    "transistors": "0x849346d74307258175d6319E3468E7FD63cac012",
-    "createTx": "0x20a56a5beedde9ea60bd64c695bdc5cae7dd87a213e6fa820f04a8aecf999f13"
+  "contracts": {
+    "LatchFactory2": "0x6950d27b335c88995F125B9f5Fe6F9e0b11B74d9",
+    "LatchVault": "0xCf6b3C283D452AE4eFE6e01A378a5f7e0E8E10D1",
+    "LatchDeposit": "0xfCa40B1336959B68047330e471424f9b1b90e646",
+    "USDT0": "0x779Ded0c9e1022225f8E0630b35a9b54bE713736",
+    "WOKB": "0xe538905cf8410324e03A5A23C1c177a474D59b2b",
+    "UniswapV3Pool": "0xe3BE6A0137f1b0602Fc1a4841686f43B340a5082",
+    "UniswapV3Factory": "0x4B2ab38DBF28D31D467aA8993f6c2585981D6804",
+    "SwapRouter02": "0x4f0c28f5926afda16bf2506d5d9e57ea190f9bca"
   },
-  "circuit": {
-    "id": 1,
-    "gates": 13,
-    "inputs": 7,
-    "outputs": 1,
-    "allows": "0x7e only (verified on chain: eval(0x7e)=0x01, eval(0x7f)=0x00)",
-    "mintTx": "0xad02e4f123a0321615951c4a188ca7b7925fbaa79ea064239a6778c5487ff541",
-    "tapeoutTx": "0x98fbfe8668acf1f5127d6d825dcc3b6751169de9c9843185723b11b3b1906304",
-    "nftOwner": "0xA4b9259279e4D5130FA563cB64B7aB73e2237A02"
+  "deweb": {
+    "name": "2.2.435.tape",
+    "url": "https://2-2-435.tapekit.org/",
+    "container": "0x4Cc91cCC7491Eb3eD12bDE9851C9396aD9efC97a"
   },
-  "container": {
-    "address": "0xa38EB1b5Bf13C423b5aE5D844F08dc6774A9fCe0",
-    "openTx": "0xb9022c913e8af88d9886d908315ced3914079bc184bbb85c2f6cbf09c75df369"
-  },
-  "owner": "0xb4bDEAc86CBdd0C148BB98504e1c35d8451A23a4",
-  "relay": {
-    "address": "0x7952C9B53347518b29016d2EAed8690A9808a2A0",
-    "deployTx": "0xba1b32f475b22932d3c2257611ab69e74006264d88a14036f317bd0d9513bebc",
-    "design": "self-custody vault gated by processor.eval(circuit #1)",
-    "token": "0x779Ded0c9e1022225f8E0630b35a9b54bE713736",
-    "savings": "0x9005cb6847903AFC626eB4Dee5137606C567FeE7",
-    "treasury": "0xb4bDEAc86CBdd0C148BB98504e1c35d8451A23a4",
-    "keeper": "0x61A84AF1f9306A7103AA3D33Cc62E045e398dDBd",
-    "caps": {
-      "perTx": "2 USDT0",
-      "daily": "6 USDT0",
-      "activation": "1 USDT0"
-    },
-    "roundTrip": {
-      "fundTx": "0xf32515455a8105f320731eb8c7f28d0b098d5d54018105bdcafb321c18b99ec9",
-      "withdrawTx": "0x5ab0464cceb133c8f1115c8d65408931db1cbfbd31ae8d6946dc91ad367ce157"
-    },
-    "forkRehearsal": "FORK REHEARSAL OK before deploy",
-    "armed": true,
-    "funded": "5.2 USDT0; 1 USDT0 activation fee paid to treasury"
-  },
-  "failedRelay": {
-    "address": "0xA4b9259279e4D5130FA563cB64B7aB73e2237A02",
-    "note": "Container-custody relay without execute fee; holds circuit #1 NFT; 15 USDT0 stuck in container 0xa38E\u2026fCe0 (ProtocolFeeTooLow). Superseded by the self-custody vault."
+  "urls": {
+    "app": "https://okblatch.xyz",
+    "demo": "https://okblatch.xyz/#/demo",
+    "agent": "https://agent.okblatch.xyz",
+    "trades": "https://agent.okblatch.xyz/trades"
   }
 }
