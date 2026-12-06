@@ -1,22 +1,179 @@
-# Latch
+<div align="center">
 
-Latch is a self-custody OKB trading vault on X Layer (chain 196). Owners choose a Buy or Take Profit strategy, set spending and price limits, and let the Latch keeper trigger trades. TapeOut Circuit #2 decides the trade multiplier, while Solidity enforces the vault's hard limits.
+<p><img src="brand/latch-logo-256.png" alt="Latch logo" width="96" /></p>
 
-- Live app: https://okblatch.xyz
-- Demo: https://okblatch.xyz/#/demo
-- Hosted agent: https://agent.okblatch.xyz
-- Trade history: https://agent.okblatch.xyz/trades
-- DeWEB copy: https://2-2-435.tapekit.org/
-- Demo video: https://youtu.be/9L8wffVMMys
-- Repository: https://github.com/sollid-web/latch
+<h1>Latch</h1>
 
-## Project screenshots
+<p><strong>Buy OKB on dips. Take profit on rises. A TapeOut chip on X Layer sizes every trade.</strong><br />
+Self-custody trading vaults with on-chain strategy decisions and hard limits.</p>
 
-| Live vault | Circuit inputs | Circuit result | AI agent | CLI |
-|---|---|---|---|---|
-| ![Latch vault](docs/img/vault.jpg) | ![Circuit inputs](docs/img/chip-controls.jpg) | ![Circuit result](docs/img/chip-answer.jpg) | ![Latch AI agent](docs/img/ai-agent.jpg) | ![Latch CLI](docs/img/command-line.jpg) |
+<p><a href="https://okblatch.xyz">Live app</a> · <a href="https://okblatch.xyz/#/demo">Try the demo</a> · <a href="https://agent.okblatch.xyz/trades">Trade history</a> · <a href="https://2-2-435.tapekit.org/">DeWEB</a> · <a href="https://youtu.be/9L8wffVMMys">Demo video</a> · <a href="SUBMISSION.md">Submission</a> · <a href="#project-docs">Docs</a></p>
 
-## Project documentation
+<a href="https://youtu.be/9L8wffVMMys"><img src="https://i.ytimg.com/vi/9L8wffVMMys/sddefault.jpg" alt="Watch the Latch demo video" width="480" /></a>
+
+<p>Built for <strong>X Layer TapeOut Accelerate</strong> · Live on <strong>X Layer mainnet (chain 196)</strong></p>
+
+</div>
+
+---
+
+## What Latch does
+
+Latch automates two jobs from a vault controlled by its owner:
+
+- **Buy OKB:** the vault holds USDT0 and buys OKB under the owner's strategy and price ceiling.
+- **Take Profit:** the vault holds WOKB and sells OKB under the owner's strategy and price floor.
+
+The owner chooses the strategy, reference price, trade size, per-trade and daily limits, minimum interval, and destination wallet. Every trade is sized by TapeOut Circuit #2. The vault independently enforces its safety rules, and swap output goes directly to the owner's chosen wallet.
+
+- **Self-custody:** the keeper can trigger trades; it cannot withdraw, raise limits, or redirect output.
+- **On-chain decisions:** the vault evaluates real market and safety inputs through Circuit #2.
+- **Inspectable activity:** the app and trade recorder link to transactions that anyone can verify on X Layer.
+- **Wallet-free demo:** judges can try the product journey without connecting a wallet.
+
+## Screenshots
+
+| Live vault | Circuit inputs | Circuit result |
+|---|---|---|
+| ![Latch vault view](docs/img/vault.jpg) | ![TapeOut circuit inputs](docs/img/chip-controls.jpg) | ![TapeOut circuit result](docs/img/chip-answer.jpg) |
+
+| AI-agent flow | CLI |
+|---|---|
+| ![Latch AI-agent flow](docs/img/ai-agent.jpg) | ![Latch command-line interface](docs/img/command-line.jpg) |
+
+## Live deployment
+
+**Network:** X Layer mainnet · **Chain ID:** `196` · **RPC:** [`rpc.xlayer.tech`](https://rpc.xlayer.tech)
+
+| Contract | Address | Role |
+|---|---|---|
+| TapeOut processor | [`0x3728a5dfE596F6bF7309cA911e61ecaC9b0b6813`](https://www.oklink.com/xlayer/address/0x3728a5dfE596F6bF7309cA911e61ecaC9b0b6813) | Evaluates Circuit #2 |
+| LatchFactory2 | [`0x6950d27b335c88995F125B9f5Fe6F9e0b11B74d9`](https://www.oklink.com/xlayer/address/0x6950d27b335c88995F125B9f5Fe6F9e0b11B74d9) | Creates user vaults |
+| LatchVault template | [`0xCf6b3C283D452AE4eFE6e01A378a5f7e0E8E10D1`](https://www.oklink.com/xlayer/address/0xCf6b3C283D452AE4eFE6e01A378a5f7e0E8E10D1) | EIP-1167 vault implementation |
+| LatchDeposit | [`0xfCa40B1336959B68047330e471424f9b1b90e646`](https://www.oklink.com/xlayer/address/0xfCa40B1336959B68047330e471424f9b1b90e646) | Deposits caller-owned tokens into a Latch vault |
+| USDT0 | [`0x779Ded0c9e1022225f8E0630b35a9b54bE713736`](https://www.oklink.com/xlayer/address/0x779Ded0c9e1022225f8E0630b35a9b54bE713736) | Buy-vault input / Take Profit output |
+| WOKB | [`0xe538905cf8410324e03A5A23C1c177a474D59b2b`](https://www.oklink.com/xlayer/address/0xe538905cf8410324e03A5A23C1c177a474D59b2b) | Take Profit input / Buy-vault output |
+| USDT0/WOKB Uniswap V3 pool | [`0xe3BE6A0137f1b0602Fc1a4841686f43B340a5082`](https://www.oklink.com/xlayer/address/0xe3BE6A0137f1b0602Fc1a4841686f43B340a5082) | Pinned market and swap pool |
+| Uniswap V3 factory | [`0x4B2ab38DBF28D31D467aA8993f6c2585981D6804`](https://www.oklink.com/xlayer/address/0x4B2ab38DBF28D31D467aA8993f6c2585981D6804) | Pool verification |
+| SwapRouter02 | [`0x4f0c28f5926afda16bf2506d5d9e57ea190f9bca`](https://www.oklink.com/xlayer/address/0x4f0c28f5926afda16bf2506d5d9e57ea190f9bca) | Executes swaps |
+
+## The strategy chip
+
+Circuit #2 has **16 inputs, 3 outputs, and 101 NAND gates**. Each vault supplies the real inputs:
+
+- **7 safety facts:** pause state, keeper, recipient, price, trade cap, daily cap/spacing, and funds for trade plus fee
+- **3 bits:** favourable price-move depth
+- **2 bits:** spot-price deviation from the 30-minute TWAP (market jumpiness)
+- **2 bits:** strategy mode
+- **2 reserved bits**
+
+The chip returns allow/deny and a multiplier from **0× to 3×**. In smart mode, calm markets can increase size at larger moves; jumpy markets use 1× and very jumpy markets pause that strategy. Ladder mode starts at a favourable 5% move, with larger multipliers at 15% and 30%. Solidity still checks limits, price bounds, spacing, keeper authorization, and swap safety. The netlist is exhaustively checked across all **65,536** possible inputs.
+
+The self-contained DeWEB app is stored in Circuit #2's ERC-6551 container and served through TapeKit. `scripts/check-onchain.mjs` checks the generated page against the on-chain-only asset rules.
+
+## Strategies
+
+| Mode | Buy vault | Take Profit vault |
+|---|---|---|
+| **Steady** | 1× on each eligible check | 1× on each eligible check |
+| **Dips / Rises** | Buy when price is below the reference | Sell when price is above the reference |
+| **Smart** | Increase size on deeper dips; temper size when jumpy | Increase size on stronger rises; temper size when jumpy |
+| **Ladder** | 1× from 5%, 2× from 15%, 3× from 30% below reference | 1× from 5%, 2× from 15%, 3× from 30% above reference |
+
+All strategies remain subject to the vault's safety conditions and owner-set limits.
+
+## Mainnet transaction proof
+
+The [live trade recorder](https://agent.okblatch.xyz/trades) reads trade events from X Layer and includes transaction hashes. These Circuit #2 Buy trades are directly checkable on OKLink:
+
+| Transaction | Block | Input | Output | Chip size |
+|---|---:|---:|---:|---:|
+| [0x9fc6…d1051](https://www.oklink.com/xlayer/tx/0x9fc6b47be195c5798c9a4246020fc705fe1d6525fd1d0a785129b33e783d1051) | 77236241 | 2 USDT0 | 0.02375244 WOKB | 1× |
+| [0x213f…83a1a](https://www.oklink.com/xlayer/tx/0x213fa0a07d4a128b7cfa82f7cae51d393e582176fc5f969e68d84adf4f583a1a) | 77227658 | 1.089109 USDT0 | 0.01292250 WOKB | 1× |
+| [0x5409…741412](https://www.oklink.com/xlayer/tx/0x540940d0d87cb7d94d7eb8ce10092e1589b783f95db9d167fbbe407912741412) | 77198561 | 1 USDT0 | 0.01187610 WOKB | 1× |
+| [0xef74…a9f7](https://www.oklink.com/xlayer/tx/0xef746d7f9b75d1747dd983237268c075e80a6d2605043124475120798f8aa9f7) | 77141202 | 2.970297 USDT0 | 0.03588388 WOKB | 1× |
+
+The recorder is a convenience cache; the transaction and event on X Layer are the source of truth.
+
+## Try Latch
+
+### In a browser
+
+Open [the live app](https://okblatch.xyz) or [Demo mode](https://okblatch.xyz/#/demo). Demo mode lets you create a sample vault, move the market, preview trades, pause, and withdraw using play funds. The [Activity page](https://okblatch.xyz/#/activity) links real trades to their on-chain chip inputs.
+
+### From a terminal
+
+Requires Node.js 18 or newer. These read-only commands need no wallet:
+
+```bash
+npx -y latch-xlayer market
+npx -y latch-xlayer try --dir buy --mode smart --ref 95 --limit 100 --base 2
+npx -y latch-xlayer vaults --owner <wallet-address>
+```
+
+The CLI can also prepare create, fund, pause, strategy, and withdraw transactions. It never holds private keys or broadcasts transactions. To create and fund a vault, connect the OKX Agentic Wallet, review and confirm the generated calls, and sign them with `onchainos`. Funding normally has an approval transaction followed by a deposit transaction. For a Take Profit vault, wrap OKB to WOKB before funding if needed.
+
+### Through an AI agent
+
+Install the skill with `npx skills add sollid-web/latch --skill latch-plugin`. The agent can inspect the market, preview strategy settings, prepare transactions, and guide the user through vault setup. The OKX Agentic Wallet signs each write only after user confirmation.
+
+## Architecture
+
+```text
+Browser / CLI / AI agent
+          │ user-confirmed setup and owner actions
+          ▼
+LatchFactory2 ──creates──► LatchVault clone
+                                │
+                 keeper calls tick() when eligible
+                                │
+                  Uniswap V3 TWAP + live price
+                                │
+                    TapeOut processor.eval(2)
+                                │
+                   Solidity safety checks
+                                │
+                 Uniswap swap → owner's wallet
+
+Hosted keeper: https://agent.okblatch.xyz
+On-chain app:  https://2-2-435.tapekit.org/
+```
+
+The hosted Cloudflare Worker checks vaults every minute, previews and simulates eligible calls, and submits `tick()` only when the vault permits it. A separate scheduled recorder exposes trade history at `/trades`.
+
+## Project modules
+
+| Path | Purpose |
+|---|---|
+| `contracts/LatchFactory2.sol` | Factory and keeper guardian |
+| `contracts/LatchVault.sol` | Vault strategy, chip evaluation, limits, and swaps |
+| `contracts/LatchDeposit.sol` | Caller-authorized vault deposits |
+| `contracts/UniMath.sol` | Uniswap TWAP and quote math |
+| `circuits/circuit2.py` | Circuit #2 rules, NAND builder, and exhaustive checks |
+| `circuits/circuit2.json` | TAP-02 netlist export |
+| `web/` | Website and browser-side circuit explorer |
+| `keeper-worker/` | Hosted keeper and read-only trade recorder |
+| `keeper/` | Local keeper tools |
+| `agent/` | `latch-xlayer` CLI |
+| `plugin/latch-plugin/` | OKX Agentic Wallet skill |
+| `scripts/` | Build, preflight, deployment, and verification utilities |
+| `audit/` | Contract and integration tests and reviews |
+| `deployments/` | Network, contract, and frontend configuration |
+
+## Run checks locally
+
+```bash
+npm run build
+node scripts/check-mainnet.mjs
+npm --prefix keeper-worker test
+node audit/v2/vault.test.mjs
+node audit/deposit.test.mjs
+node scripts/verify-circuit2.mjs https://rpc.xlayer.tech 0x3728a5dfE596F6bF7309cA911e61ecaC9b0b6813 2
+```
+
+Contract and keeper tests require Foundry's `anvil`. See the individual module READMEs for setup details.
+
+## Project docs
 
 - [Hackathon submission](SUBMISSION.md)
 - [Current system status](STATUS.md)
@@ -24,95 +181,6 @@ Latch is a self-custody OKB trading vault on X Layer (chain 196). Owners choose 
 - [AI-agent CLI guide](agent/README.md)
 - [Hosted keeper guide](keeper-worker/README.md)
 - [OKX Agentic Wallet skill](plugin/latch-plugin/SKILL.md)
-- [Vault tests](audit/v2/vault.test.mjs) and [deposit tests](audit/deposit.test.mjs)
+- [Vault tests](audit/v2/vault.test.mjs) · [Deposit tests](audit/deposit.test.mjs)
 
-## How it works
-
-1. `LatchFactory2` creates an EIP-1167 clone of `LatchVault`.
-2. A vault holds USDT0 for Buy strategies or WOKB for Take Profit strategies.
-3. The vault reads the pinned Uniswap V3 pool and 30-minute TWAP.
-4. The vault encodes 16 inputs for Circuit #2: safety facts, move depth, market volatility, strategy, and reserved bits.
-5. TapeOut processor `eval(2, inputs)` returns allow plus a 0-3 multiplier.
-6. Solidity rechecks keeper authorization, limits, spacing, price, fill, and recipient rules.
-7. Uniswap executes the swap and sends output directly to the owner's savings wallet.
-
-The agent can trigger trades only. The owner can withdraw, pause, change strategy or prices, and lower limits. Limits cannot be raised.
-
-## Live contracts
-
-| Component | Address |
-|---|---|
-| X Layer chain | 196 |
-| TapeOut processor | `0x3728a5dfE596F6bF7309cA911e61ecaC9b0b6813` |
-| Circuit #2 | 101 NAND gates, 16 inputs, 3 outputs |
-| LatchFactory2 | `0x6950d27b335c88995F125B9f5Fe6F9e0b11B74d9` |
-| LatchVault template | `0xCf6b3C283D452AE4eFE6e01A378a5f7e0E8E10D1` |
-| LatchDeposit | `0xfCa40B1336959B68047330e471424f9b1b90e646` |
-| USDT0 | `0x779Ded0c9e1022225f8E0630b35a9b54bE713736` |
-| WOKB | `0xe538905cf8410324e03A5A23C1c177a474D59b2b` |
-| Uniswap V3 USDT0/WOKB pool | `0xe3BE6A0137f1b0602Fc1a4841686f43B340a5082` |
-| Uniswap V3 factory | `0x4B2ab38DBF28D31D467aA8993f6c2585981D6804` |
-| SwapRouter02 | `0x4f0c28f5926afda16bf2506d5d9e57ea190f9bca` |
-
-RPC endpoints:
-
-- `https://rpc.xlayer.tech`
-- `https://xlayerrpc.okx.com`
-
-## Repository map
-
-| Path | Purpose |
-|---|---|
-| `contracts/LatchFactory2.sol` | Vault factory and deny-only keeper guardian |
-| `contracts/LatchVault.sol` | Buy and Take Profit vault implementation |
-| `contracts/LatchDeposit.sol` | USDT0/WOKB deposit helper |
-| `contracts/UniMath.sol` | Uniswap tick and TWAP math |
-| `circuits/circuit2.py` | Circuit #2 NAND builder and exhaustive verifier |
-| `circuits/circuit2.json` | Circuit #2 TAP-02 export |
-| `keeper-worker/` | Cloudflare hosted keeper and trade recorder |
-| `keeper/` | Local keeper implementation |
-| `agent/latch.mjs` | AI-agent CLI that prepares wallet transactions |
-| `plugin/latch-plugin/` | OKX Agentic Wallet skill |
-| `web/` | Frontend source |
-| `scripts/build-web.mjs` | Builds the hosted and on-chain copies |
-| `audit/` | Contract and integration test suites |
-| `deployments/` | Address and web configuration |
-
-## TapeOut integration
-
-Circuit #2 has 16 inputs and 3 outputs. It evaluates:
-
-- 7 safety facts
-- 3-bit favourable move depth
-- 2-bit market volatility
-- 2-bit strategy mode
-- 2 reserved bits
-
-The outputs decide allow and the `k` multiplier (`0`, `1`, `2`, or `3`). The circuit netlist is checked exhaustively for all 65,536 input values. `LatchVault` uses the returned multiplier for the trade size and also runs independent on-chain safety checks.
-
-The DeWEB copy is stored in the circuit's ERC-6551 container and passed through TapeKit as `2.2.435.tape`.
-
-## Modules
-
-### Website
-
-`web/app.js` and `web/index.html` provide demo, circuit, create, vault, activity, agent, and safety pages. `scripts/build-web.mjs` builds a single-file hosted copy into `public/` and a self-contained X Layer copy into `public-onchain/`.
-
-### Hosted keeper
-
-`keeper-worker/src/index.js` runs the minute-level keeper and two-minute trade recorder. It reads vault state, validates market sources against the Uniswap pool, previews each vault, simulates trades, and calls `tick()` only when the vault permits it.
-
-### CLI and plugin
-
-`agent/latch.mjs` is published as `latch-xlayer`. It reads live vault state and prepares `onchainos wallet contract-call` commands. It does not hold private keys. `plugin/latch-plugin/` packages the skill for OKX Agentic Wallet workflows.
-
-## Development
-
-```bash
-npm run build
-npm run deploy
-cd keeper-worker && npm test
-node audit/v2/vault.test.mjs
-node audit/deposit.test.mjs
-node scripts/verify-circuit2.mjs https://rpc.xlayer.tech 0x3728a5dfE596F6bF7309cA911e61ecaC9b0b6813 2
-```
+License: [GPL-2.0-or-later](LICENSE).
