@@ -1,23 +1,48 @@
-# Submitting `latch-plugin` to the OKX Plugin Store
+# Installing and distributing `latch-plugin`
 
-The plugin lives in `plugin/latch-plugin/`. Its source, the `latch` tool, stays in this repo (`agent/`), pinned
-to a commit in `plugin.yaml` (`build.source_commit`), and OKX's CI builds it from there.
+The plugin lives in `plugin/latch-plugin/`. Its source, the `latch` tool, stays in this repo
+(`agent/`), pinned to a commit in `plugin.yaml` (`build.source_commit`).
 
-1. On GitHub, open https://github.com/okx/plugin-store and click **Fork**. This creates `<you>/plugin-store`.
-2. On your computer, from the folder that contains `latch`:
-   ```bash
-   git clone https://github.com/<you>/plugin-store.git
-   cd plugin-store
-   git checkout -b latch-plugin
-   cp -r ../latch/plugin/latch-plugin skills/latch-plugin
-   git add skills/latch-plugin
-   git commit -m "Add latch-plugin: Latch on X Layer (buy OKB on dips / take profit, TapeOut-sized trades) for the OKX Agentic Wallet"
-   git push -u origin latch-plugin
-   ```
-3. On GitHub, open your fork. Click **Compare & pull request**, with the base `okx/plugin-store` `main`, then fill in:
-   - **Title:** `Add latch-plugin (X Layer: buy OKB on dips / take profit, sized by a TapeOut circuit)`
-   - **Body:** what it does (two lines from SUMMARY.md), how it signs (OKX Agentic Wallet via `onchainos wallet contract-call`, the user confirms each one, the tool never touches keys), its only network call (the X Layer RPC), and the test (`agent/test.mjs`, 24 checks on a local chain).
-4. OKX's CI lints the plugin and adds its install blocks to SKILL.md on your branch. Fix anything it reports and push again.
+## Install it
 
-`author.github` in `plugin.yaml` must match the GitHub account that opens the pull request (`sollid-web`).
-After any change to `agent/`, put the new commit into `build.source_commit` (`git rev-parse HEAD`).
+Anyone can install it straight from this repo. Nothing has to be listed anywhere first.
+
+**Claude Code**
+
+```bash
+/plugin marketplace add sollid-web/latch
+/plugin install latch-plugin@latch
+```
+
+**npx skills** (works with any agent that reads a SKILL.md)
+
+```bash
+npx skills add sollid-web/latch --skill latch-plugin
+```
+
+The marketplace entry is `.claude-plugin/marketplace.json` at the root of this repo.
+
+## About the OKX Plugin Store
+
+This plugin was written to the OKX Plugin Store's format, and earlier versions of this file
+explained how to submit it by forking `okx/plugin-store` and opening a pull request. **That route
+is closed.** As of 6 December 2026 the `okx/plugin-store` README states:
+
+> External submissions from independent developers are not accepted at this time. Popular plugins
+> are proactively curated and added by our team.
+
+The repository's Pull requests tab is not available either, so a pull request cannot be opened at
+all. (OKX's own Learn article at `web3.okx.com/learn/web3-plugins` still describes the pull-request
+route; it predates the change.)
+
+Two things would need to be true before `latch-plugin` could be listed there:
+
+1. OKX would have to reopen submissions to independent developers.
+2. Latch's vault contracts would have to be on OKX's approved protocol whitelist. The Onchain OS
+   plugin documentation requires that "any on-chain contracts a Plugin interacts with must be
+   within the platform's approved protocol whitelist", and plugins must pass a security review
+   covering code security, permission compliance and behavioural consistency.
+
+Neither is in this project's hands today, so the plugin is distributed from this repo instead, with
+the two commands above. The format is kept as OKX expects it, so nothing has to be rewritten if the
+store reopens.

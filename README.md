@@ -63,7 +63,7 @@ withdraw, raise a limit, or send money anywhere but the owner's wallet.
 | **Deposit helper** | [`LatchDeposit` `0xfCa4…e646`](https://www.oklink.com/xlayer/address/0xfCa40B1336959B68047330e471424f9b1b90e646): behind the site's Add funds button (OKX Wallet refuses plain token transfers from websites on X Layer). Only moves the caller's own tokens, only into Latch vaults, only the vault's own token; holds nothing, no owner. Tests: `audit/deposit.test.mjs` (11 checks). |
 | **Verified source** | Every live contract verified on [Sourcify](https://repo.sourcify.dev/196/0x6950d27b335c88995F125B9f5Fe6F9e0b11B74d9) with an **exact match** (byte-for-byte, including metadata) and on OKLink: LatchFactory2, the LatchVault template every vault clones ([`0xCf6b…10D1`](https://www.oklink.com/xlayer/address/0xCf6b3C283D452AE4eFE6e01A378a5f7e0E8E10D1)), LatchDeposit, and the retired factories. (v2 was rebuilt without via-IR on 24 November so OKLink could verify it; the earlier via-IR factory `0x4Af2…81b8` is retired.) |
 | **Assurance** | Circuit #2 checked on all 65,536 inputs, against the live processor too · 53 contract tests on Uniswap's real V3 code · Slither · three independent reviews with every finding answered ([audit/](audit/)) · mainnet-fork rehearsal before every mainnet step |
-| **AI agents** | OKX Plugin Store skill [`latch-plugin`](plugin/latch-plugin) on OKX Agentic Wallet: an agent creates and manages vaults, or acts as a vault's own agent, signing with `onchainos wallet contract-call` |
+| **AI agents** | [`latch-plugin`](plugin/latch-plugin), a skill in OKX Plugin Store format (the store is curated and closed to outside submissions, so it installs from this repo: `/plugin marketplace add sollid-web/latch`, or `npx skills add sollid-web/latch --skill latch-plugin`). An agent creates and manages vaults, or acts as a vault's own agent, signing with `onchainos wallet contract-call` |
 | **Built during the event** | All of it. First commit 2026-11-03. |
 
 ## What it does
@@ -111,11 +111,22 @@ agent calls vault.tick()
 
 Latch ships as a skill in the **OKX Plugin Store** format ([`plugin/latch-plugin`](plugin/latch-plugin)), built on **OKX Agentic Wallet** (Onchain OS).
 
-The OKX Plugin Store currently adds plugins only by its own curation, not by outside submission, so the skill installs straight from this repo, next to OKX's own Onchain OS skills:
+The OKX Plugin Store currently adds plugins only by its own curation, not by outside submission ([their README](https://github.com/okx/plugin-store): "External submissions from independent developers are not accepted at this time"), so the skill installs straight from this repo instead:
+
+**Claude Code**
 
 ```
-npx skills add sollid-web/latch
+/plugin marketplace add sollid-web/latch
+/plugin install latch-plugin@latch
 ```
+
+**Any agent that reads a SKILL.md**
+
+```
+npx skills add sollid-web/latch --skill latch-plugin
+```
+
+Kept in OKX's format, so nothing needs rewriting if the store reopens. See [`plugin/SUBMIT.md`](plugin/SUBMIT.md).
 
 The skill then installs the `latch` tool once from npm ([`latch-xlayer`](https://www.npmjs.com/package/latch-xlayer): `npm install -g latch-xlayer`, or `npx latch-xlayer <command>`) and signs with the OKX Agentic Wallet (`onchainos`).
 

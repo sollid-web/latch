@@ -1,0 +1,24 @@
+{
+  "name": "latch",
+  "owner": {
+    "name": "sollid-web",
+    "url": "https://github.com/sollid-web"
+  },
+  "metadata": {
+    "description": "Latch on X Layer: a self-custodial vault that buys OKB on dips and takes profit on rises, with every trade sized on chain by a TapeOut circuit.",
+    "version": "0.1.0"
+  },
+  "plugins": [
+    {
+      "name": "latch-plugin",
+      "source": "./plugin/latch-plugin",
+      "description": "Set up and manage a Latch vault on X Layer from your agent: buy OKB on dips or take profit on rises, with every trade sized on chain by TapeOut circuit #2 (101 NAND gates). Prepares transactions for the OKX Agentic Wallet; you confirm each one and the tool never touches your keys.",
+      "version": "0.1.0",
+      "author": { "name": "sollid-web" },
+      "homepage": "https://okblatch.xyz",
+      "repository": "https://github.com/sollid-web/latch",
+      "license": "GPL-2.0-or-later",
+      "keywords": ["xlayer", "okb", "dca", "take-profit", "tapeout", "defi", "agentic-wallet"]
+    }
+  ]
+}
