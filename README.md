@@ -10,6 +10,22 @@ Latch is a self-custody OKB trading vault on X Layer (chain 196). Owners choose 
 - Demo video: https://youtu.be/9L8wffVMMys
 - Repository: https://github.com/sollid-web/latch
 
+## Project screenshots
+
+| Live vault | Circuit inputs | Circuit result | AI agent | CLI |
+|---|---|---|---|---|
+| ![Latch vault](docs/img/vault.jpg) | ![Circuit inputs](docs/img/chip-controls.jpg) | ![Circuit result](docs/img/chip-answer.jpg) | ![Latch AI agent](docs/img/ai-agent.jpg) | ![Latch CLI](docs/img/command-line.jpg) |
+
+## Project documentation
+
+- [Hackathon submission](SUBMISSION.md)
+- [Current system status](STATUS.md)
+- [X Layer mainnet checklist](docs/MAINNET-CHECKLIST.md)
+- [AI-agent CLI guide](agent/README.md)
+- [Hosted keeper guide](keeper-worker/README.md)
+- [OKX Agentic Wallet skill](plugin/latch-plugin/SKILL.md)
+- [Vault tests](audit/v2/vault.test.mjs) and [deposit tests](audit/deposit.test.mjs)
+
 ## How it works
 
 1. `LatchFactory2` creates an EIP-1167 clone of `LatchVault`.
