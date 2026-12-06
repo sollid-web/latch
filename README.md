@@ -19,10 +19,13 @@
   <a href="#中文简介">中文简介</a>
 </p>
 
-Latch lets anyone put USDT0 or OKB in a vault only they control and have it traded automatically on Uniswap.
+Latch does two jobs from a vault only you control. A **Buy** vault holds USDT0 and buys OKB when the price
+dips below the reference you set. A **Take Profit** vault holds OKB and sells it when the price rises above
+yours. Either way the trade runs on Uniswap and the proceeds go straight to your own wallet.
+
 The size of every trade is decided on chain by a 101-gate TapeOut circuit: more when the move is bigger,
-less when the market is jumpy, nothing when the owner's rules say no. The agent that runs it can never
-withdraw, raise a limit, or send money anywhere but the owner's wallet.
+less when the market is jumpy, nothing when your rules say no. The agent that runs it can never withdraw,
+raise a limit, or send money anywhere but your wallet.
 
 <table>
   <tr>
