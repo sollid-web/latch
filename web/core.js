@@ -398,6 +398,14 @@ async function switchChain() {
 const wallet = () => createWalletClient({ account: S.account, chain, transport: custom(S.provider) });
 
 /* ---------------------------------------------------------------- transactions */
+/** What a wallet SDK's bare error codes mean, in words someone can act on. */
+const SDK_PLAIN = {
+  OKX_CONNECT_SDK_ERROR: 'Couldn’t reach the OKX Wallet app. If you have it installed, open it and try again. If not, use “Other wallet apps” below to connect by QR.',
+  OKX_CONNECT_ERROR: 'The OKX Wallet app refused the connection. Try again, or use “Other wallet apps” below.',
+  OKX_CONNECT_USER_REJECTS_ERROR: 'You cancelled it in your wallet.',
+  OKX_CONNECT_ALREADY_CONNECTED_ERROR: 'That wallet is already connected. Close this and try again.',
+};
+
 export function plain(e) {
   const data = e?.cause?.data || e?.data || e?.cause?.cause?.data;
   const name = e?.cause?.data?.errorName || (() => {
@@ -405,7 +413,17 @@ export function plain(e) {
   })();
   if (name && ERRORS_PLAIN[name]) return ERRORS_PLAIN[name];
   if (e?.code === 4001 || /rejected|denied/i.test(e?.message || '')) return 'You cancelled it in your wallet.';
-  return String(e?.shortMessage || e?.message || e).split('\n')[0];
+  const msg = String(e?.shortMessage || e?.message || e).split('\n')[0].trim();
+  // Wallet SDKs sometimes throw an error whose whole message is a code, such as
+  // "[OKX_CONNECT_SDK_ERROR]". A code is nothing a person can act on, so say it in words.
+  const code = msg.match(/^\[([A-Z][A-Z0-9_]{3,})\]\s*(.*)$/);
+  if (code) {
+    const [, tag, rest] = code;
+    if (SDK_PLAIN[tag]) return SDK_PLAIN[tag];
+    if (rest) return rest;
+    return 'Your wallet app reported an error and gave no reason. Try again, or connect with another wallet.';
+  }
+  return msg;
 }
 /** Simulate (shows the real reason before the wallet pops up), send, wait. Returns the receipt or null. */
 /** opts.normalFee: fill in gas limit and price ourselves, so the wallet sends a regular paid transaction
