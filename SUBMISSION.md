@@ -43,7 +43,7 @@ The vault computes 16 on-chain input bits, sends them to Circuit #2, and receive
 
 ## Reach
 
-- A Telegram Mini App, [@okblatchbot](https://t.me/okblatchbot): the whole app opens in one tap inside Telegram, and connects OKX Wallet with a return to Telegram after each approval. The bot posts a message when a watched wallet's vault trades (`/watch 0x…`), and answers `/market`, `/trades` and `/vaults`. It holds no keys and sends no transactions.
+- A Telegram Mini App, [@okblatchbot](https://t.me/okblatchbot). This is the main route to new users, not an extra: a DeFi product usually has to persuade someone to find a URL, trust it and install a wallet extension before they see anything. Here a link shared in a group opens the whole app in one tap, inside an app the user already has, with the wallet they already use. The whole app opens in Telegram and connects OKX Wallet with a return to Telegram after each approval. The bot posts a message when a watched wallet's vault trades (`/watch 0x…`), and answers `/market`, `/trades` and `/vaults`. It holds no keys and sends no transactions.
 
 - A wallet-free demo for the first product experience.
 - Browser-wallet, WalletConnect QR, and OKX Wallet connections.
