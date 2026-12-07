@@ -5,6 +5,7 @@
 | Field | Answer |
 |---|---|
 | Project name | Latch |
+| Submitted | 30 November 2026 via the event form; this file kept current to 7 December |
 | Elevator pitch | Buy OKB on dips or take profit on rises from a vault the owner controls. TapeOut Circuit #2 decides the trade multiplier on X Layer, and the vault enforces every spending and safety rule. |
 | Project website | https://okblatch.xyz |
 | Demo | https://okblatch.xyz/#/demo |
@@ -51,7 +52,20 @@ The vault computes 16 on-chain input bits, sends them to Circuit #2, and receive
 
 ## Revenue
 
-The active vault applies a 1% trade fee that decreases to 0.75%, 0.5%, and 0.25% as vault volume reaches 1,000, 5,000, and 20,000 USDT0. The fee is enforced in the contract.
+A fee on each trade, enforced in the vault contract and paid to the treasury on every trade. `feeBpsNow()` returns the tier in force for a vault, and it falls as that vault trades more, so larger users stay.
+
+| Vault volume (USDT0) | Fee |
+|---|---:|
+| under 1,000 | 1% |
+| 1,000 and over | 0.75% |
+| 5,000 and over | 0.5% |
+| 20,000 and over | 0.25% |
+
+Every mainnet trade listed under Active contracts paid this fee. Latch's agent pays the gas, so the fee is the only cost between the user and the pool price.
+
+Next: premium strategies sold as new circuits taped out as new chips; a paid keeper service for agent builders who bring their own agent and use Latch's limits and monitoring; and white-label factories for wallets and exchanges on a revenue share.
+
+Users stay because the vault does a job they already want, because nothing is locked and leaving takes one transaction, and because the fee falls the more they use it.
 
 ## TapeOut integration
 
@@ -103,6 +117,19 @@ The active vault applies a 1% trade fee that decreases to 0.75%, 0.5%, and 0.25%
 - The contracts use the pinned Uniswap pool, router, processor, and circuit.
 - The hosted keeper previews and simulates vault operations.
 - The live application exposes activity and transaction links.
+
+## Built during the event
+
+Latch was started and finished inside the event window (16 October – 7 December 2026). First commit 3 November 2026; nothing in it predates the event.
+
+- **Early November:** circuit #1 taped out; first savings relay, which lost 15 USDT0 to an untested fee — since then every mainnet step is rehearsed on a mainnet fork first.
+- **Mid November:** rebuilt as vaults that buy OKB on Uniswap, with a hosted agent and a self-serve site; first real buy; two independent reviews.
+- **23 November:** circuit #2 taped out (101 NAND, all 65,536 inputs checked against the live processor); LatchFactory2 live with Buy and Take Profit; multi-page site; phone connection via OKX Connect; third independent review, findings fixed.
+- **24 November:** the app published on chain on DeWEB (`2.2.435.tape`); the Try it page shows what a vault would do right now with no wallet; the agent skill in OKX Plugin Store format.
+- **25–27 November:** Demo mode, the whole journey with play money and no wallet; `latch-xlayer` published on npm; the site moved to okblatch.xyz with the agent at agent.okblatch.xyz.
+- **28 November:** after an independent audit, the vault now asks the chip about the real safety facts with Solidity as a second lock; new factory and deposit helper deployed and earlier vaults retired; the agent's RPC batching fixed for X Layer's public limit; circuit #1 and the classic vaults retired, leaving one vault type and one chip.
+- **29–30 November:** first trade sized by circuit #2 on mainnet; animated story on the home page; rewritten Safety page; on-chain copy re-uploaded; demo video published.
+- **1–7 December:** roadmap page; link-preview card; the pages moved into a bottom bar on phones; **Check this trade**, which opens the chip's working for any real trade and re-runs it against the live processor; the agent skill made installable from this repo.
 
 ## Development
 
