@@ -256,7 +256,7 @@ Worth saying plainly, because a list of strengths with no limits is a sales page
 - **A bug in Latch's own contracts.** They have had three independent reviews and an external audit, every finding fixed, and the circuit is checked against its specification on all 65,536 possible inputs. A professional audit has not been done yet; it is next on the list below. Until then, do not deposit more than you would be upset to lose.
 - **Losing your own wallet.** Your vault answers to your wallet. If you lose that, Latch cannot help you, and neither can anyone else.
 - **The market.** Latch buys dips and takes profit by rules you set. It does not know where the price is going, and a dip can keep dipping.
-- **A bad price inside your own limits.** The vault refuses fills outside your ceiling or floor and more than about 1% from the 30-minute average price, so a hostile agent could cost you at most roughly that 1% on a trade by trading at a deliberately bad moment. That is the ceiling on the damage, not zero.
+- **A bad price inside your own limits.** The vault refuses fills outside your ceiling or floor, refuses a trade when the live price is more than about 1% from the 30-minute average, and refuses any fill worse than that average minus the pool's 0.05% fee and your slippage allowance (1% on new vaults; you can set it anywhere up to 5%). So a hostile agent trading at a deliberately bad moment could cost you about that allowance on a trade, and somewhat more when the average lags a fast-moving market: the independent review puts the worst case near 3% of a trade. That is the ceiling on the damage, not zero.
 
 ### Why people would keep using it
 

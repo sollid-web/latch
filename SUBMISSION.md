@@ -122,7 +122,7 @@ Users stay because the vault does a job they already want, because nothing is lo
 
 ## Built during the event
 
-Latch was started and finished inside the event window (16 October – 7 December 2026). First commit 3 November 2026; nothing in it predates the event.
+Latch was started and finished inside the event window (16 October – 7 December 2026). First commit 1 November 2026; nothing in it predates the event.
 
 - **Early November:** circuit #1 taped out; first savings relay, which lost 15 USDT0 to an untested fee — since then every mainnet step is rehearsed on a mainnet fork first.
 - **Mid November:** rebuilt as vaults that buy OKB on Uniswap, with a hosted agent and a self-serve site; first real buy; two independent reviews.
