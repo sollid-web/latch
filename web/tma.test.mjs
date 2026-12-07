@@ -37,6 +37,13 @@ await p.locator('footer a', { hasText: 'GitHub' }).click();
 await p.waitForTimeout(300);
 const open = await p.evaluate(() => window.__ev.filter((e) => e[0] === 'web_app_open_link').map((e) => JSON.parse(e[1]).url));
 ok('GitHub link opens through Telegram, page stays', open.some((u) => u.includes('github.com/sollid-web/latch')) && p.url() === before, open.join(','));
+// 2b. window.open (how OKX Connect opens the wallet) goes through Telegram
+const wo = await p.evaluate(() => { const n = window.__ev.length;
+  const r = [window.open('okxwallet://web3/wallet/connect?param=x', '_blank'), window.open('https://web3link.okx.com/ul/connect?topic=abc', '_blank'), window.open('tg://resolve?domain=okblatchbot&appname=app&startapp=demo')];
+  return { r, ev: window.__ev.slice(n).map((e) => [e[0], JSON.parse(e[1])]) }; });
+ok('window.open of the OKX universal link opens through Telegram', wo.ev.some(([t, d]) => t === 'web_app_open_link' && d.url === 'https://web3link.okx.com/ul/connect?topic=abc'), JSON.stringify(wo.ev));
+ok('window.open of an app scheme is skipped (caller falls back to https)', wo.r[0] === null && !wo.ev.some(([, d]) => String(d.url || '').startsWith('okxwallet:')));
+ok('window.open of tg://resolve stays in Telegram', wo.ev.some(([t, d]) => t === 'web_app_open_tg_link' && d.path_full === '/okblatchbot/app?startapp=demo'));
 // 3. reload keeps Telegram mode
 await p.reload(); await p.waitForFunction(() => window.__latch?.page, null, { timeout: 15000 });
 ok('a reload stays in Telegram mode', await p.evaluate(() => document.documentElement.classList.contains('tg') && window.__ev.some((e) => e[0] === 'web_app_ready')));

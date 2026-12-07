@@ -56,6 +56,22 @@ export function startTelegram() {
     const keep = location.hash && !hashParams.has('tgWebAppData') && !hashParams.has('tgWebAppPlatform') ? location.hash : '';
     history.replaceState(null, '', location.pathname + (keep || (page ? '#/' + page : '')));
   }
+  // window.open: Telegram's web view ignores it (found on a phone, 7 Dec: "OKX Wallet app" did nothing). OKX Connect
+  // opens the wallet with window.open — first its okxwallet:// link, then, ~3 s later, its https universal link. Send
+  // https links through Telegram, which hands web3link.okx.com to the OKX Wallet app. App-scheme links (okxwallet://,
+  // wc:) cannot be opened from a Mini App, so they return null and the caller's https fallback takes over.
+  const nativeOpen = window.open.bind(window);
+  window.open = (url, target, features) => {
+    let u; try { u = new URL(String(url), location.href); } catch { return null; }
+    if (u.origin === location.origin) return nativeOpen(url, target, features);
+    if (u.protocol === 'https:' || u.protocol === 'http:') { openOutside(u.toString()); return null; }
+    if (u.protocol === 'tg:') { // tg://resolve?domain=bot&appname=app&startapp=x → https://t.me/bot/app?startapp=x
+      const q = u.searchParams; const d = q.get('domain');
+      if (d) { const app = q.get('appname'); const s = q.get('startapp'); openOutside('https://t.me/' + d + (app ? '/' + app : '') + (s != null ? '?startapp=' + encodeURIComponent(s) : '')); }
+      return null;
+    }
+    return null;
+  };
   // Outside links: a Mini App's web view either ignores target=_blank or opens it inside itself with no way back.
   document.addEventListener('click', (e) => {
     const a = e.target.closest?.('a[href]');
