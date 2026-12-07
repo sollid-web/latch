@@ -73,5 +73,11 @@ await p.goto('http://127.0.0.1:8777/#/demo'); await p.waitForFunction(() => wind
 ok('outside Telegram: no Telegram mode, routes as before', !(await p.evaluate(() => document.documentElement.classList.contains('tg'))) && (await p.evaluate(() => window.__latch.page)) === 'demo');
 await p.locator('[data-a="connect"]').first().click(); await p.waitForSelector('.picker');
 ok('outside Telegram: the okxwallet:// link is still offered', (await p.locator('.picker a[href^="okxwallet:"]').count()) > 0);
+ok('phone picker has no "No wallet in this browser" line', !/No wallet in this browser/.test(await p.locator('.picker').innerText()));
+await p.evaluate(() => { window.open = () => null; }); // the wallet "opens" but nothing comes back yet
+await p.locator('.picker [data-a="pick"][data-id="okx"]').click();
+await p.waitForTimeout(7000);
+const after = await p.locator('.picker').innerText();
+ok('no false "did not open" error while waiting for the wallet', !/did not open by itself/.test(after) && (await p.locator('.picker [role=alert]').count()) === 0, after.replace(/\s+/g, ' ').slice(0, 140));
 await b.close(); srv.close();
 console.log(fails ? `${fails} FAILED` : 'all Mini App checks passed'); process.exit(fails ? 1 : 0);

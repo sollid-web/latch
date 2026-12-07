@@ -1093,7 +1093,7 @@ function pickerView() {
     const list = inj.map((w) => option(w.id, w.icon ? `<img src="${esc(w.icon)}" alt="" width="28" height="28">` : WALLET_ICON, w.name, '')).join('');
     const scan = hasWalletConnect() ? option('wc', SCAN_ICON, mobile ? 'Other wallet apps' : 'Scan with a phone wallet', mobile ? 'Bitget, MetaMask, Trust and other WalletConnect wallets' : 'QR code for OKX Wallet, Bitget, MetaMask, Trust and other WalletConnect wallets') : '';
     const okxApp = mobile && !C.onchain ? option('okx', PHONE_ICON, 'OKX Wallet app', 'Opens the app to approve, then brings you back') : '';
-    body = `${inj.length ? `<h3 class="wgrp">In this browser</h3><ul class="wlist">${list}</ul>` : `<p class="fine">${mobile ? 'No wallet in this browser.' : 'No wallet extension found in this browser. Install OKX Wallet, MetaMask or another wallet extension and reload, or scan with your phone.'}</p>`}
+    body = `${inj.length ? `<h3 class="wgrp">In this browser</h3><ul class="wlist">${list}</ul>` : (mobile ? '' : '<p class="fine">No wallet extension found in this browser. Install OKX Wallet, MetaMask or another wallet extension and reload, or scan with your phone.</p>')}
       ${scan || okxApp ? `<h3 class="wgrp">${mobile ? 'Wallet apps' : 'On your phone'}</h3><ul class="wlist">${okxApp}${scan}</ul>` : ''}
       ${mobile ? `<details class="wmore"><summary>Open Latch inside your wallet app instead</summary>
         <p class="fine">Open the wallet app, go to its browser (Discover), and open this page there. Then tap Connect wallet.</p>
@@ -1102,7 +1102,7 @@ function pickerView() {
   }
   return `<div class="modal" role="dialog" aria-modal="true" aria-labelledby="pk-t"><div class="sheet small picker">
     <div class="row between"><h2 id="pk-t">${pk.step === 'wc' ? 'Scan with your wallet' : 'Connect a wallet'}</h2><button type="button" class="x" data-a="closePicker" aria-label="Close">×</button></div>
-    ${pk.busy && pk.step !== 'wc' ? `<p class="note-in" role="status">${esc(pk.busy)}…</p>` : ''}
+    ${pk.busy && pk.step !== 'wc' ? `<p class="note-in" role="status">${esc(pk.busy)}…</p>${pk.slow ? '<p class="fine">Approve in the wallet, then come back here. If OKX Wallet did not open, use “Open Latch inside your wallet app” below.</p>' : ''}` : ''}
     ${pk.error ? `<p class="err" role="alert">${esc(pk.error)}</p>` : ''}
     ${body}</div></div>`;
 }

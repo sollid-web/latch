@@ -344,9 +344,10 @@ export async function choose(id) {
       try { await connectWc(); } finally { clearTimeout(slow); }
     } else if (id === 'okx') {
       if (C.onchain) { S.picker = null; S.mobileHelp = true; render(); return; }
-      pk.busy = 'Opening the OKX Wallet app'; render();
+      pk.busy = 'Opening the OKX Wallet app'; pk.slow = false; render();
       const watch = setTimeout(() => {
-        if (!S.account && S.picker && document.visibilityState === 'visible') { S.picker.error = 'The OKX Wallet app did not open by itself. Use "Open Latch inside your wallet app" below.'; S.picker.busy = ''; render(); }
+        // Not an error: the wallet often is open (the page can stay visible, or you came back before approving).
+        if (!S.account && S.picker === pk && pk.busy) { pk.busy = 'Waiting for you to approve in OKX Wallet'; pk.slow = true; render(); }
       }, 6000);
       try { await connectOkxApp(); } finally { clearTimeout(watch); }
     } else {
