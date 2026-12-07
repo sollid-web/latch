@@ -198,7 +198,65 @@ A fee on each trade, enforced in the vault contract and paid to the treasury on 
 
 `feeBpsNow()` on any vault returns the tier in force. Each of the four mainnet trades above paid it. Latch's own agent pays the gas, so the fee is the only cost between the user and the pool price.
 
+### Is 1% fair?
+
+It is at the top of the range, and worth explaining rather than hiding. Here is what else charges what, as of December 2026:
+
+| Service | Fee per trade | Holds your coins? | Trades while you sleep? |
+|---|---:|---|---|
+| Instadapp automation | 0.05% per trigger | No | Yes |
+| Kraken recurring buy | 0.16–0.26% | Yes | Yes, fixed amount |
+| DeFi Saver automated strategies | 0.25% | No | Yes |
+| **Latch, at 20,000 USDT0 volume** | **0.25%** | **No** | **Yes** |
+| Uniswap's own interface | 0% | No | No, you press swap |
+| Phantom, Rainbow wallet swaps | 0.85% | No | No, you press swap |
+| MetaMask swaps | 0.875% | No | No, you press swap |
+| **Latch, first 1,000 USDT0** | **1%** | **No** | **Yes** |
+| Swan Bitcoin | 0.99% | Yes | Yes, fixed amount |
+| Coinbase recurring buy | about 1.49% | Yes | Yes, fixed amount |
+
+Three things that comparison should make plain.
+
+**A wallet swap is not the same job.** MetaMask and Phantom take about 0.875% to do one swap that you asked for, while you are awake and watching. Latch watches the price for you, decides the size, and trades at three in the morning if that is when the dip comes. You also pay MetaMask's gas yourself. Latch's agent pays the gas on every trade.
+
+**The cheap recurring buys hold your coins.** Kraken and Coinbase are cheaper or comparable, but the coins sit in their account until you move them, and they buy the same amount whether the price fell 2% or 20%. With Latch the coins never leave a vault whose owner is you, the output address is fixed when the vault is made and can never be changed, and the amount scales with the size of the dip.
+
+**DeFi Saver really is cheaper at entry, and we match them at volume.** They are non-custodial automation too, at 0.25%. Latch starts at 1% and reaches 0.25% at 20,000 USDT0. What Latch adds for that is the chip: the size of every trade is decided by a circuit on chain whose answer for all 65,536 possible inputs is published and checkable, and the vault refuses the trade if the chip and its own Solidity checks disagree.
+
+**What the fee actually buys.** Nothing can withdraw from the vault except its owner — not Latch, not the agent, not a stolen agent key. Limits can be lowered but never raised. The destination address is set once and frozen. The agent can only trigger a trade the owner's own rules already allow. This is the difference from the trading bots people are used to: Unibot (2023), Banana Gun (2024) and the 3Commas API-key leak (2022) all cost users their funds, because those services held the keys. Latch never has them.
+
+**Said plainly, so there is no spin in it.** If you only want one swap, your wallet is cheaper. If you want a fixed amount bought every week and you trust an exchange to hold it, Kraken is cheaper. Latch is for people who want the buying decided by rules that cannot be changed behind their back, on coins nobody else can touch, and who will trade enough to walk down the fee ladder. Latch is also newer than every service in that table and has not had a professional audit yet, which is why one is next on the list below.
+
 Next: premium strategies as new circuits taped out as new chips; a paid keeper service for agent builders, who bring their own agent and use Latch's limits and monitoring; and white-label factories for wallets and exchanges on a revenue share.
+
+## What goes wrong in crypto, and what Latch does about it
+
+Three ways people lose money that have nothing to do with the market. None of these happened to careless amateurs. They happened to competent teams with good reputations, which is the point: the fix cannot be "trust a better company".
+
+**1. Somebody else is holding your coins.** On 21 February 2025 attackers took about $1.5 billion of ETH from Bybit, the largest crypto theft on record. Bybit had two-factor authentication and cold storage, which at the time counted as industry standard. None of that mattered, because the coins were in Bybit's custody and not the users'.
+
+*What Latch does:* the coins never leave a vault whose owner is you. Latch cannot withdraw from it. The agent cannot withdraw from it. There is no company account they sit in, so there is nothing for a thief to drain by breaking into a company.
+
+**2. The screen lies to you.** The same Bybit theft is worth looking at twice, because of *how* it worked. Attackers reached the storage bucket of Safe, the multisig service Bybit used, and injected JavaScript into its files. Bybit's signers then saw what looked like a routine transfer on screen, approved it, and different data went to the hardware wallet underneath. Trail of Bits pointed out afterwards that attacks of this kind are not breaking the smart contracts at all. They are beating the people and the screens around them.
+
+*What Latch does:* the rules live in the contract, not in the page. The address your coins go to is fixed when the vault is created and can never be changed, by anyone, ever. Caps can be lowered but never raised. So if okblatch.xyz were replaced tomorrow by a perfect copy run by an attacker, it could not move your money anywhere, because the contract would refuse. The on-chain copy at `2-2-435.tapekit.org` exists for exactly this reason: a version of the app that lives on X Layer itself, that nobody can quietly swap out.
+
+**3. The bot is holding your keys.** This is the one most people meet. Unibot (2023), Banana Gun (2024) and the 3Commas API-key leak (2022) all cost users funds, and in each case the service had the access needed to move money on the user's behalf. Once that access leaks, the user's rules are irrelevant.
+
+*What Latch does:* Latch never has your keys, and does not need them. The agent's only power is to say "conditions are met, trade now" to a contract that then checks for itself. The worst a stolen agent key can do is trigger a trade your own rules already allow, paid into your own fixed address. It cannot withdraw, cannot raise a limit, cannot change where money goes. Latch can also switch an agent key off for every vault at once, and that switch can only stop trades, never move funds.
+
+### What Latch does not protect you from
+
+Worth saying plainly, because a list of strengths with no limits is a sales page.
+
+- **A bug in Latch's own contracts.** They have had three independent reviews and an external audit, every finding fixed, and the circuit is checked against its specification on all 65,536 possible inputs. A professional audit has not been done yet; it is next on the list below. Until then, do not deposit more than you would be upset to lose.
+- **Losing your own wallet.** Your vault answers to your wallet. If you lose that, Latch cannot help you, and neither can anyone else.
+- **The market.** Latch buys dips and takes profit by rules you set. It does not know where the price is going, and a dip can keep dipping.
+- **A bad price inside your own limits.** The vault refuses fills outside your ceiling or floor and more than about 1% from the 30-minute average price, so a hostile agent could cost you at most roughly that 1% on a trade by trading at a deliberately bad moment. That is the ceiling on the damage, not zero.
+
+### Why people would keep using it
+
+The first reason to use it is that the job gets done while you sleep. The reason to keep using it is that nothing above depends on Latch staying honest, or solvent, or unhacked. The guarantees are in a contract on X Layer with the source published and verified, and they hold whether or not this project is still here in a year. Walking away takes one transaction and nothing is locked. People stay because leaving is easy, which is the only kind of staying worth having.
 
 ## What's next
 
