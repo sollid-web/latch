@@ -4,7 +4,7 @@ import { parseUnits, formatUnits, getAddress, isAddress } from 'viem';
 import {
   C, U6, E18, MAX, ZERO, pub, FACTORY1, VAULT1, FACTORY2, VAULT2, ERC20, WOKB_ABI, POOL, PROC, S, hooks,
   connect, disconnect, restoreSession, choose, closePicker, cancelWc, browserWallets, hasWalletConnect, isMobile,
-  send, addFunds, declined, plain, tradesOf, okxAppLink, okxWalletLink,
+  send, addFunds, declined, plain, tradesOf, okxAppLink, okxWalletLink, openWalletLink,
   esc, usd, okb, short, link, when, spacingText
 } from './core.js';
 import { evalChip, pack, MODES, DEPTHS, depthWord, VOLS, SAFETY, curve, depthOf, GATE_COUNT, SAFE } from './strategy.js';
@@ -1102,7 +1102,7 @@ function pickerView() {
   }
   return `<div class="modal" role="dialog" aria-modal="true" aria-labelledby="pk-t"><div class="sheet small picker">
     <div class="row between"><h2 id="pk-t">${pk.step === 'wc' ? 'Scan with your wallet' : 'Connect a wallet'}</h2><button type="button" class="x" data-a="closePicker" aria-label="Close">×</button></div>
-    ${pk.busy && pk.step !== 'wc' ? `<p class="note-in" role="status">${esc(pk.busy)}…</p>${pk.slow ? '<p class="fine">Approve in the wallet, then come back here. If OKX Wallet did not open, use “Open Latch inside your wallet app” below.</p>' : ''}` : ''}
+    ${pk.busy && pk.step !== 'wc' ? `<p class="note-in" role="status">${esc(pk.busy)}…</p>${pk.slow ? `${S.walletLink && (!inTelegram || /^https:/.test(S.walletLink)) ? `<div class="row gap wrapr"><button class="btn primary sm" data-a="openWallet">Open OKX Wallet</button></div>` : ''}<p class="fine">OKX Wallet did not come up? Tap <b>Open OKX Wallet</b>${S.walletLink ? '' : ' (it appears in a moment)'}, approve, then come back here. Or use “Open Latch inside your wallet app” below.</p>` : ''}` : ''}
     ${pk.error ? `<p class="err" role="alert">${esc(pk.error)}</p>` : ''}
     ${body}</div></div>`;
 }
@@ -1401,6 +1401,7 @@ async function act(a, el) {
     case 'closeDialog': S.dialog = null; return render();
     case 'pick': return choose(el.dataset.id);
     case 'closePicker': return closePicker();
+    case 'openWallet': return openWalletLink();
     case 'wcBack': cancelWc(); return render();
     case 'copyWc': {
       try { await navigator.clipboard.writeText(S.picker.uri); S.picker.copied = true; } catch { window.prompt('Copy this link:', S.picker.uri); }

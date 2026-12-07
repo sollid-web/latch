@@ -1,7 +1,7 @@
 // Latch web core: chain + contracts, wallet connection (extension, in-app browser, OKX Connect on phones),
 // transactions with plain-English errors, event-log search, formatting. Pages live in app.js.
 import { OKXUniversalProvider, ConnectWalletType } from '@okxconnect/universal-provider';
-import { inTelegram } from './tg.js';
+import { inTelegram, onWalletLink, openOutside } from './tg.js';
 import UniversalProvider from '@walletconnect/universal-provider';
 import QRCode from 'qrcode';
 import {
@@ -147,6 +147,9 @@ function findWallet(id) {
   const all = browserWallets();
   return (id && all.find((w) => w.id === id)) || all.find((w) => /okx|okex/i.test(w.id + w.name)) || all[0] || null;
 }
+onWalletLink((u) => { S.walletLink = u; if (S.picker?.slow) render(); });
+/** Open the wallet link OKX Connect prepared, from a real tap (Telegram: through Telegram). */
+export function openWalletLink() { const u = S.walletLink; if (!u) return; if (inTelegram) openOutside(u); else location.href = u; }
 export const hasWalletConnect = () => !C.onchain && !!C.wcProjectId;
 /** OKX's App Universal Link (opens this page in the OKX app's DApp browser). */
 export function okxAppLink(url = location.href) {
@@ -344,11 +347,11 @@ export async function choose(id) {
       try { await connectWc(); } finally { clearTimeout(slow); }
     } else if (id === 'okx') {
       if (C.onchain) { S.picker = null; S.mobileHelp = true; render(); return; }
-      pk.busy = 'Opening the OKX Wallet app'; pk.slow = false; render();
+      pk.busy = 'Opening the OKX Wallet app'; pk.slow = false; S.walletLink = ''; render();
       const watch = setTimeout(() => {
         // Not an error: the wallet often is open (the page can stay visible, or you came back before approving).
         if (!S.account && S.picker === pk && pk.busy) { pk.busy = 'Waiting for you to approve in OKX Wallet'; pk.slow = true; render(); }
-      }, 6000);
+      }, 4000); // OKX Connect's own fallback link comes at ~3 s; then offer it as a button
       try { await connectOkxApp(); } finally { clearTimeout(watch); }
     } else {
       const w = browserWallets().find((x) => x.id === id);

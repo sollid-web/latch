@@ -44,7 +44,7 @@ const wo = await p.evaluate(() => { const n = window.__ev.length;
 ok('window.open of the OKX universal link opens through Telegram', wo.ev.some(([t, d]) => t === 'web_app_open_link' && d.url === 'https://web3link.okx.com/ul/connect?topic=abc'), JSON.stringify(wo.ev));
 ok('window.open of an app scheme is skipped (caller falls back to https)', wo.r[0] === null && !wo.ev.some(([, d]) => String(d.url || '').startsWith('okxwallet:')));
 ok('window.open of tg://resolve stays in Telegram', wo.ev.some(([t, d]) => t === 'web_app_open_tg_link' && d.path_full === '/okblatchbot/app?startapp=demo'));
-ok('an approval link Telegram cannot open shows "Open the OKX Wallet app to approve"', await p.evaluate(() => { window.open('okxwallet://web3?stack=true', '_blank'); return /Open the OKX Wallet app to approve/.test(document.querySelector('[role=alert]')?.textContent || ''); }));
+ok('an approval link Telegram cannot open shows "Approve in OKX Wallet"', await p.evaluate(() => { window.open('okxwallet://web3?stack=true', '_blank'); return /Approve in OKX Wallet/.test(document.querySelector('[role=alert]')?.textContent || ''); }));
 await p.evaluate(() => document.querySelector('[role=alert] button')?.click());
 // 3. reload keeps Telegram mode
 await p.reload(); await p.waitForFunction(() => window.__latch?.page, null, { timeout: 15000 });
@@ -66,18 +66,20 @@ const t = await p.evaluate(() => ({ read: window.__tgRead, ready: window.__ev.fi
 ok('OKX Connect looked at Telegram before the URL was tidied', t.read != null && t.ready != null && t.read < t.ready, JSON.stringify(t));
 await ctx.close();
 
-// 7. ordinary browser: nothing changes
+// 7. ordinary browser: nothing changes (and a phone approval gets a tap-to-open banner)
 ctx = await b.newContext({ ...devices['Pixel 7'] }); p = await ctx.newPage();
 await p.addInitScript(() => { window.__ev = []; });
 await p.goto('http://127.0.0.1:8777/#/demo'); await p.waitForFunction(() => window.__latch?.page, null, { timeout: 15000 });
 ok('outside Telegram: no Telegram mode, routes as before', !(await p.evaluate(() => document.documentElement.classList.contains('tg'))) && (await p.evaluate(() => window.__latch.page)) === 'demo');
 await p.locator('[data-a="connect"]').first().click(); await p.waitForSelector('.picker');
 ok('outside Telegram: the okxwallet:// link is still offered', (await p.locator('.picker a[href^="okxwallet:"]').count()) > 0);
+ok('phone browser: an approval shows a banner with an Open OKX Wallet link', await p.evaluate(() => { window.open('okxwallet://web3?stack=true', '_self'); const h = document.querySelector('[role=alert] a'); return !!h && h.getAttribute('href') === 'okxwallet://web3?stack=true'; }));
+await p.evaluate(() => document.querySelector('[role=alert] button')?.click());
 ok('phone picker has no "No wallet in this browser" line', !/No wallet in this browser/.test(await p.locator('.picker').innerText()));
-await p.evaluate(() => { window.open = () => null; }); // the wallet "opens" but nothing comes back yet
 await p.locator('.picker [data-a="pick"][data-id="okx"]').click();
 await p.waitForTimeout(7000);
 const after = await p.locator('.picker').innerText();
+ok('while waiting, an "Open OKX Wallet" button offers OKX\'s link for a real tap (live OKX relay)', (await p.locator('.picker [data-a="openWallet"]').count()) === 1 && /^https:\/\/web3link\.okx\.com\//.test(await p.evaluate(() => window.__latch.walletLink)), await p.evaluate(() => window.__latch.walletLink.slice(0, 50)));
 ok('no false "did not open" error while waiting for the wallet', !/did not open by itself/.test(after) && (await p.locator('.picker [role=alert]').count()) === 0, after.replace(/\s+/g, ' ').slice(0, 140));
 await b.close(); srv.close();
 console.log(fails ? `${fails} FAILED` : 'all Mini App checks passed'); process.exit(fails ? 1 : 0);
