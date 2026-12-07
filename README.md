@@ -95,6 +95,8 @@ The [live trade recorder](https://agent.okblatch.xyz/trades) reads trade events 
 
 The recorder is a convenience cache; the transaction and event on X Layer are the source of truth.
 
+Every one of these can be checked without trusting the table. On the [Activity page](https://okblatch.xyz/#/activity), **Check this trade** opens the chip's working for a trade: the 16 bits the vault passed to `eval()`, each of the seven safety facts, the move, the market and the strategy, what the chain recorded, the same netlist re-run in your own browser, and a button that asks the live processor for that input. All three answers are shown side by side.
+
 ## Try Latch
 
 ### In a browser
@@ -115,7 +117,7 @@ The CLI can also prepare create, fund, pause, strategy, and withdraw transaction
 
 ### Through an AI agent
 
-Install the skill with `npx skills add sollid-web/latch --skill latch-plugin`. The agent can inspect the market, preview strategy settings, prepare transactions, and guide the user through vault setup. The OKX Agentic Wallet signs each write only after user confirmation.
+Install the skill with `npx skills add sollid-web/latch --skill latch-plugin`, or in Claude Code with `/plugin marketplace add sollid-web/latch` then `/plugin install latch-plugin@latch`. The agent can inspect the market, preview strategy settings, prepare transactions, and guide the user through vault setup. The OKX Agentic Wallet signs each write only after user confirmation.
 
 ## Architecture
 
@@ -172,6 +174,41 @@ node scripts/verify-circuit2.mjs https://rpc.xlayer.tech 0x3728a5dfE596F6bF7309c
 ```
 
 Contract and keeper tests require Foundry's `anvil`. See the individual module READMEs for setup details.
+
+## Who Latch is for
+
+**OKB holders who want to accumulate or take profit without watching charts.** Setup takes about two minutes on a phone or a computer, and the coins never leave a vault the user owns.
+
+**People who would use a trading bot but won't hand one their keys.** Bot services get compromised: Unibot (2023), Banana Gun (2024), the 3Commas API-key leak (2022). With Latch the worst a compromised agent can do is a trade the owner already allowed, paid into the owner's own wallet.
+
+**Builders of bots and AI agents on X Layer who need spending limits an agent cannot talk its way around.** With the skill, an agent becomes a vault's owner or its agent, and the chip and the contract hold the line.
+
+Reaching them: Demo mode needs no wallet, so anyone can try the whole journey before connecting. Every trade links to its transaction and to the chip's decision, so the marketing is the proof. Beyond that: X Layer and TapeOut communities, the npm package and skill for agent builders, and savings groups that already buy a little every week.
+
+## How Latch earns
+
+A fee on each trade, enforced in the vault contract and paid to the treasury on every trade — not a plan, and not an off-chain invoice. It falls as a vault trades more, so larger users stay:
+
+| Vault volume (USDT0) | Fee |
+|---|---:|
+| under 1,000 | 1% |
+| 1,000 and over | 0.75% |
+| 5,000 and over | 0.5% |
+| 20,000 and over | 0.25% |
+
+`feeBpsNow()` on any vault returns the tier in force. Each of the four mainnet trades above paid it. Latch's own agent pays the gas, so the fee is the only cost between the user and the pool price.
+
+Next: premium strategies as new circuits taped out as new chips; a paid keeper service for agent builders, who bring their own agent and use Latch's limits and monitoring; and white-label factories for wallets and exchanges on a revenue share.
+
+## What's next
+
+Latch stays live after the hackathon. In order:
+
+1. **Routing through the OKX DEX aggregator, and splitting large orders** so size does not cost price. Today every trade goes through one Uniswap V3 pool.
+2. **More than OKB: BTC, ETH and SOL.** Started — today's contracts already pass [80 tests](https://github.com/sollid-web/latch/blob/multi-asset/audit/multi/assets.test.mjs) for these assets unchanged, and the [progress page](https://github.com/sollid-web/latch/blob/multi-asset/docs/MULTI-ASSET.md) tracks each step to mainnet.
+3. **A professional audit** before inviting large deposits. Latch has no built-in cap on trade size; the limits on today's vaults are the owners' own settings.
+4. **Lower fee tiers** for high volume.
+5. **An OKX Wallet Discover listing** and trade notifications.
 
 ## Project docs
 
