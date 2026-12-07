@@ -38,6 +38,20 @@ export function openOutside(url) {
   else if (u.protocol === 'https:' || u.protocol === 'http:') postEvent('web_app_open_link', { url: u.toString() });
 }
 
+let hint = null;
+function hideSwitchHint() { if (hint) { hint.remove(); hint = null; } }
+function showSwitchHint() {
+  hideSwitchHint();
+  hint = document.createElement('div');
+  hint.setAttribute('role', 'alert');
+  hint.style.cssText = 'position:fixed;left:12px;right:12px;bottom:calc(84px + env(safe-area-inset-bottom));z-index:1000;padding:14px 16px;'
+    + 'border-radius:12px;background:#e3b04b;color:#1b1405;font:500 15px/1.4 var(--sans,system-ui);box-shadow:0 8px 30px rgba(0,0,0,.5)';
+  hint.innerHTML = '<b>Open the OKX Wallet app to approve.</b> Your request is waiting there. Approve it, then come back to Telegram: this page carries on by itself.'
+    + '<button type="button" aria-label="Close" style="position:absolute;top:6px;right:10px;background:none;border:0;font:600 20px/1 system-ui;color:#1b1405">×</button>';
+  hint.querySelector('button').onclick = hideSwitchHint;
+  document.body.appendChild(hint);
+}
+
 const PAGES = new Set(['home', 'demo', 'try', 'create', 'vaults', 'chip', 'activity', 'agents', 'safety', 'roadmap']);
 
 /** Call once, before the router reads the hash. Returns true inside Telegram. */
@@ -70,8 +84,13 @@ export function startTelegram() {
       if (d) { const app = q.get('appname'); const s = q.get('startapp'); openOutside('https://t.me/' + d + (app ? '/' + app : '') + (s != null ? '?startapp=' + encodeURIComponent(s) : '')); }
       return null;
     }
+    // An app link we cannot open: OKX Connect uses okxwallet://web3?stack=true to bring the wallet forward for each
+    // approval (found on a phone, 7 Dec: "Saving strategy…" waited forever). The request is already waiting in the
+    // wallet, so say so: the person switches to OKX Wallet, approves, and comes back.
+    if (/^okx(wallet)?:$/.test(u.protocol)) showSwitchHint();
     return null;
   };
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') hideSwitchHint(); });
   // Outside links: a Mini App's web view either ignores target=_blank or opens it inside itself with no way back.
   document.addEventListener('click', (e) => {
     const a = e.target.closest?.('a[href]');

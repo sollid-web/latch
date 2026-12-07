@@ -44,6 +44,8 @@ const wo = await p.evaluate(() => { const n = window.__ev.length;
 ok('window.open of the OKX universal link opens through Telegram', wo.ev.some(([t, d]) => t === 'web_app_open_link' && d.url === 'https://web3link.okx.com/ul/connect?topic=abc'), JSON.stringify(wo.ev));
 ok('window.open of an app scheme is skipped (caller falls back to https)', wo.r[0] === null && !wo.ev.some(([, d]) => String(d.url || '').startsWith('okxwallet:')));
 ok('window.open of tg://resolve stays in Telegram', wo.ev.some(([t, d]) => t === 'web_app_open_tg_link' && d.path_full === '/okblatchbot/app?startapp=demo'));
+ok('an approval link Telegram cannot open shows "Open the OKX Wallet app to approve"', await p.evaluate(() => { window.open('okxwallet://web3?stack=true', '_blank'); return /Open the OKX Wallet app to approve/.test(document.querySelector('[role=alert]')?.textContent || ''); }));
+await p.evaluate(() => document.querySelector('[role=alert] button')?.click());
 // 3. reload keeps Telegram mode
 await p.reload(); await p.waitForFunction(() => window.__latch?.page, null, { timeout: 15000 });
 ok('a reload stays in Telegram mode', await p.evaluate(() => document.documentElement.classList.contains('tg') && window.__ev.some((e) => e[0] === 'web_app_ready')));
