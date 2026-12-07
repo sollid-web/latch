@@ -400,7 +400,7 @@ const wallet = () => createWalletClient({ account: S.account, chain, transport: 
 /* ---------------------------------------------------------------- transactions */
 /** What a wallet SDK's bare error codes mean, in words someone can act on. */
 const SDK_PLAIN = {
-  OKX_CONNECT_SDK_ERROR: 'Couldn’t reach the OKX Wallet app. If you have it installed, open it and try again. If not, use “Other wallet apps” below to connect by QR.',
+  OKX_CONNECT_SDK_ERROR: 'Couldn’t reach the OKX Wallet app. If you have it installed, open it and try again. Otherwise use “Other wallet apps” below to connect a different wallet.',
   OKX_CONNECT_ERROR: 'The OKX Wallet app refused the connection. Try again, or use “Other wallet apps” below.',
   OKX_CONNECT_USER_REJECTS_ERROR: 'You cancelled it in your wallet.',
   OKX_CONNECT_ALREADY_CONNECTED_ERROR: 'That wallet is already connected. Close this and try again.',

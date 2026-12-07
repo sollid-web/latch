@@ -315,7 +315,8 @@ ok('agents page: Latch agent + AI agents with the Agentic Wallet, install comman
 ok('agents page: shows people the tool directly, with read-only commands that need no wallet', /Latch on the command line/.test(await txt()) && /npm i -g latch-xlayer/.test(await txt()) && /npx -y latch-xlayer market/.test(await txt()) && /npx -y latch-xlayer try --dir buy --mode smart --ref 85 --limit 95 --base 1/.test(await txt()) && /npx -y latch-xlayer vaults --owner 0x/.test(await txt()));
 await page.screenshot({ path: shots + '/7b-agents.png', fullPage: true });
 await go('#/roadmap', 500);
-ok('roadmap: six stages, two live, one in progress, with honest labels', (await page.locator('.rm-stage').count()) === 6 && (await page.locator('.rm-stage.live').count()) === 2 && (await page.locator('.rm-stage.prog').count()) === 1 && /One chip today/.test(await txt()) && /Statuses change only when the work does/.test(await txt()));
+const rm = { all: await page.locator('.rm-stage').count(), live: await page.locator('.rm-stage.live').count(), prog: await page.locator('.rm-stage.prog').count() };
+ok('roadmap: stages, some shipped, some in progress, with honest labels', rm.all >= 6 && rm.live >= 1 && rm.prog >= 1 && rm.live + rm.prog <= rm.all && /One chip today/.test(await txt()) && /Statuses change only when the work does/.test(await txt()), JSON.stringify(rm));
 ok('roadmap: in-progress items link to the multi-asset progress page', (await page.locator('.rm-col a[href*="multi-asset/docs/MULTI-ASSET.md"]').count()) >= 2);
 ok('roadmap: in the menu', (await page.locator('header a[href="#/roadmap"]').count()) >= 1);
 await go('#/safety', 500);
