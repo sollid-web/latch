@@ -43,6 +43,8 @@ The vault computes 16 on-chain input bits, sends them to Circuit #2, and receive
 
 ## Reach
 
+- A Telegram Mini App, [@okblatchbot](https://t.me/okblatchbot): the whole app opens in one tap inside Telegram, and connects OKX Wallet with a return to Telegram after each approval. The bot posts a message when a watched wallet's vault trades (`/watch 0x…`), and answers `/market`, `/trades` and `/vaults`. It holds no keys and sends no transactions.
+
 - A wallet-free demo for the first product experience.
 - Browser-wallet, WalletConnect QR, and OKX Wallet connections.
 - The hosted trade and vault activity at `agent.okblatch.xyz`.
@@ -130,6 +132,7 @@ Latch was started and finished inside the event window (16 October – 7 Decembe
 - **28 November:** after an independent audit, the vault now asks the chip about the real safety facts with Solidity as a second lock; new factory and deposit helper deployed and earlier vaults retired; the agent's RPC batching fixed for X Layer's public limit; circuit #1 and the classic vaults retired, leaving one vault type and one chip.
 - **29–30 November:** first trade sized by circuit #2 on mainnet; animated story on the home page; rewritten Safety page; on-chain copy re-uploaded; demo video published.
 - **1–7 December:** roadmap page; link-preview card; the pages moved into a bottom bar on phones; **Check this trade**, which opens the chip's working for any real trade and re-runs it against the live processor; the agent skill made installable from this repo.
+- **7 December:** Latch in Telegram: the [@okblatchbot](https://t.me/okblatchbot) bot runs on the hosted agent (webhook, commands, trade messages), and the site works as a Telegram Mini App: launch handshake, page links from the bot, outside links opened through Telegram, and the OKX Wallet hand-off set to return to Telegram (`redirect: tg://resolve`). Tests: `keeper-worker/test/telegram.mjs`, `web/tma.test.mjs`.
 
 ## Development
 

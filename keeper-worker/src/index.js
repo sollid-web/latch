@@ -4,8 +4,10 @@
 //  - GET /           : a read-only dry run, so anyone can see what the bot would do right now.
 //                      It never sends a transaction.
 //  - GET /trades     : every Latch trade found on chain so far (vault, tx hash, amounts, chip size).
+//  - POST /tg        : the @okblatchbot Telegram bot (webhook); GET /tg/setup registers it. See telegram.js.
 import { runOnce } from './keeper.js';
 import { recordTrades, readTrades } from './trades.js';
+import { webhook, setup, alertTrades } from './telegram.js';
 
 const RECORDER_CRON = '*/2 * * * *'; // must match the second entry in wrangler.jsonc triggers
 const JSON_HEADERS = { 'content-type': 'application/json', 'access-control-allow-origin': '*' };
@@ -19,7 +21,12 @@ export default {
           factories: [env.FACTORY_ADDRESS, env.FACTORY2_ADDRESS], requests: Number(env.TRADE_SCAN_REQUESTS || 40),
           // other public X Layer endpoints first, so the history reader leans less on the trading agent's RPC
           rpcs: String(env.TRADE_RPC_URLS || 'https://xlayerrpc.okx.com,https://xlayer.drpc.org,https://rpc.xlayer.tech').split(',').map((x) => x.trim()).filter(Boolean) });
-        console.log(JSON.stringify({ trades: t }));
+        const { fresh, ...summary } = t;
+        console.log(JSON.stringify({ trades: summary }));
+        if (fresh?.length) {
+          try { console.log(JSON.stringify({ tradeAlerts: await alertTrades(env, fresh, t.head) })); }
+          catch (err) { console.error('trade alerts failed:', String(err?.message || err)); }
+        }
       } catch (err) {
         console.error('trade recorder failed:', (err && (err.shortMessage || err.message)) || err);
       }
@@ -33,8 +40,10 @@ export default {
     }
   },
 
-  async fetch(request, env) {
+  async fetch(request, env, ctx) {
     const url = new URL(request.url);
+    if (url.pathname === '/tg') return webhook(request, env, ctx);
+    if (url.pathname === '/tg/setup') return setup(request, env);
     if (url.pathname === '/trades') {
       let body;
       try { body = await readTrades(env.TRADES); } catch (err) { body = { complete: false, trades: [], error: String(err?.message || err) }; }

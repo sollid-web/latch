@@ -21,6 +21,21 @@ grep KEEPER_PRIVATE_KEY ../keeper/.env | cut -d= -f2 | npx wrangler secret put K
 npx wrangler deploy
 ```
 
+## Telegram bot (@okblatchbot)
+
+The same worker runs the Telegram bot (`src/telegram.js`). It is off until its token is set.
+
+```bash
+npx wrangler secret put TELEGRAM_BOT_TOKEN     # paste the token from @BotFather (Copy); it never goes in the repo
+npx wrangler deploy
+curl https://agent.okblatch.xyz/tg/setup        # once: webhook, commands, "Open Latch" menu button. Expect "ok": true
+```
+
+- The webhook (`POST /tg`) only accepts requests that carry Telegram's secret header, which `/tg/setup` derives from the token.
+- Optional: `TG_CHANNEL` (e.g. `@latchtrades`, with the bot as a channel admin) also gets a message for every trade.
+- Optional, in @BotFather → the bot → Mini Apps: set the main Mini App to `https://okblatch.xyz/?tg=1`, so the bot's profile has an Open button.
+- `node test/telegram.mjs` tests it with Telegram faked (X Layer reads are live and read-only).
+
 ## Check it
 
 - https://agent.okblatch.xyz/ : a read-only report (prices, market check, every vault and why it waits). It never sends a transaction.

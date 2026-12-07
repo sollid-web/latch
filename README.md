@@ -115,6 +115,10 @@ npx -y latch-xlayer vaults --owner <wallet-address>
 
 The CLI can also prepare create, fund, pause, strategy, and withdraw transactions. It never holds private keys or broadcasts transactions. To create and fund a vault, connect the OKX Agentic Wallet, review and confirm the generated calls, and sign them with `onchainos`. Funding normally has an approval transaction followed by a deposit transaction. For a Take Profit vault, wrap OKB to WOKB before funding if needed.
 
+### In Telegram
+
+Open [@okblatchbot](https://t.me/okblatchbot) and tap **Open Latch**. The whole app runs inside Telegram as a Mini App: try the demo, create a vault, fund it, pause it, withdraw. Your wallet signs each step. On a phone, **Connect wallet → OKX Wallet app** opens OKX Wallet to approve and then returns you to Telegram. The bot also answers `/market`, `/trades` and `/vaults 0x…`, and `/watch 0x…` sends a message to that chat each time that wallet's vaults trade. The bot never holds a key and never sends a transaction: it reads public data from X Layer, and the vault's own rules still decide every trade.
+
 ### Through an AI agent
 
 Install the skill with `npx skills add sollid-web/latch --skill latch-plugin`, or in Claude Code with `/plugin marketplace add sollid-web/latch` then `/plugin install latch-plugin@latch`. The agent can inspect the market, preview strategy settings, prepare transactions, and guide the user through vault setup. The OKX Agentic Wallet signs each write only after user confirmation.
@@ -183,7 +187,7 @@ Contract and keeper tests require Foundry's `anvil`. See the individual module R
 
 **Builders of bots and AI agents on X Layer who need spending limits an agent cannot talk its way around.** With the skill, an agent becomes a vault's owner or its agent, and the chip and the contract hold the line.
 
-Reaching them: Demo mode needs no wallet, so anyone can try the whole journey before connecting. Every trade links to its transaction and to the chip's decision, so the marketing is the proof. Beyond that: X Layer and TapeOut communities, the npm package and skill for agent builders, and savings groups that already buy a little every week.
+Reaching them: Latch opens in one tap inside Telegram ([@okblatchbot](https://t.me/okblatchbot)), where OKX Wallet users already are, so there is no URL to find and no extension to install. Demo mode needs no wallet, so anyone can try the whole journey before connecting. Every trade links to its transaction and to the chip's decision, and `/watch` turns each trade into a message in the owner's chat, so the marketing is the proof. Beyond that: X Layer and TapeOut communities, the npm package and skill for agent builders, and savings groups that already buy a little every week.
 
 ## How Latch earns
 

@@ -1,6 +1,7 @@
 // Latch web core: chain + contracts, wallet connection (extension, in-app browser, OKX Connect on phones),
 // transactions with plain-English errors, event-log search, formatting. Pages live in app.js.
 import { OKXUniversalProvider, ConnectWalletType } from '@okxconnect/universal-provider';
+import { inTelegram } from './tg.js';
 import UniversalProvider from '@walletconnect/universal-provider';
 import QRCode from 'qrcode';
 import {
@@ -205,7 +206,7 @@ async function connectOkxApp() {
   if (okx.connected()) { try { await Promise.race([okx.disconnect(), new Promise((r) => setTimeout(r, 1500))]); } catch { /* start fresh */ } }
   const session = await okx.connect({
     namespaces: { eip155: { chains: [XL], defaultChain: String(C.chainId), rpcMap: { [String(C.chainId)]: C.rpc[0] } } },
-    sessionConfig: { redirect: 'none', connectWalletType: ConnectWalletType.OKX_WALLET }
+    sessionConfig: { redirect: inTelegram ? 'tg://resolve' : 'none', connectWalletType: ConnectWalletType.OKX_WALLET }
   });
   const a = pickAccount(session?.namespaces?.eip155?.accounts) || pickAccount((session?.namespaces?.eip155?.accounts || []).map((x) => XL + ':' + String(x).split(':').pop()));
   if (!a) throw new Error('The wallet app did not return an X Layer account.');

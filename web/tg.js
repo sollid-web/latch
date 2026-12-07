@@ -1,0 +1,70 @@
+// Latch inside Telegram (a Mini App opened from @okblatchbot).
+//
+// Telegram opens https://okblatch.xyz/?tg=1[&p=<page>] in its own web view and adds its launch data to the URL hash
+// (#tgWebAppData=…&tgWebAppPlatform=…). This file:
+//  - notices that, and remembers it for reloads in this tab;
+//  - tells Telegram the app is ready, expands it to full height, and matches Telegram's header to Latch's colours;
+//  - turns the launch URL into the page's own hash route (#/demo, #/vaults, …), after OKX Connect has read
+//    Telegram's launch data (it reads it when the bundle loads, so the redirect back to Telegram works);
+//  - opens outside links (OKLink, GitHub) through Telegram, which a Mini App needs on iOS and Android.
+//
+// Telegram's own SDK script is not loaded: this talks to Telegram with the same small documented calls
+// (TelegramWebviewProxy on phones, window.external on desktop, postMessage on web), so the page keeps working
+// offline-first and nothing outside okblatch.xyz runs in it.
+
+const KEY = 'latch.tg';
+const hashParams = (() => { try { return new URLSearchParams(location.hash.replace(/^#/, '')); } catch { return new URLSearchParams(); } })();
+const query = (() => { try { return new URLSearchParams(location.search); } catch { return new URLSearchParams(); } })();
+const fromTelegram = hashParams.has('tgWebAppData') || hashParams.has('tgWebAppPlatform') || query.get('tg') === '1';
+const remembered = (() => { try { return sessionStorage.getItem(KEY) === '1'; } catch { return false; } })();
+
+/** True when Latch is open inside Telegram. */
+export const inTelegram = typeof window !== 'undefined' && (fromTelegram || remembered || !!window.TelegramWebviewProxy);
+export const tgPlatform = hashParams.get('tgWebAppPlatform') || (() => { try { return sessionStorage.getItem(KEY + '.platform') || ''; } catch { return ''; } })();
+
+function postEvent(eventType, eventData = {}) {
+  try {
+    if (window.TelegramWebviewProxy?.postEvent) return window.TelegramWebviewProxy.postEvent(eventType, JSON.stringify(eventData));
+    if (window.external && 'notify' in window.external) return window.external.notify(JSON.stringify({ eventType, eventData }));
+    if (window.parent && window.parent !== window) return window.parent.postMessage(JSON.stringify({ eventType, eventData }), '*');
+  } catch { /* not inside Telegram after all */ }
+}
+
+/** Open an outside https link. Inside Telegram it goes through Telegram (t.me links stay in Telegram). */
+export function openOutside(url) {
+  if (!inTelegram) { window.open(url, '_blank', 'noopener'); return; }
+  let u; try { u = new URL(url, location.href); } catch { return; }
+  if (u.hostname === 't.me') postEvent('web_app_open_tg_link', { path_full: u.pathname + u.search });
+  else if (u.protocol === 'https:' || u.protocol === 'http:') postEvent('web_app_open_link', { url: u.toString() });
+}
+
+const PAGES = new Set(['home', 'demo', 'try', 'create', 'vaults', 'chip', 'activity', 'agents', 'safety', 'roadmap']);
+
+/** Call once, before the router reads the hash. Returns true inside Telegram. */
+export function startTelegram() {
+  if (!inTelegram) return false;
+  try { sessionStorage.setItem(KEY, '1'); if (tgPlatform) sessionStorage.setItem(KEY + '.platform', tgPlatform); } catch { /* private mode */ }
+  document.documentElement.classList.add('tg');
+  postEvent('web_app_ready');
+  postEvent('web_app_expand');
+  postEvent('web_app_set_header_color', { color: '#0c1714' });
+  postEvent('web_app_set_background_color', { color: '#0c1714' });
+  postEvent('web_app_set_bottom_bar_color', { color: '#0c1714' });
+  if (fromTelegram) { // launch URL → the page's own route; Telegram's launch data leaves the address bar
+    const start = hashParams.get('tgWebAppStartParam') || query.get('p') || '';
+    const page = PAGES.has(start) ? start : '';
+    const keep = location.hash && !hashParams.has('tgWebAppData') && !hashParams.has('tgWebAppPlatform') ? location.hash : '';
+    history.replaceState(null, '', location.pathname + (keep || (page ? '#/' + page : '')));
+  }
+  // Outside links: a Mini App's web view either ignores target=_blank or opens it inside itself with no way back.
+  document.addEventListener('click', (e) => {
+    const a = e.target.closest?.('a[href]');
+    if (!a || a.dataset.a) return;
+    const href = a.getAttribute('href');
+    if (!href || href.startsWith('#')) return;
+    let u; try { u = new URL(href, location.href); } catch { return; }
+    if (u.origin === location.origin) return;
+    if (u.protocol === 'https:' || u.protocol === 'http:') { e.preventDefault(); openOutside(u.toString()); }
+  }, true);
+  return true;
+}

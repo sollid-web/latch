@@ -9,6 +9,7 @@ import {
 } from './core.js';
 import { evalChip, pack, MODES, DEPTHS, depthWord, VOLS, SAFETY, curve, depthOf, GATE_COUNT, SAFE } from './strategy.js';
 import { storyNode, waysNode } from './story.js';
+import { startTelegram, inTelegram } from './tg.js';
 
 const HAS2 = !!C.factory2;
 const CID2 = C.circuit2Id ?? 2;
@@ -221,6 +222,7 @@ hooks(() => renderBg(), () => refresh());
 
 /* ================================================================ shared bits */
 
+const TG_BOT = 'https://t.me/okblatchbot'; // the bot that opens Latch as a Telegram Mini App
 const PAGES = [['home', 'Home'], ['demo', 'Demo'], ['try', 'Try it'], ['create', 'Create'], ['vaults', 'My vaults'], ['chip', 'The chip'], ['activity', 'Activity'], ['agents', 'Agents'], ['safety', 'Safety'], ['roadmap', 'Roadmap']];
 const LOGO = `<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M8 3v4M12 3v4M16 3v4M8 17v4M12 17v4M16 17v4M3 8h4M3 12h4M3 16h4M17 8h4M17 12h4M17 16h4" stroke="currentColor" stroke-width="1.6"/><rect x="8.5" y="8.5" width="7" height="7" rx="1" fill="currentColor"/></svg>`;
 const ICON = {
@@ -945,7 +947,7 @@ function pageRoadmap() {
     ['prog', 'More markets', 'BTC, ETH and SOL. Today’s contracts already pass 80 tests for them.'],
     ['next', 'Deeper liquidity', 'Route trades across X Layer’s pools and split big orders over time.'],
     ['plan', 'Trusted with more', 'A professional security audit, and lower fees for high volume.'],
-    ['plan', 'Everywhere you are', 'An OKX Wallet Discover listing, and a message when your vault trades.'],
+    ['prog', 'Everywhere you are', 'Latch in Telegram (@okblatchbot) with a message when your vault trades. Next: an OKX Wallet Discover listing.'],
   ];
   const cols = [
     ['For savers', 'Rules you set once, carried out while you’re away.', [
@@ -955,7 +957,7 @@ function pageRoadmap() {
       ['live', 'Withdraw any time, even from the on-chain copy'],
       ['prog', 'Vaults for BTC, ETH and SOL', MULTI],
       ['next', 'Bigger trades at better prices'],
-      ['plan', 'A message each time your vault trades'],
+      ['live', 'Latch in Telegram, with a message each time your vault trades', TG_BOT],
     ], ['#/create', 'Create a vault']],
     ['For builders and AI agents', 'Everything the site does, from a terminal or a prompt.', [
       ['live', 'The latch command-line tool on npm', 'https://www.npmjs.com/package/latch-xlayer'],
@@ -1083,7 +1085,7 @@ function pickerView() {
   if (pk.step === 'wc') {
     body = `<p class="dlg-text">Open your wallet app on your phone and scan this code with its scanner. It works with OKX Wallet, Bitget Wallet, MetaMask, Trust Wallet and other WalletConnect wallets that support X Layer.</p>
       <div class="qr" aria-label="WalletConnect code">${pk.qr || `<span class="muted">${esc(pk.busy || 'Making a code')}…</span>`}</div>
-      ${pk.uri ? `<div class="row gap wrapr">${mobile ? `<a class="btn primary sm" href="${esc(pk.uri)}">Open wallet app</a>` : ''}<button class="btn quiet sm" data-a="copyWc">${pk.copied ? 'Copied' : 'Copy code as a link'}</button></div>
+      ${pk.uri ? `<div class="row gap wrapr">${mobile && !inTelegram ? `<a class="btn primary sm" href="${esc(pk.uri)}">Open wallet app</a>` : ''}<button class="btn quiet sm" data-a="copyWc">${pk.copied ? 'Copied' : 'Copy code as a link'}</button></div>
         <p class="fine">After you approve in the wallet, this page connects by itself. ${mobile ? 'On this phone, “Open wallet app” asks which wallet to use.' : ''}</p>` : ''}
       <div class="row between"><button class="btn quiet sm" data-a="wcBack">Back</button></div>`;
   } else {
@@ -1095,7 +1097,7 @@ function pickerView() {
       ${scan || okxApp ? `<h3 class="wgrp">${mobile ? 'Wallet apps' : 'On your phone'}</h3><ul class="wlist">${okxApp}${scan}</ul>` : ''}
       ${mobile ? `<details class="wmore"><summary>Open Latch inside your wallet app instead</summary>
         <p class="fine">Open the wallet app, go to its browser (Discover), and open this page there. Then tap Connect wallet.</p>
-        <div class="row gap wrapr"><a class="btn quiet sm" href="${esc(okxWalletLink())}" rel="noopener">OKX Wallet app</a><a class="btn quiet sm" href="${esc(okxAppLink())}" rel="noopener">OKX app</a><button class="btn quiet sm" data-a="copyLink">${S.copied ? 'Link copied' : 'Copy page link'}</button></div></details>` : ''}
+        <div class="row gap wrapr">${inTelegram ? '' : `<a class="btn quiet sm" href="${esc(okxWalletLink())}" rel="noopener">OKX Wallet app</a>`}<a class="btn quiet sm" href="${esc(okxAppLink())}" rel="noopener">OKX app</a><button class="btn quiet sm" data-a="copyLink">${S.copied ? 'Link copied' : 'Copy page link'}</button></div></details>` : ''}
       <p class="fine">Latch runs on X Layer (chain 196). Your wallet needs to support it. Connecting only shares your address; every action asks you to approve it in your wallet.</p>`;
   }
   return `<div class="modal" role="dialog" aria-modal="true" aria-labelledby="pk-t"><div class="sheet small picker">
@@ -1109,7 +1111,7 @@ function mobileHelp() {
   if (!S.mobileHelp) return '';
   return `<section class="wrap note" role="status"><p><b>Open Latch inside your wallet app.</b> Phone browsers can't connect to a wallet directly.</p>
     <ol class="terms" style="margin-top:8px"><li>Tap <b>Open in OKX Wallet app</b> (the Web3 wallet). If your wallet is inside the OKX exchange app, tap <b>Open in OKX app</b>. If nothing opens, tap <b>Copy link</b>.</li><li>Open the <b>OKX Wallet</b> app (or the OKX app, then switch to <b>Wallet</b>).</li><li>Go to <b>Discover</b> (the browser), paste the link and open it.</li><li>Tap <b>Connect wallet</b> there.</li></ol>
-    <div class="row gap" style="flex-wrap:wrap"><a class="btn primary sm" href="${esc(okxWalletLink())}" rel="noopener">Open in OKX Wallet app</a><a class="btn quiet sm" href="${esc(okxAppLink())}" rel="noopener">Open in OKX app</a><button class="btn quiet sm" data-a="copyLink">${S.copied ? 'Link copied' : 'Copy link'}</button><button class="btn quiet sm" data-a="hideHelp">Close</button></div></section>`;
+    <div class="row gap" style="flex-wrap:wrap">${inTelegram ? '' : `<a class="btn primary sm" href="${esc(okxWalletLink())}" rel="noopener">Open in OKX Wallet app</a>`}<a class="btn quiet sm" href="${esc(okxAppLink())}" rel="noopener">Open in OKX app</a><button class="btn quiet sm" data-a="copyLink">${S.copied ? 'Link copied' : 'Copy link'}</button><button class="btn quiet sm" data-a="hideHelp">Close</button></div></section>`;
 }
 
 function render() {
@@ -1119,7 +1121,7 @@ function render() {
   const focus = document.activeElement?.id;
   const page = { home: pageHome, demo: pageDemo, try: pageTry, create: pageCreate, vaults: pageVaults, chip: pageChip, activity: pageActivity, agents: pageAgents, safety: pageSafety, roadmap: pageRoadmap }[S.page] || pageHome;
   app.innerHTML = header() + `<main id="main">${mobileHelp()}${S.note ? `<p class="wrap note" role="status">${esc(S.note)}</p>` : ''}${page()}</main>
-    <footer class="wrap foot"><span>${C.onchain ? 'You are on the on-chain copy of Latch, served from X Layer (DeWEB). ' : ''}Latch runs on X Layer. Every vault trade is sized by TapeOut circuit #${CID2}. Built for the X Layer TapeOut Accelerate hackathon, 2026.${!C.onchain && C.deweb ? ` Also on chain: <a href="${esc(C.deweb.url)}" target="_blank" rel="noopener">${esc(C.deweb.name)}</a>.` : ''}</span><span>${HAS2 ? link(C.factory2, 'address', 'Vault factory') + ' · ' : ''}<a href="${C.repo}" target="_blank" rel="noopener">GitHub</a></span><span class="indep">Independent project on X Layer. Not affiliated with OKX.</span></footer>` + mobileNav() + dialogView() + pickerView();
+    <footer class="wrap foot"><span>${C.onchain ? 'You are on the on-chain copy of Latch, served from X Layer (DeWEB). ' : ''}Latch runs on X Layer. Every vault trade is sized by TapeOut circuit #${CID2}. Built for the X Layer TapeOut Accelerate hackathon, 2026.${!C.onchain && C.deweb ? ` Also on chain: <a href="${esc(C.deweb.url)}" target="_blank" rel="noopener">${esc(C.deweb.name)}</a>.` : ''}</span><span>${HAS2 ? link(C.factory2, 'address', 'Vault factory') + ' · ' : ''}<a href="${C.repo}" target="_blank" rel="noopener">GitHub</a>${C.onchain ? '' : ` · <a href="${TG_BOT}" target="_blank" rel="noopener">Telegram</a>`}</span><span class="indep">Independent project on X Layer. Not affiliated with OKX.</span></footer>` + mobileNav() + dialogView() + pickerView();
   // the bottom bar scrolls sideways; keep the page you are on visible in it
   const bar = app.querySelector('.nav-m'); const here = bar?.querySelector('a.on');
   if (bar && here) bar.scrollLeft = here.offsetLeft - (bar.clientWidth - here.offsetWidth) / 2;
@@ -1438,6 +1440,7 @@ document.addEventListener('keydown', (e) => {
   if (S.dialog && !S.busy) { S.dialog = null; render(); }
 });
 
+startTelegram(); // inside Telegram: ready/expand, and the launch link becomes a page route (before route() reads it)
 S.c = loadDraft();
 route();
 refresh();

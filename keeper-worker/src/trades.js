@@ -135,6 +135,7 @@ export async function recordTrades(opts) {
   const urlOf = (i) => rpcs[i % rpcs.length];
   const send = (g, i) => { const url = urlOf(i); return per <= 1 && g.length === 1 ? one(url, 'eth_getLogs', q(...g[0]).params, fetchFn).then((x) => [x]) : rpcBatch(url, g.map((w) => q(...w)), fetchFn); };
   let cursor = BigInt(state.cursor), found = 0, used = 0, waves = 0, rr = state.rr || 0;
+  const fresh = []; // trades first seen in this run (for trade alerts)
   delete state.error;
   outer: while (used < requests && cursor <= head) {
     const groups = []; let c = cursor;
@@ -172,7 +173,7 @@ export async function recordTrades(opts) {
       }
       for (const logs of r.value) for (const l of logs || []) {
         const t = decode(l, v2set);
-        if (t && !seen.has(t.id)) { seen.add(t.id); state.trades.push(t); found++; }
+        if (t && !seen.has(t.id)) { seen.add(t.id); state.trades.push(t); fresh.push(t); found++; }
       }
       cursor = groups[i][groups[i].length - 1][1] + 1n;
     }
@@ -187,7 +188,8 @@ export async function recordTrades(opts) {
   if (state.trades.length > MAX_KEEP) state.trades.length = MAX_KEEP;
   const catchingUp = BigInt(state.cursor) < head - 5n;
   const due = (opts.now ?? Date.now()) - (state.savedAt || 0) > 30 * 60 * 1000;
-  return save(kv, state, found > 0 || catchingUp || due || listsReset || !!state.error, found, opts.now);
+  const r = await save(kv, state, found > 0 || catchingUp || due || listsReset || !!state.error, found, opts.now);
+  return { ...r, fresh };
 }
 
 const FACT = parseAbi(['function vaultCount() view returns (uint256)', 'function vaults(uint256) view returns (address)']);
