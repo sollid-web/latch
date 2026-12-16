@@ -1,0 +1,122 @@
+{
+  "_comment": "Every asset Latch can trade, in one place, so the command line, the agent and the website never hardcode OKB. An asset with no factory cannot be traded yet; `why` says what is missing. Token addresses come from OKX's X Layer RWA list (https://www.okx.com/en-us/x-rwa); pools and liquidity were read on chain by scripts/check-asset-pools.mjs.",
+  "quote": {
+    "symbol": "USDT0",
+    "address": "0x779Ded0c9e1022225f8E0630b35a9b54bE713736",
+    "decimals": 6
+  },
+  "venues": [
+    {
+      "venue": "OKX",
+      "url": "https://www.okx.com/api/v5/market/ticker?instId={DASH}",
+      "pick": "data.0.last"
+    },
+    {
+      "venue": "CoinGecko",
+      "url": "https://api.coingecko.com/api/v3/simple/price?ids={GECKO}&vs_currencies=usd",
+      "pick": "{GECKO}.usd"
+    },
+    {
+      "venue": "Gate",
+      "url": "https://api.gateio.ws/api/v4/spot/tickers?currency_pair={UNDER}",
+      "pick": "0.last"
+    },
+    {
+      "venue": "KuCoin",
+      "url": "https://api.kucoin.com/api/v1/market/orderbook/level1?symbol={DASH}",
+      "pick": "data.price"
+    },
+    {
+      "venue": "MEXC",
+      "url": "https://api.mexc.com/api/v3/ticker/price?symbol={PLAIN}",
+      "pick": "price"
+    },
+    {
+      "venue": "LBank",
+      "url": "https://api.lbkex.com/v2/ticker/24hr.do?symbol={LOWER}",
+      "pick": "data.0.ticker.latest"
+    },
+    {
+      "venue": "XT",
+      "url": "https://sapi.xt.com/v4/public/ticker/price?symbol={LOWER}",
+      "pick": "result.0.p"
+    }
+  ],
+  "assets": {
+    "okb": {
+      "name": "OKB",
+      "symbol": "WOKB",
+      "address": "0xe538905cf8410324e03A5A23C1c177a474D59b2b",
+      "decimals": 18,
+      "pair": {
+        "DASH": "OKB-USDT",
+        "UNDER": "OKB_USDT",
+        "LOWER": "okb_usdt",
+        "PLAIN": "OKBUSDT",
+        "GECKO": "okb"
+      },
+      "pool": "0xe3BE6A0137f1b0602Fc1a4841686f43B340a5082",
+      "poolFee": 500,
+      "factory": "0x6950d27b335c88995F125B9f5Fe6F9e0b11B74d9",
+      "status": "live",
+      "native": true
+    },
+    "btc": {
+      "name": "Bitcoin",
+      "symbol": "xBTC",
+      "address": "0xb7c00000bcdeef966b20b3d884b98e64d2b06b4f",
+      "decimals": 8,
+      "pair": {
+        "DASH": "BTC-USDT",
+        "UNDER": "BTC_USDT",
+        "LOWER": "btc_usdt",
+        "PLAIN": "BTCUSDT",
+        "GECKO": "bitcoin"
+      },
+      "pool": null,
+      "poolFee": 500,
+      "factory": null,
+      "status": "waiting",
+      "why": "The best USDT0 pool held about 5,600 USDT0 on 30 Nov 2026 and priced BTC about 20% under the exchanges, with one slot of price history. A vault needs a 30-minute average and a fair price, so no factory is deployed. Re-check with scripts/check-asset-pools.mjs.",
+      "poolNote": "The pool address is not recorded here because it has not been verified in full. Run scripts/check-asset-pools.mjs to read the live pools for this token."
+    },
+    "eth": {
+      "name": "Ethereum",
+      "symbol": "xETH",
+      "address": "0xe7b000003a45145decf8a28fc755ad5ec5ea025a",
+      "decimals": 18,
+      "pair": {
+        "DASH": "ETH-USDT",
+        "UNDER": "ETH_USDT",
+        "LOWER": "eth_usdt",
+        "PLAIN": "ETHUSDT",
+        "GECKO": "ethereum"
+      },
+      "pool": null,
+      "poolFee": 500,
+      "factory": null,
+      "status": "waiting",
+      "why": "The USDT0 pool held about 4,500 USDT0 on 30 Nov 2026 but had no active liquidity and read a price of zero, so there is nothing to trade against yet.",
+      "poolNote": "The pool address is not recorded here because it has not been verified in full. Run scripts/check-asset-pools.mjs to read the live pools for this token."
+    },
+    "sol": {
+      "name": "Solana",
+      "symbol": "xSOL",
+      "address": "0x505000008de8748dbd4422ff4687a4fc9beba15b",
+      "decimals": 9,
+      "pair": {
+        "DASH": "SOL-USDT",
+        "UNDER": "SOL_USDT",
+        "LOWER": "sol_usdt",
+        "PLAIN": "SOLUSDT",
+        "GECKO": "solana"
+      },
+      "pool": null,
+      "poolFee": 500,
+      "factory": null,
+      "status": "waiting",
+      "why": "The USDT0 pool held about 7,100 USDT0 on 30 Nov 2026 at a fair price, but kept one slot of price history, so the 30-minute average a vault needs is not available yet.",
+      "poolNote": "The pool address is not recorded here because it has not been verified in full. Run scripts/check-asset-pools.mjs to read the live pools for this token."
+    }
+  }
+}
