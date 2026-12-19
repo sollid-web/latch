@@ -17,7 +17,17 @@ npm install -g latch-xlayer
 latch --help
 ```
 
-Commands: `market`, `try`, `vaults`, `status`, `create`, `fund`, `wrap`, `pause`, `resume`, `strategy`, `withdraw`, `tick`. Run `latch --help` for details.
+Commands: `market`, `assets`, `try`, `vaults`, `status`, `create`, `fund`, `wrap`, `pause`, `resume`, `strategy`, `withdraw`, `tick`. Run `latch --help` for details.
+
+## More than OKB
+
+Every command takes `--asset` (default `okb`). OKB is the only asset with a vault factory deployed today; BTC, ETH and SOL are listed and refused with the exact reason, so an agent gets an answer rather than a failure:
+
+```
+latch assets                      # what trades today, and what each of the rest is waiting for
+latch market --asset btc
+{ "error": "Latch cannot trade Bitcoin yet. The best USDT0 pool held about 5,600 USDT0 … Tradable today: okb." }
+```
 
 - App: https://okblatch.xyz · Agents guide: https://okblatch.xyz/#/agents
 - Skill for AI agents: `npx skills add sollid-web/latch`

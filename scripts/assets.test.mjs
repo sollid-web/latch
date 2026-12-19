@@ -29,5 +29,15 @@ check('a dotted path reads a nested value', pickFrom({ data: [{ last: '85.1' }] 
 check('a missing path gives undefined rather than throwing', pickFrom({ a: 1 }, 'b.c.d') === undefined);
 check('describe() works for assets that are not tradable yet', describeAsset('btc').name === 'Bitcoin' && describeAsset('nope') === null);
 
+// The command line ships as a single file, so it carries a copy of the registry. If the two ever
+// drift, a command could prepare a transaction against an address the registry no longer lists.
+{
+  const { execFileSync } = await import('node:child_process');
+  let synced = true, detail = '';
+  try { execFileSync('node', ['scripts/sync-cli-assets.mjs', '--check'], { encoding: 'utf8' }); }
+  catch (e) { synced = false; detail = (e.stderr || e.stdout || '').trim(); }
+  check('the command line\'s copy of the registry matches deployments/assets.json', synced, detail);
+}
+
 console.log(`\n${ok} passed, ${bad} failed`);
 process.exit(bad ? 1 : 0);

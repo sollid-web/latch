@@ -7,6 +7,10 @@ The tokens are OKX's own wrapped versions on X Layer, listed at https://www.okx.
 xBTC `0xb7c00000bcdeef966b20b3d884b98e64d2b06b4f`, xETH `0xe7b000003a45145decf8a28fc755ad5ec5ea025a`,
 xSOL `0x505000008de8748dbd4422ff4687a4fc9beba15b`. BNB is not on X Layer as far as we can find, so it is not on the list.
 
+All of that lives in one file, `deployments/assets.json`, read by `scripts/assets.mjs`. Nothing else hardcodes an
+asset: the command line carries a generated copy of it (`node scripts/sync-cli-assets.mjs`, because the command line
+ships as a single file) and a test fails if the two ever drift.
+
 ## Why this is not a rebuild
 
 Every vault factory is deployed with its token pair and pool as settings (`baseToken`, `quoteToken`, `pool` in
@@ -23,7 +27,7 @@ order in the pool. The chip only sees "how far has the price moved, how jumpy is
 | 3 | Find a deep enough route for each asset: other stablecoin pools (USDT, USDC, USDG) and OKX DEX's aggregator | To do: this is now the first job |
 | 3b | Rehearse a BTC factory on a copy of mainnet (create, fund, buy, take profit, withdraw) | To do |
 | 4 | Agent: check every factory, not only OKB's | To do |
-| 5 | Command line: `--asset btc / eth / sol / okb` on every command | To do |
+| 5 | Command line: `--asset btc / eth / sol / okb` on every command | **Done, 19 Dec.** Every command takes `--asset`, and `latch assets` lists what trades today and what each of the rest is waiting for, in the registry's own words. An asset with no factory is refused with that sentence as ordinary JSON, not a crash. `agent/asset.test.mjs`: 16 checks against a stub chain, including that the same pool tick prices an 8-decimal token 10^10 away from an 18-decimal one — the bug a plain `--asset btc` would otherwise have shipped. |
 | 6 | Website: an asset picker on Create, Try it and Demo; vault cards and Activity per asset | To do |
 | 7 | Deploy the factories on mainnet (after the rehearsal, with the builder's approval for each), then merge into `main` | To do |
 
@@ -62,4 +66,9 @@ git checkout multi-asset
 cd audit/swap && npm i && cd ../..
 node audit/multi/assets.test.mjs          # needs anvil (Foundry)
 node scripts/check-asset-pools.mjs        # reads X Layer mainnet, sends nothing
+node scripts/assets.test.mjs              # the registry, and that the command line's copy of it matches
+cd agent && npm i && node asset.test.mjs  # --asset, on a stub chain; no network, no anvil
 ```
+
+No anvil? `npm i @foundry-rs/anvil` publishes the same binary, and
+`node_modules/@foundry-rs/anvil-linux-amd64/bin` on `PATH` is enough to run every suite above.
