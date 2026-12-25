@@ -156,6 +156,8 @@ The hosted Cloudflare Worker checks vaults every minute, previews and simulates 
 | `contracts/LatchDeposit.sol` | Caller-authorized vault deposits |
 | `contracts/UniMath.sol` | Uniswap TWAP and quote math |
 | `circuits/circuit2.py` | Circuit #2 rules, NAND builder, and exhaustive checks |
+| `docs/STRATEGY-CHIP-SPEC.md` | The rulebook a strategy chip must meet to decide trades for a Latch vault |
+| `scripts/check-strategy-chip.mjs` | Checks any chip against that rulebook, offline, on all 65,536 inputs |
 | `circuits/circuit2.json` | TAP-02 netlist export |
 | `web/` | Website and browser-side circuit explorer |
 | `keeper-worker/` | Hosted keeper and read-only trade recorder |
@@ -275,6 +277,7 @@ Latch stays live after the hackathon. In order:
 ## Project docs
 
 - [Hackathon submission](SUBMISSION.md)
+- [Strategy chip rulebook](docs/STRATEGY-CHIP-SPEC.md)
 - [Current system status](STATUS.md)
 - [X Layer mainnet checklist](docs/MAINNET-CHECKLIST.md)
 - [AI-agent CLI guide](agent/README.md)
