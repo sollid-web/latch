@@ -1,0 +1,23 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  // The agent for the pairs in deployments/pairs.json. Separate from latch-keeper (wrangler.jsonc), which keeps running USDT0/OKB.
+  "name": "latch-pairs-keeper",
+  "main": "src/pairs-index.js",
+  "compatibility_date": "2026-11-04",
+  "observability": { "enabled": true },
+  "triggers": { "crons": ["* * * * *", "*/2 * * * *"] },
+  "routes": [{ "pattern": "pairs-agent.okblatch.xyz", "custom_domain": true }],
+  "workers_dev": false,
+  // The same storage as latch-keeper; this Worker only uses keys that start with "pairs:".
+  "kv_namespaces": [{ "binding": "TRADES", "id": "53c81bd92ac2455eb1aef438b8758327" }],
+  "vars": {
+    "RPC_URL": "https://rpc.xlayer.tech",
+    "CHAIN_ID": "196",
+    "MAX_DIVERGENCE_PCT": "2",
+    "MAX_GAS_GWEI": "50",
+    // Cloudflare's free plan allows 50 requests per run; test/pairs.mjs checks the worst case with these two limits.
+    "MAX_SENDS_PER_RUN": "3",
+    "MAX_CHECKS_PER_RUN": "10"
+  }
+  // PAIRS_KEEPER_PRIVATE_KEY is a secret: npx wrangler secret put PAIRS_KEEPER_PRIVATE_KEY -c wrangler.pairs.jsonc
+}

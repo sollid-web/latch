@@ -1,0 +1,124 @@
+{
+  "chainId": 196,
+  "processor": "0x3728a5dfE596F6bF7309cA911e61ecaC9b0b6813",
+  "circuitId": 2,
+  "router": "0x4f0C28f5926AFDA16bf2506D5D9e57Ea190f9bcA",
+  "uniswapFactory": "0x4B2ab38DBF28D31D467aA8993f6c2585981D6804",
+  "treasury": "0xb4bDEAc86CBdd0C148BB98504e1c35d8451A23a4",
+  "twapWindow": 1800,
+  "slippageBps": 100,
+  "agentUrl": "https://pairs-agent.okblatch.xyz",
+  "hostedKeeper": null,
+  "pairs": [
+    {
+      "id": "okb-usdc",
+      "base": {
+        "asset": "okb",
+        "name": "OKB",
+        "symbol": "WOKB",
+        "address": "0xe538905cf8410324e03A5A23C1c177a474D59b2b",
+        "decimals": 18,
+        "wrapsOkb": true
+      },
+      "quote": {
+        "symbol": "USDC",
+        "address": "0xB6CEceAB302E2E4948951eE7843FC24E92933061",
+        "decimals": 6
+      },
+      "pool": "0x9f73888Fb725A3409548BC8d2e42365AC063E148",
+      "poolFee": 500,
+      "minBuy": "1000000",
+      "minSell": "10000000000000000",
+      "factory": null,
+      "depositor": null
+    },
+    {
+      "id": "okb-usdg",
+      "base": {
+        "asset": "okb",
+        "name": "OKB",
+        "symbol": "WOKB",
+        "address": "0xe538905cf8410324e03A5A23C1c177a474D59b2b",
+        "decimals": 18,
+        "wrapsOkb": true
+      },
+      "quote": {
+        "symbol": "USDG",
+        "address": "0x4ae46a509F6b1D9056937BA4500cb143933D2dc8",
+        "decimals": 6
+      },
+      "pool": "0x5d7E3Ad08B0C52e460787677B0632Cd024Df437C",
+      "poolFee": 500,
+      "minBuy": "1000000",
+      "minSell": "10000000000000000",
+      "factory": null,
+      "depositor": null
+    },
+    {
+      "id": "btc-usdg",
+      "base": {
+        "asset": "btc",
+        "name": "BTC",
+        "symbol": "xBTC",
+        "address": "0xb7C00000bcDEeF966b20B3D884B98E64d2b06b4f",
+        "decimals": 8,
+        "wrapsOkb": false
+      },
+      "quote": {
+        "symbol": "USDG",
+        "address": "0x4ae46a509F6b1D9056937BA4500cb143933D2dc8",
+        "decimals": 6
+      },
+      "pool": "0x520F8c07A529FFb5230e76bCb8EA553D664e5b76",
+      "poolFee": 500,
+      "minBuy": "1000000",
+      "minSell": "2000",
+      "factory": null,
+      "depositor": null
+    },
+    {
+      "id": "eth-usdg",
+      "base": {
+        "asset": "eth",
+        "name": "ETH",
+        "symbol": "xETH",
+        "address": "0xE7B000003A45145decf8a28FC755aD5eC5EA025A",
+        "decimals": 18,
+        "wrapsOkb": false
+      },
+      "quote": {
+        "symbol": "USDG",
+        "address": "0x4ae46a509F6b1D9056937BA4500cb143933D2dc8",
+        "decimals": 6
+      },
+      "pool": "0x6E18CEbFb9C5BBcf127b97a6daB026E941FfF6D5",
+      "poolFee": 500,
+      "minBuy": "1000000",
+      "minSell": "700000000000000",
+      "factory": null,
+      "depositor": null
+    },
+    {
+      "id": "sol-usdg",
+      "base": {
+        "asset": "sol",
+        "name": "SOL",
+        "symbol": "xSOL",
+        "address": "0x505000008DE8748DBd4422ff4687a4FC9bEba15b",
+        "decimals": 9,
+        "wrapsOkb": false
+      },
+      "quote": {
+        "symbol": "USDG",
+        "address": "0x4ae46a509F6b1D9056937BA4500cb143933D2dc8",
+        "decimals": 6
+      },
+      "pool": "0x1284d2df2bF7DaC317D219d055Bd16F8259E06Df",
+      "poolFee": 500,
+      "minBuy": "1000000",
+      "minSell": "20000000",
+      "factory": null,
+      "depositor": null
+    }
+  ]
+}
