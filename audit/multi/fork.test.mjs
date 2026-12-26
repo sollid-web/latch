@@ -319,11 +319,17 @@ try {
   T('T11');
   const freezeFn = {}; for (const t of [QUOTE, BASE]) for (const f of ['denyList', 'isBlacklisted', 'isFrozen', 'isBlocked']) if (!freezeFn[t] && await read(t, ERC, f, [stranger]).then(() => true, () => false)) freezeFn[t] = f;
   const sym = { [QUOTE]: P.quote, [BASE]: P.base };
+  // Issuers differ: most refuse a transfer TO a frozen address, but USDT0 only blocks the sender (TetherToken.sol). Ask the real token.
+  const blocksReceiver = {}; for (const t of Object.keys(freezeFn)) await isolated(async () => {
+    if (!(await turnOn(t, freezeFn[t], [stranger]))) return check(`${sym[t]} freeze could be simulated`, false);
+    blocksReceiver[t] = (await why(trader, t, ERC, 'transfer', [stranger, 1n])) !== 'OK'; note(`${sym[t]} ${blocksReceiver[t] ? 'refuses' : 'allows'} transfers to a frozen address`);
+  });
   for (const [dir, v] of [[0, buy], [1, sell]]) {
     for (const [label, t, x, stuck] of [['the vault', tokIn[dir], v, true], ['the treasury', tokIn[dir], TREASURY, false], ['savings', tokOut[dir], savings, false], ['the pool', tokIn[dir], P.pool, false]]) {
       if (!freezeFn[t]) { note(`${sym[t]} has no freeze to test (${label})`); continue; }
       await isolated(async () => {
         if (!(await turnOn(t, freezeFn[t], [x]))) return check(`${sym[t]} freeze of ${label} could be simulated`, false);
+        if (!stuck && !blocksReceiver[t]) { const r = await trade(dir, v); return check(`${dir ? 'sell' : 'buy'}, ${sym[t]} issuer freezes ${label}: it can still receive, so the trade settles exactly, owner can withdraw`, r.traded && r.exact && (await why(owner, v, Vault.abi, 'withdraw', [tokIn[dir], owner, MAX])) === 'OK', r.reason); }
         const before = await bal(tokIn[dir], v), r = await raw(bot, v, encodeFunctionData({ abi: Vault.abi, functionName: 'tick' })), w = await why(owner, v, Vault.abi, 'withdraw', [tokIn[dir], owner, MAX]);
         check(`${dir ? 'sell' : 'buy'}, ${sym[t]} issuer freezes ${label}: trade refused, nothing moves, owner ${stuck ? 'CANNOT withdraw (money is stuck)' : 'can withdraw'}`, r.status !== '0x1' && (await bal(tokIn[dir], v)) === before && (w === 'OK') === !stuck, `${r.status} ${w}`);
       });

@@ -1,7 +1,7 @@
 // How does each token REALLY behave? Tested on a local copy (fork) of X Layer mainnet; nothing is sent to mainnet.
 // For one token: are transfers exact (no fee, no rounding), do balances drift with time (rebasing), and what is
 // refused when the issuer freezes an address or pauses the token. LatchVault.tick() needs exact balances.
-//   ANVIL=/path/to/anvil node audit/multi/token-probe.mjs <xBTC|xETH|xSOL|WOKB|USDG|USDC> [block] [port]
+//   ANVIL=/path/to/anvil node audit/multi/token-probe.mjs <xBTC|xETH|xSOL|WOKB|USDG|USDC|USDT0> [block] [port]
 // Freezes and pauses are simulated by writing the flag into the token's own storage on the copy.
 import { spawn } from 'node:child_process';
 import { createPublicClient, createWalletClient, http, parseAbi, toHex, pad, encodeFunctionData } from 'viem';
@@ -16,6 +16,7 @@ const TOKENS = {
   WOKB: ['0xe538905cf8410324e03a5a23c1c177a474d59b2b', '0x9f73888fb725a3409548bc8d2e42365ac063e148'],
   USDG: ['0x4ae46a509f6b1d9056937ba4500cb143933d2dc8', '0xbb9a35f790ea6ea9763b99e885f33bcf95860d40'],
   USDC: ['0xb6ceceab302e2e4948951ee7843fc24e92933061', '0xbb9a35f790ea6ea9763b99e885f33bcf95860d40'],
+  USDT0: ['0x779ded0c9e1022225f8e0630b35a9b54be713736', '0x0cbe0dbe1400e57f371a38bd3b9bc80f7c3676da'],
 };
 const ROUTER = '0x4f0c28f5926afda16bf2506d5d9e57ea190f9bca', TREASURY = '0xb4bdeac86cbdd0c148bb98504e1c35d8451a23a4';
 const name = process.argv[2];
@@ -30,7 +31,7 @@ const c = createPublicClient({ chain: xLayer, transport: http(url, { timeout: 60
 const rpc = (method, params = []) => c.request({ method, params });
 const A = parseAbi(['function balanceOf(address) view returns (uint256)', 'function transfer(address,uint256) returns (bool)', 'function approve(address,uint256) returns (bool)',
   'function transferFrom(address,address,uint256) returns (bool)', 'function denyList(address) view returns (bool)', 'function isBlacklisted(address) view returns (bool)',
-  'function isFrozen(address) view returns (bool)', 'function paused() view returns (bool)']);
+  'function isFrozen(address) view returns (bool)', 'function isBlocked(address) view returns (bool)', 'function paused() view returns (bool)']);
 const rd = (functionName, args = []) => c.readContract({ address: t, abi: A, functionName, args });
 const bal = (a) => rd('balanceOf', [a]);
 const send = async (from, fn, args) => {
@@ -40,7 +41,7 @@ const send = async (from, fn, args) => {
   throw new Error('no receipt for ' + hash);
 };
 const can = async (account, functionName, args) => { try { await c.simulateContract({ account, address: t, abi: A, functionName, args }); return 'allowed'; } catch { return 'REFUSED'; } };
-const say = (s) => console.log(name.padEnd(5) + s);
+const say = (s) => console.log(name.padEnd(6) + s);
 /** Turn a yes/no view (frozen, paused) on, by finding the storage slot it reads. */
 async function turnOn(fn, args) {
   const { accessList } = await rpc('eth_createAccessList', [{ to: t, data: encodeFunctionData({ abi: A, functionName: fn, args }) }, 'latest']);
@@ -78,7 +79,7 @@ try {
   say(`balance drift over a simulated year: wallet ${after[0] - before[0]}, pool ${after[1] - before[1]}`); if (after[0] !== before[0] || after[1] !== before[1]) exit = 1;
   await rpc('evm_revert', [s]);
   await send(a1, 'approve', [a3, seed]);
-  for (const fn of ['denyList', 'isBlacklisted', 'isFrozen']) {
+  for (const fn of ['denyList', 'isBlacklisted', 'isFrozen', 'isBlocked']) {
     if (!(await rd(fn, [a1]).then(() => true, () => false))) continue;
     say(`freeze check is ${fn}(); router/treasury/pool frozen today: ${(await Promise.all([ROUTER, TREASURY, holder].map((x) => rd(fn, [x])))).join('/')}`);
     for (const [label, x] of [['sender', a1], ['recipient', a2], ['spender', a3]]) {
