@@ -8,7 +8,7 @@
   "twapWindow": 1800,
   "slippageBps": 100,
   "agentUrl": "https://pairs-agent.okblatch.xyz",
-  "hostedKeeper": null,
+  "hostedKeeper": "0xc5d04a49B54612e0b05aa095Fc71Ea6281Ef918d",
   "pairs": [
     {
       "id": "okb-usdc",
@@ -29,8 +29,8 @@
       "poolFee": 500,
       "minBuy": "1000000",
       "minSell": "10000000000000000",
-      "factory": null,
-      "depositor": null
+      "factory": "0x03d389C472B6d06A4A1E3DDBd4da7D5884828A73",
+      "depositor": "0xf794B540e7D7Ed48eF71b5a0AE73C90585C6272e"
     },
     {
       "id": "okb-usdg",
