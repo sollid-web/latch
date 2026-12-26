@@ -1,14 +1,13 @@
 // @ts-check
 // Cloudflare Worker entry for the new pairs' agent (deployments/pairs.json). Deploy: npx wrangler deploy -c wrangler.pairs.jsonc
-//  - every minute:    checks prices and sends tick() for vaults whose own rules and chip say yes
-//  - every 2 minutes: records these pairs' trades (read-only) for the website's history
+//  - runs every minute on one schedule: four minutes in five it checks prices and sends tick() for vaults whose own rules
+//    and chip say yes; the fifth records these pairs' trades (read-only) for the website's history
 //  - GET /       a read-only dry run: what the agent would do right now
 //  - GET /trades every trade found on chain for these pairs
 import config from '../../deployments/pairs.json';
-import { runPairs, listPairVaults, livePairs } from './pairs.js';
+import { runPairs, listPairVaults, livePairs, jobAt } from './pairs.js';
 import { recordTrades, readTrades } from './trades.js';
 
-const RECORDER_CRON = '*/2 * * * *'; // must match the second entry in wrangler.pairs.jsonc triggers
 const JSON_HEADERS = { 'content-type': 'application/json', 'access-control-allow-origin': '*' };
 const RPC = 'https://rpc.xlayer.tech';
 
@@ -22,11 +21,12 @@ export const pairsStore = (kv) => ({
 const text = (err) => String((err && (err.shortMessage || err.message)) || err);
 
 export default {
-  /** @param {{ cron: string }} event @param {Record<string, any>} env */
+  /** @param {{ scheduledTime: number }} event @param {Record<string, any>} env */
   async scheduled(event, env) {
     if (!livePairs(config.pairs).length) return;
+    const { record, turn } = jobAt(event.scheduledTime);
     try {
-      if (event.cron === RECORDER_CRON) {
+      if (record) {
         const { fresh, ...summary } = /** @type {any} */ (await recordTrades({
           kv: pairsStore(env.TRADES), rpc: env.RPC_URL || RPC, requests: Number(env.TRADE_SCAN_REQUESTS || 30),
           vaults1: [], vaults2: await listPairVaults(env.RPC_URL || RPC, config.pairs), since: '2026-12-26T00:00:00Z',
@@ -35,7 +35,7 @@ export default {
         console.log(JSON.stringify({ trades: { ...summary, new: fresh?.length ?? 0 } }));
         return;
       }
-      const r = await runPairs(env, { pairs: config.pairs, send: true });
+      const r = await runPairs(env, { pairs: config.pairs, send: true, offset: turn * Number(env.MAX_CHECKS_PER_RUN || 10) });
       console.log(JSON.stringify({ action: r.action, why: r.why, errors: r.errors, pairs: r.pairs.map((p) => ({ p: p.pair, a: p.action, why: p.why })), vaults: r.vaults.map((v) => ({ v: v.vault, p: v.pair, a: v.action, why: v.why, tx: v.tx })) }));
     } catch (err) {
       console.error('pairs agent run failed:', text(err));

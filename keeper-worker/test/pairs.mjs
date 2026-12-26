@@ -7,7 +7,7 @@ import fs from 'node:fs';
 import nodeHttp from 'node:http';
 import { createPublicClient, createWalletClient, http, parseTransaction, toFunctionSelector } from 'viem';
 import { privateKeyToAccount } from 'viem/accounts';
-import { runPairs, fetchAssetPrices, livePairs, listPairVaults } from '../src/pairs.js';
+import { runPairs, fetchAssetPrices, livePairs, listPairVaults, jobAt } from '../src/pairs.js';
 import { recordTrades, readTrades } from '../src/trades.js';
 import { Vault, Fac, Dep, ERC, Proc, Driver, UniFactory, Router, deployPairs } from './pairs-chain.mjs';
 
@@ -192,6 +192,11 @@ try {
   const seen = new Set();
   for (const offset of [0, 10]) (await run({ send: false, offset }, { MAX_CHECKS_PER_RUN: '10' })).vaults.forEach((v) => seen.add(v.vault));
   check('13 vaults, 10 per run: every vault is checked within two runs', seen.size === 13, seen.size);
+  {
+    const jobs = Array.from({ length: 1000 }, (_, i) => jobAt((29_000_000 + i) * 60_000)), turns = jobs.filter((j) => !j.record).map((j) => j.turn);
+    check('one schedule: every fifth minute records, the others trade, and trading turns follow on without a gap', jobs.every((j, i) => j.record === ((29_000_000 + i) % 5 === 4)) && turns.length === 800 && turns.every((t, i) => !i || t === turns[i - 1] + 1));
+    check('…so 50 vaults are all checked within 5 trading minutes', new Set(turns.slice(0, 5).flatMap((t) => Array.from({ length: 10 }, (_, i) => (t * 10 + i) % 50))).size === 50);
+  }
   let worst = 0;
   for (let offset = 0; offset < 13; offset += 5) {
     await warp(86_400); requests = 0;

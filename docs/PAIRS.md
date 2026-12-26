@@ -53,16 +53,16 @@ Compiler: Solidity 0.8.24, optimizer 200 runs, EVM `cancun`. The wallet that dep
 
 ## The agent
 
-- Every minute it checks up to 10 vaults, taking turns across all pairs, and sends at most 3 trades. The only call it ever sends is `tick()`.
+- It runs every minute. Four minutes in five it checks up to 10 vaults, taking turns across all pairs, and sends at most 3 trades. The only call it ever sends is `tick()`.
 - Before using a factory it confirms on chain that the factory's pool and tokens are the listed ones.
 - It holds a pair unless at least two exchanges answer, agree with each other, and are within 2% of the pool's 30-minute average.
   OKB uses the USDT0/OKB agent's seven sources. BTC, ETH and SOL use XT, Kraken, Coinbase, CoinGecko and Gate.
 - A held pair does not stop the others. The vault's own checks apply on top, whatever the agent does.
 - It has its own wallet, because two agents sending from one wallet block each other's transactions.
-- A second schedule, every 2 minutes, records these pairs' trades at `/trades`, under its own `pairs:` keys in the existing storage.
+- Every fifth minute it records these pairs' trades at `/trades` instead, under its own `pairs:` keys in the existing storage.
 - Settings: `keeper-worker/wrangler.pairs.jsonc`. Address: https://pairs-agent.okblatch.xyz
 
-The two agents use 4 of the 5 schedules on Cloudflare's free plan. The Telegram bot's commands and alerts cover USDT0/OKB only.
+This agent uses one Cloudflare schedule and `latch-keeper` two. The free plan allows 5 per account, counting every other project in it. The Telegram bot's commands and alerts cover USDT0/OKB only.
 
 ## Put a pair on mainnet (owner)
 

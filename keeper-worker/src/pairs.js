@@ -41,6 +41,16 @@ const short = (err) => String((err && (err.shortMessage || err.message)) || err)
 /** The pairs that are live: those with a deployed factory. @param {Pair[]} pairs */
 export const livePairs = (pairs) => pairs.filter((p) => p.factory);
 
+/**
+ * What a minute is for. One schedule does both jobs: four minutes in five trade, the fifth records history, so the two
+ * never share one run's request budget. `turn` counts trading minutes only, so the rotating window skips no vault.
+ * @param {number} ms the scheduled time
+ */
+export function jobAt(ms) {
+  const minute = Math.floor(ms / 60_000), n = minute % 5;
+  return { record: n === 4, turn: Math.floor(minute / 5) * 4 + n };
+}
+
 /* ------------------------------------------------------------ prices */
 
 /** How each asset is named by each exchange. @type {Record<string, { gecko: string, kraken: string, ticker: string }>} */
@@ -172,7 +182,7 @@ export async function listPairVaults(rpc, pairs) {
 /**
  * @param {Record<string, any>} env  Worker variables and secrets
  * @param {{ pairs: Pair[], send: boolean, prices?: Record<string, PriceRow[]>, offset?: number, wait?: boolean }} opts
- *   prices, offset and wait are for tests
+ *   offset: where the window of vaults starts; prices and wait are for tests
  * @returns {Promise<Report>}
  */
 export async function runPairs(env, opts) {
