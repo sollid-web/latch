@@ -1,0 +1,89 @@
+# BTC, ETH, SOL and OKB against USDG / USDC: verified facts and the fork test plan
+
+Read on X Layer mainnet (chain 196) on 26 December 2026, blocks 79,495,793 to 79,496,438. **Nothing here is deployed and no
+production code has been written.** Status: step 1 (addresses and token behaviour) done; step 2 (rehearsals) not started.
+
+## Tokens
+
+Every address matches its issuer's own page: Circle for USDC, Paxos's `usdg-contract` repository for USDG, OKX's X-RWA page for
+xBTC, xETH and xSOL. WOKB is the token Latch already uses and is the Uniswap router's own `WETH9`.
+
+| Token | Address | Decimals | Upgradeable | Freeze an address | Pause everything |
+|---|---|---|---|---|---|
+| xBTC | `0xb7C00000bcDEeF966b20B3D884B98E64d2b06b4f` | 8 | yes | yes, `denyList` | yes |
+| xETH | `0xE7B000003A45145decf8a28FC755aD5eC5EA025A` | 18 | yes | yes, `denyList` | yes |
+| xSOL | `0x505000008DE8748DBd4422ff4687a4FC9bEba15b` | 9 | yes | yes, `denyList` | yes |
+| WOKB | `0xe538905cf8410324e03A5A23C1c177a474D59b2b` | 18 | no proxy found | no | no |
+| USDG | `0x4ae46a509F6b1D9056937BA4500cb143933D2dc8` | 6 | yes | yes, `isFrozen`; can also **wipe** a frozen balance | yes |
+| USDC | `0xB6CEceAB302E2E4948951eE7843FC24E92933061` | 6 | yes | yes, `isBlacklisted` | yes |
+
+Tested with the real contracts on a fork (`audit/multi/token-probe.mjs`, block 79,496,438), the same for all six:
+transfers exact to the unit (7/7, no fee, no rounding), and no balance change over a simulated year. A freeze is refused for a frozen sender,
+recipient or spender; a pause refuses every transfer. The router, the Latch treasury and the pools are not frozen today.
+
+Limits of this evidence:
+- The xBTC, xETH, xSOL and USDG source is not verified on Sourcify. Their functions were read from bytecode.
+- **USDG's live code (`0x50607322caa9ce5c27b8cc403c476838caaa9202`) is not the implementation Paxos's README links
+  (`0xa96f210674b11da59e6d1c354a2e1445d39673e1`).** It was upgraded. The live code contains `SharesOverflow` / `RateOverflow` errors and a
+  `globalTransferSettings()` whose rate-like fields are all 0 today. What those fields do is **not established**; Paxos should be asked.
+- USDC's `owner` is an ordinary account (no contract code). xBTC, xETH and xSOL share one upgrade owner, the contract
+  `0x9Fe97748C1F357350492214C7eCDd5cB7452f00A`.
+
+## Pools
+
+Uniswap V3 factory `0x4B2ab38DBF28D31D467aA8993f6c2585981D6804`, SwapRouter02 `0x4f0c28f5926afda16bf2506d5d9e57ea190f9bca` (both match
+Uniswap's X Layer page). All fee levels were asked for; these are the only usable pools. All are 0.05%, and the stablecoin is `token0` in each.
+
+| Pair | Pool | Holds | Trade that moves the price 1% (buy / sell) | Price | OKX price | History slots |
+|---|---|---|---|---|---|---|
+| xBTC/USDG | `0x520F8c07A529FFb5230e76bCb8EA553D664e5b76` | 23.12 xBTC + 605,089 USDG | $10,400 / $10,300 | 49,009 | 48,969 | 1,801 |
+| xETH/USDG | `0x6E18CEbFb9C5BBcf127b97a6daB026E941FfF6D5` | 488.85 xETH + 1,278,306 USDG | $17,200 / $16,900 | 1,560.8 | 1,559.9 | 1,801 |
+| xSOL/USDG | `0x1284d2df2bF7DaC317D219d055Bd16F8259E06Df` | 11,209 xSOL + 1,110,034 USDG | $6,800 / $6,700 | 59.90 | 59.90 | 3,601 |
+| OKB/USDG | `0x5d7E3Ad08B0C52e460787677B0632Cd024Df437C` | 8,067 WOKB + 405,819 USDG | $6,800 / $6,700 | 81.31 | 81.24 | 1,801 |
+| OKB/USDC | `0x9f73888Fb725A3409548BC8d2e42365AC063E148` | 8,134 WOKB + 402,885 USDC | $9,800 / $11,100 | 81.34 | 81.24 | 2,000 |
+
+- **There is no xBTC/USDC, xETH/USDC or xSOL/USDC pool on Uniswap V3.** Those three can only be USDG.
+- **Pool size overstates depth.** Most of the money sits far from the current price. For comparison, today's live OKB/USDT0 pool moves 1% on
+  roughly $770 (estimated from its active liquidity only), so these are about 9 to 22 times deeper.
+- History slots cover 30 minutes even if a new one were written every second (1,801 or more).
+
+## What the current code does with this
+
+- `LatchVault` and `LatchFactory2` read decimals and token order themselves, so each pair is a new deployment, not new contract code.
+- `LatchDeposit` accepts any v2 vault's own input token, but only for the two factories fixed at deployment. USDG and USDC need new
+  deployments of it (`classicFactory` = zero), again with no new contract code.
+- The hosted agent does need changes: it checks **one** pool price against **OKB** exchange prices for all vaults, and assumes 6 and 18 decimals.
+  Adding a BTC factory to today's agent would be wrong. The site and trade recorder carry the same OKB/USDT0 assumptions.
+
+## Risks to accept or refuse before going further
+
+1. **Issuer freeze on a vault:** funds in it are stuck, and Latch cannot help. USDG frozen balances can also be wiped.
+2. **Issuer freeze on the Latch treasury:** the fee transfer would revert, stopping every trade in vaults paying fees in that token. Withdrawals do not touch the treasury.
+3. **Pause:** trades and withdrawals of that token both stop until the issuer unpauses.
+4. **Upgrade:** a future fee or rounding should make `tick()` revert (`SwapAccounting` / `SwapShort`) rather than lose money. Test T10 must prove it.
+
+USDT0, live in Latch today, is also upgradeable and has `addToBlockedList` and `destroyBlockedFunds`. This is a class of risk existing owners already carry, not a new one.
+
+## Fork test plan
+
+One fork per pair, at a recorded block, with the real tokens, pool, router, processor and circuit #2, and freshly deployed `LatchFactory2` and
+`LatchDeposit`. Test money is acquired by real swaps from OKB. Every test runs for all five pairs. Any failure stops that pair.
+
+| # | Test | Passes when |
+|---|---|---|
+| T1 | Create Buy and Take Profit vaults | Pinned tokens, pool, decimals and limits read back exactly |
+| T2 | Fund through `LatchDeposit` and by direct transfer | Exact balances; wrong token, wrong vault and zero refused |
+| T3 | Buy | Tokens reach only `savings`; fee reaches the treasury; price within 1% + pool fee of the average |
+| T4 | Take Profit | Same, selling; refused below the floor |
+| T5 | Circuit sizing | 0x, 1x, 2x and 3x, across all four strategies, match `spec()` for the vault's real inputs |
+| T6 | Limits | Per-trade, daily (including the UTC reset), spacing, ceiling and floor each refuse |
+| T7 | Price-jump guard | A real large swap moves spot more than 100 ticks from the average: refused; trades again once it settles |
+| T8 | Agent constraints | Agent cannot withdraw, change limits, agent, savings or owner; stranger and revoked agent refused |
+| T9 | Withdraw | Owner empties both tokens, also while the vault is paused |
+| T10 | Hostile token changes | Token code replaced on the fork by one that takes a fee, and one that rounds: `tick()` reverts with no loss, owner can still withdraw |
+| T11 | Freeze and pause | Vault, savings, treasury and pool each frozen, then the token paused: trades revert cleanly, and which withdrawals still work is recorded |
+| T12 | Zero liquidity and missing history | Refused, with no funds moved |
+| T13 | Size against depth | Trades of $100, $1,000, $5,000 and $20,000: real fill recorded; oversized ones refused by the slippage limit |
+| T14 | Existing path unchanged | Existing v2, swap and deposit suites pass; live USDT0 factory, vaults and helper behave the same on the fork |
+
+Production code starts only after T1 to T14 pass for a pair.
