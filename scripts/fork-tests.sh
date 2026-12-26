@@ -7,11 +7,11 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 export PATH="$HOME/.foundry/bin:$PATH" ANVIL="${ANVIL:-anvil}"
 command -v "$ANVIL" >/dev/null || { echo "STOP: anvil not found. Install Foundry: https://getfoundry.sh"; exit 1; }
-[ -d audit/swap/node_modules ] || (cd audit/swap && npm ci --silent)
+for d in audit/swap keeper-worker; do [ -d "$d/node_modules" ] || (cd "$d" && npm ci --silent); done
 RPC="${RPC:-https://rpc.xlayer.tech}"; export RPC
 LOGS="${LOGS:-$(mktemp -d)}"; mkdir -p "$LOGS"
 BLOCK="${BLOCK:-$(curl -fsS -X POST "$RPC" -H 'content-type: application/json' -d '{"jsonrpc":"2.0","id":1,"method":"eth_blockNumber","params":[]}' | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>console.log(Number(JSON.parse(s).result)-5))')}"
-[ $# -gt 0 ] || set -- btc-usdg eth-usdg sol-usdg okb-usdg okb-usdc okb-usdt0
+[ $# -gt 0 ] || set -- okb-usdc okb-usdg btc-usdg eth-usdg sol-usdg okb-usdt0
 echo "Copying X Layer at block $BLOCK. The first run takes several minutes per pair (it downloads real chain data)."
 status=0; port=8570
 one() { if node audit/multi/fork.test.mjs "$1" "$BLOCK" "$2" > "$LOGS/$1.log" 2>&1; then :; else echo "  $1 FAILED, see $LOGS/$1.log"; grep '^FAIL' "$LOGS/$1.log" || true; return 1; fi; }

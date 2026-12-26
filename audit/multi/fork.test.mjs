@@ -1,7 +1,8 @@
 // The mainnet-fork rehearsal in docs/MULTI-ASSET-VERIFICATION.md (T1 to T13, and T14's live-path half), for one pair.
 // Real tokens, pool, router, TapeOut processor and circuit #2, on a local copy of X Layer. Sends nothing to mainnet.
 //   ANVIL=/path/to/anvil node audit/multi/fork.test.mjs <btc-usdg|eth-usdg|sol-usdg|okb-usdg|okb-usdc|okb-usdt0> [block] [port]
-// okb-usdt0 runs the same tests against the factory and deposit helper that are LIVE today. Needs `npm ci` in audit/swap.
+// The five new pairs are tested with exactly the settings the owner deploys (deployments/pairs.json) and traded by the shipped
+// agent too (T15, keeper-worker/src/pairs.js). okb-usdt0 runs the same tests against the factory and deposit helper that are LIVE today. Needs `npm ci` in audit/swap and keeper-worker.
 import { spawn } from 'node:child_process';
 import { createRequire } from 'node:module';
 import fs from 'node:fs';
@@ -12,29 +13,25 @@ const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..')
 const swapDir = path.join(root, 'audit', 'swap');
 const solc = createRequire(path.join(swapDir, 'x.js'))('solc');
 const { createPublicClient, http, parseAbi, encodeFunctionData, encodeDeployData, decodeErrorResult, decodeEventLog, toHex, pad } = await import(path.join(swapDir, 'node_modules/viem/_esm/index.js'));
+const { privateKeyToAccount } = await import(path.join(swapDir, 'node_modules/viem/_esm/accounts/index.js'));
+const { runPairs } = await import(path.join(root, 'keeper-worker/src/pairs.js'));
 
 /* ------------------------------------------------------------ what is tested */
-const TOK = {
-  USDG: ['0x4ae46a509f6b1d9056937ba4500cb143933d2dc8', 6], USDC: ['0xb6ceceab302e2e4948951ee7843fc24e92933061', 6], USDT0: ['0x779ded0c9e1022225f8e0630b35a9b54be713736', 6],
-  xBTC: ['0xb7c00000bcdeef966b20b3d884b98e64d2b06b4f', 8], xETH: ['0xe7b000003a45145decf8a28fc755ad5ec5ea025a', 18], xSOL: ['0x505000008de8748dbd4422ff4687a4fc9beba15b', 9], WOKB: ['0xe538905cf8410324e03a5a23c1c177a474d59b2b', 18],
-};
-// minSell: the smallest Take Profit trade, about 1 dollar (OKB keeps today's 0.01)
+const LISTED = JSON.parse(fs.readFileSync(path.join(root, 'deployments/pairs.json'), 'utf8')), lc = (a) => a.toLowerCase();
+const WOKB = '0xe538905cf8410324e03a5a23c1c177a474d59b2b';
 const PAIRS = {
-  'btc-usdg': { base: 'xBTC', quote: 'USDG', pool: '0x520f8c07a529ffb5230e76bcb8ea553d664e5b76', minSell: 2_000n },
-  'eth-usdg': { base: 'xETH', quote: 'USDG', pool: '0x6e18cebfb9c5bbcf127b97a6dab026e941fff6d5', minSell: 7n * 10n ** 14n },
-  'sol-usdg': { base: 'xSOL', quote: 'USDG', pool: '0x1284d2df2bf7dac317d219d055bd16f8259e06df', minSell: 2n * 10n ** 7n },
-  'okb-usdg': { base: 'WOKB', quote: 'USDG', pool: '0x5d7e3ad08b0c52e460787677b0632cd024df437c', minSell: 10n ** 16n },
-  'okb-usdc': { base: 'WOKB', quote: 'USDC', pool: '0x9f73888fb725a3409548bc8d2e42365ac063e148', minSell: 10n ** 16n },
-  'okb-usdt0': { base: 'WOKB', quote: 'USDT0', pool: '0xe3be6a0137f1b0602fc1a4841686f43b340a5082', minSell: 10n ** 16n, factory: '0x6950d27b335c88995f125b9f5fe6f9e0b11b74d9', deposit: '0xfca40b1336959b68047330e471424f9b1b90e646' },
+  ...Object.fromEntries(LISTED.pairs.map((p) => [p.id, { base: p.base.symbol, baseToken: [lc(p.base.address), p.base.decimals], quote: p.quote.symbol, quoteToken: [lc(p.quote.address), p.quote.decimals], pool: lc(p.pool), minBuy: BigInt(p.minBuy), minSell: BigInt(p.minSell), listed: p }])),
+  'okb-usdt0': { base: 'WOKB', baseToken: [WOKB, 18], quote: 'USDT0', quoteToken: ['0x779ded0c9e1022225f8e0630b35a9b54be713736', 6], pool: '0xe3be6a0137f1b0602fc1a4841686f43b340a5082', minBuy: 1_000_000n, minSell: 10n ** 16n, factory: '0x6950d27b335c88995f125b9f5fe6f9e0b11b74d9', deposit: '0xfca40b1336959b68047330e471424f9b1b90e646' },
 };
 const pairName = process.argv[2], P = PAIRS[pairName];
 if (!P) { console.error('usage: fork.test.mjs <' + Object.keys(PAIRS).join('|') + '> [block] [port]'); process.exit(2); }
-const [BASE, BD] = TOK[P.base], [QUOTE, QD] = TOK[P.quote], WOKB = TOK.WOKB[0];
-const PROCESSOR = '0x3728a5dfe596f6bf7309ca911e61ecac9b0b6813', ROUTER = '0x4f0c28f5926afda16bf2506d5d9e57ea190f9bca', UNI = '0x4b2ab38dbf28d31d467aa8993f6c2585981d6804';
-const TREASURY = '0xb4bdeac86cbdd0c148bb98504e1c35d8451a23a4', ZERO = '0x' + '0'.repeat(40), MAX = 2n ** 256n - 1n;
+const [BASE, BD] = P.baseToken, [QUOTE, QD] = P.quoteToken;
+const PROCESSOR = lc(LISTED.processor), ROUTER = lc(LISTED.router), UNI = lc(LISTED.uniswapFactory), TREASURY = lc(LISTED.treasury);
+const ZERO = '0x' + '0'.repeat(40), MAX = 2n ** 256n - 1n;
 const who = (n) => '0x' + '00'.repeat(16) + '0a11' + n; // plain addresses the copy lets us act as
 const admin = who('0001'), owner = who('0002'), savings = who('0003'), stranger = who('0004'), trader = who('0005');
-let bot = who('0006');
+const BOT_KEY = '0x' + '0a11'.repeat(16); // a throwaway key: the agent signs with it on the local copy only
+let bot = privateKeyToAccount(BOT_KEY).address.toLowerCase();
 
 /* ------------------------------------------------------------ compile */
 const input = { language: 'Solidity', sources: { 'HostileToken.sol': { content: fs.readFileSync(path.join(root, 'audit/multi/HostileToken.sol'), 'utf8') } }, settings: { optimizer: { enabled: true, runs: 200 }, evmVersion: 'cancun', outputSelection: { '*': { '*': ['abi', 'evm.bytecode.object', 'evm.deployedBytecode.object'] } } } };
@@ -140,8 +137,8 @@ try {
   T('T1');
   let factory = P.factory, helper = P.deposit;
   if (!factory) {
-    factory = await deploy(Fac, [{ processor: PROCESSOR, circuitId: 2n, router: ROUTER, pool: P.pool, quoteToken: QUOTE, baseToken: BASE, treasury: TREASURY, hostedKeeper: bot, twapWindow: 1800, slippageBps: 100n, minBuy: 10n ** BigInt(QD), minSell: P.minSell }]);
-    helper = await deploy(Dep, [ZERO, factory, QUOTE]);
+    factory = await deploy(Fac, [{ processor: PROCESSOR, circuitId: BigInt(LISTED.circuitId), router: ROUTER, pool: P.pool, quoteToken: QUOTE, baseToken: BASE, treasury: TREASURY, hostedKeeper: bot, twapWindow: LISTED.twapWindow, slippageBps: BigInt(LISTED.slippageBps), minBuy: P.minBuy, minSell: P.minSell }]);
+    helper = await deploy(Dep, [ZERO, factory, ZERO]);
     check('LatchFactory2 and LatchDeposit deploy with today\'s source', true);
   } else bot = (await read(factory, Fac.abi, 'hostedKeeper')).toLowerCase();
   const facAdmin = await read(factory, Fac.abi, 'admin');
@@ -164,7 +161,7 @@ try {
   const buy = await make(0), sell = await make(1), tokIn = [QUOTE, BASE], tokOut = [BASE, QUOTE];
   for (const [dir, v] of [[0, buy], [1, sell]]) {
     const g = await Promise.all(['tokenIn', 'tokenOut', 'pool', 'baseUnit', 'quoteUnit', 'inUnit', 'savings', 'treasury', 'keeper', 'owner', 'circuitId', 'poolFee', 'maxSlippageBps', 'minAmount'].map((f) => V(v, f)));
-    const want = [tokIn[dir], tokOut[dir], P.pool, 10n ** BigInt(BD), 10n ** BigInt(QD), 10n ** BigInt(dir ? BD : QD), savings, TREASURY, bot, owner, 2n, 500, 100n, dir ? P.minSell : 10n ** BigInt(QD)];
+    const want = [tokIn[dir], tokOut[dir], P.pool, 10n ** BigInt(BD), 10n ** BigInt(QD), 10n ** BigInt(dir ? BD : QD), savings, TREASURY, bot, owner, 2n, 500, 100n, dir ? P.minSell : P.minBuy];
     const bad = want.findIndex((w, i) => String(g[i]).toLowerCase() !== String(w).toLowerCase());
     check(`${dir ? 'Take Profit' : 'Buy'} vault has the right tokens, pool, decimals, limits`, bad < 0, `field ${bad}: ${g[bad]} vs ${want[bad]}`);
   }
@@ -366,6 +363,21 @@ try {
     const u = (dir ? b$ : q$)(size), v = await make(dir, { base: u, perTx: u, daily: u, fund: u * 102n / 100n }), r = await trade(dir, v);
     check(`$${size} ${dir ? 'sell' : 'buy'}: ${r.traded ? `filled, ${r.cost.toFixed(2)}% from the average` : 'refused by the slippage limit'}`, r.traded ? r.exact && r.cost <= 1.06 : r.reason !== 'OK', r.reason);
   });
+
+  /* ---- T15: the shipped agent, on the real pool ---- */
+  if (P.listed) {
+    T('T15');
+    const pairs = [{ ...P.listed, factory, depositor: helper }], env = { PAIRS_KEEPER_PRIVATE_KEY: BOT_KEY, RPC_URL: 'http://127.0.0.1:' + port, CHAIN_ID: '196' };
+    const at = (x) => ({ [P.listed.base.asset]: [0.9995, 1, 1.0005].map((m, i) => ({ venue: 'T' + i, ok: true, price: x * m })) }), mid = Number(await V(buy, 'twapPrice')) / 10 ** QD;
+    const run = (send, prices) => runPairs(env, { pairs, send, wait: true, prices, offset: 1 });
+    const off = await run(true, at(mid * 1.05));
+    check('exchanges 5% away from the pool: the agent sends nothing', off.pairs[0].action === 'hold' && off.vaults.every((v) => !v.tx), JSON.stringify(off));
+    await isolated(async () => {
+      const [q0, b0] = await Promise.all([bal(QUOTE, savings), bal(BASE, savings)]), r = await run(true, at(mid)), of = (v) => r.vaults.find((x) => x.vault.toLowerCase() === v.toLowerCase());
+      const [q1, b1] = await Promise.all([bal(QUOTE, savings), bal(BASE, savings)]);
+      check('the agent buys and sells, and both outputs reach the savings wallet', of(buy)?.action === 'bought' && of(sell)?.action === 'sold' && q1 > q0 && b1 > b0, JSON.stringify(r));
+    });
+  }
 
   T('ALL'); check('no trade needed more gas than the agent allows (2.5M)', gasMax > 0n && gasMax < 2_500_000n, gasMax); note(`most gas used by a trade: ${gasMax}`);
 } catch (e) { fails++; console.log(`FAIL ${current} the test stopped: ${e.shortMessage || e.stack}`); } finally { anvil.kill('SIGINT'); }

@@ -3,34 +3,16 @@
 // A throwaway local chain with fixed prices: no internet, no real money, same result every time.
 //   needs anvil on PATH (or ANVIL=/path/to/anvil). Run: npm run test:pairs
 import { spawn } from 'node:child_process';
-import { createRequire } from 'node:module';
 import fs from 'node:fs';
 import nodeHttp from 'node:http';
-import path from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { createPublicClient, createWalletClient, http, parseTransaction, toFunctionSelector } from 'viem';
 import { privateKeyToAccount } from 'viem/accounts';
 import { runPairs, fetchAssetPrices, livePairs, listPairVaults } from '../src/pairs.js';
 import { recordTrades, readTrades } from '../src/trades.js';
+import { Vault, Fac, Dep, ERC, Proc, Driver, UniFactory, Router, deployPairs } from './pairs-chain.mjs';
 
-const require = createRequire(import.meta.url);
-const solc = require('solc');
-const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
-const read = (f) => fs.readFileSync(path.join(root, f), 'utf8');
-const LISTED = JSON.parse(read('deployments/pairs.json'));
-function compile(files) {
-  const out = JSON.parse(solc.compile(JSON.stringify({ language: 'Solidity', sources: Object.fromEntries(files.map((f) => [path.basename(f), { content: read(f) }])),
-    settings: { optimizer: { enabled: true, runs: 200 }, evmVersion: 'cancun', outputSelection: { '*': { '*': ['abi', 'evm.bytecode.object'] } } } }),
-  { import: (p) => ({ contents: read('contracts/' + path.basename(p)) }) }));
-  for (const e of out.errors || []) if (e.severity === 'error') throw new Error(e.formattedMessage);
-  return (file, name) => ({ abi: out.contracts[file][name].abi, bytecode: '0x' + out.contracts[file][name].evm.bytecode.object });
-}
-const v2 = compile(['contracts/LatchVault.sol', 'contracts/LatchFactory2.sol', 'contracts/LatchDeposit.sol']), helpers = compile(['audit/swap/Helpers.sol']);
-const Vault = v2('LatchVault.sol', 'LatchVault'), Fac = v2('LatchFactory2.sol', 'LatchFactory2'), Dep = v2('LatchDeposit.sol', 'LatchDeposit');
-const ERC = helpers('Helpers.sol', 'TestERC20'), Proc = helpers('Helpers.sol', 'NetlistProcessor'), Driver = helpers('Helpers.sol', 'PoolDriver');
-const uni = (p) => require('@uniswap/' + p);
-const UniFactory = uni('v3-core/artifacts/contracts/UniswapV3Factory.sol/UniswapV3Factory.json'), Pool = uni('v3-core/artifacts/contracts/UniswapV3Pool.sol/UniswapV3Pool.json');
-const Router = uni('swap-router-contracts/artifacts/contracts/SwapRouter02.sol/SwapRouter02.json');
+const LISTED = JSON.parse(fs.readFileSync(new URL('../../deployments/pairs.json', import.meta.url), 'utf8'));
+const circuit = JSON.parse(fs.readFileSync(new URL('../../circuits/circuit2.json', import.meta.url), 'utf8'));
 
 const PORT = Number(process.env.PORT || 8681), DIRECT = `http://127.0.0.1:${PORT}`, AGENT_RPC = `http://127.0.0.1:${PORT + 1}`;
 const anvil = spawn(process.env.ANVIL || 'anvil', ['--port', String(PORT), '--chain-id', '196', '--silent', '--code-size-limit', '100000'], { stdio: 'ignore' });
@@ -62,7 +44,6 @@ const send = async (who, address, abi, functionName, args = []) => mined(await w
 const view = (address, abi, functionName, args = []) => pub.readContract({ address, abi, functionName, args });
 const refused = async (who, address, abi, functionName, args = []) => { try { await pub.simulateContract({ account: who, address, abi, functionName, args }); return false; } catch { return true; } };
 const warp = async (s) => { await pub.request({ method: 'evm_increaseTime', params: [s] }); await pub.request({ method: 'evm_mine', params: [] }); };
-const sqrtPrice = (raw) => BigInt(Math.floor(Math.sqrt(raw) * 2 ** 64)) * 2n ** 32n;
 
 let failures = 0, passes = 0;
 const check = (name, pass, detail) => {
@@ -97,27 +78,12 @@ try {
 
   /* ---- the chain: one Uniswap pool, factory and deposit helper per listed pair ---- */
   const proc = await deploy(Proc);
-  await send(admin, proc, Proc.abi, 'tape', [2n, JSON.parse(read('circuits/circuit2.json')).netlist, 16, 3]);
-  const tokens = {};
-  for (const t of LISTED.pairs.flatMap((p) => [p.base, p.quote])) tokens[t.symbol] ??= await deploy(ERC, [t.symbol, t.decimals]);
-  const uniFactory = await deploy(UniFactory), router = await deploy(Router, [admin.address, uniFactory, admin.address, tokens.WOKB]), driver = await deploy(Driver);
-  for (const t of Object.values(tokens)) { await send(admin, t, ERC.abi, 'mint', [admin.address, 10n ** 40n]); await send(admin, t, ERC.abi, 'approve', [driver, MAX]); await send(admin, t, ERC.abi, 'mint', [owner.address, 10n ** 30n]); }
+  await send(admin, proc, Proc.abi, 'tape', [2n, circuit.netlist, 16, 3]);
+  const uniFactory = await deploy(UniFactory), wokb = await deploy(ERC, ['WOKB', 18]);
+  const router = await deploy(Router, [admin.address, uniFactory, admin.address, wokb]), driver = await deploy(Driver);
   const TREASURY = '0x7777777777777777777777777777777777777777';
-  const pairs = [], raws = {};
-  for (const p of LISTED.pairs) {
-    const base = tokens[p.base.symbol], quote = tokens[p.quote.symbol];
-    await send(admin, uniFactory, UniFactory.abi, 'createPool', [quote, base, p.poolFee]);
-    const pool = await view(uniFactory, UniFactory.abi, 'getPool', [quote, base, p.poolFee]);
-    const quoteFirst = (await view(pool, Pool.abi, 'token0')).toLowerCase() === quote.toLowerCase();
-    raws[p.id] = (price) => { const q = price * 10 ** (p.quote.decimals - p.base.decimals); return sqrtPrice(quoteFirst ? 1 / q : q); };
-    await send(admin, pool, Pool.abi, 'initialize', [raws[p.id](PRICE[p.base.asset])]);
-    await send(admin, pool, Pool.abi, 'increaseObservationCardinalityNext', [100]);
-    const liquidity = BigInt(Math.floor(1e6 * Math.sqrt(10 ** p.base.decimals * 10 ** p.quote.decimals)));
-    await send(admin, driver, Driver.abi, 'addLiquidity', [pool, -887270, 887270, liquidity]);
-    const factory = await deploy(Fac, [{ processor: proc, circuitId: BigInt(LISTED.circuitId), router, pool, quoteToken: quote, baseToken: base, treasury: TREASURY, hostedKeeper: agent.address,
-      twapWindow: LISTED.twapWindow, slippageBps: BigInt(LISTED.slippageBps), minBuy: BigInt(p.minBuy), minSell: BigInt(p.minSell) }]);
-    pairs.push({ ...p, base: { ...p.base, address: base }, quote: { ...p.quote, address: quote }, pool, factory, depositor: await deploy(Dep, [ZERO, factory, ZERO]), quoteFirst });
-  }
+  const { pairs, tokens, raws } = await deployPairs({ listed: LISTED, prices: PRICE, tokens: { WOKB: wokb }, proc, uniFactory, router, driver, treasury: TREASURY, hostedKeeper: agent.address,
+    holders: [admin.address, owner.address], deploy, view, tx: (...a) => send(admin, ...a) });
   await warp(2100);
   const env = { PAIRS_KEEPER_PRIVATE_KEY: KEYS[1], RPC_URL: AGENT_RPC, CHAIN_ID: '196', MAX_SENDS_PER_RUN: '10' };
   const run = (opts = {}, extra = {}) => runPairs({ ...env, ...extra }, { pairs, send: true, wait: true, prices: prices(), offset: 0, ...opts });

@@ -17,11 +17,20 @@ const config = JSON.parse(fs.readFileSync(cfgPath, 'utf8'));
 for (const k of ['chainId', 'rpc', 'explorer', 'factory', 'usdt', 'wokb', 'pool', 'processor', 'circuitId', 'repo']) {
   if (config[k] === undefined || config[k] === '') throw new Error(`web config is missing "${k}" (${cfgPath})`);
 }
+// The pairs besides USDT0/OKB that have a deployed factory (deployments/pairs.json). None: the site is exactly the USDT0/OKB one.
+// A test site (WEB_CONFIG) gets them only from its own PAIRS_CONFIG.
+const pairsPath = process.env.PAIRS_CONFIG || (process.env.WEB_CONFIG ? null : path.join(root, 'deployments/pairs.json'));
+if (pairsPath) {
+  const listed = JSON.parse(fs.readFileSync(pairsPath, 'utf8')), live = listed.pairs.filter((p) => p.factory);
+  for (const p of live) if (!p.depositor) throw new Error(`${p.id} has a factory but no deposit helper (${pairsPath}): run ./scripts/golive-pair.sh ${p.id}`);
+  if (live.length) { config.pairs = live; config.pairsUrl = listed.agentUrl; }
+}
 if (ONCHAIN) {
   config.rpc = ['https://rpc.xlayer.tech', 'https://xlayer.drpc.org']; // TapeKit's default X Layer nodes (allowed on the gateway)
   config.onchain = true;
   delete config.wcProjectId;
   delete config.keeperUrl;
+  delete config.pairsUrl;
   delete config.npm;
   delete config.iconUrl;
 }
@@ -65,7 +74,7 @@ const html = fs.readFileSync(path.join(root, 'web/index.html'), 'utf8')
   .replace('__SOCIAL__', () => social)
   .replace('__CONFIG__', JSON.stringify(config))
   .replace('__APP__', () => js);
-const outDir = path.join(root, ONCHAIN ? 'public-onchain' : 'public');
+const outDir = process.env.OUT_DIR || path.join(root, ONCHAIN ? 'public-onchain' : 'public'); // OUT_DIR: used by tests, so they never touch the real build
 fs.mkdirSync(outDir, { recursive: true });
 fs.writeFileSync(path.join(outDir, 'index.html'), html);
 if (ONCHAIN) {

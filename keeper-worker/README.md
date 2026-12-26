@@ -13,6 +13,9 @@ Each run:
 
 A second cron (every 2 minutes) records every Latch trade for the full history at `/trades`, pacing itself under the public RPC's rate limit.
 
+A separate Worker, `latch-pairs-keeper` (`src/pairs.js`, `wrangler.pairs.jsonc`), runs the same rules for OKB/USDC, OKB/USDG, BTC/USDG,
+ETH/USDG and SOL/USDG with its own wallet. See [docs/PAIRS.md](../docs/PAIRS.md). The rest of this page is about USDT0/OKB.
+
 ## Deploy (from this folder)
 
 ```

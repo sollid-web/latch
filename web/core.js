@@ -6,8 +6,7 @@ import UniversalProvider from '@walletconnect/universal-provider';
 import QRCode from 'qrcode';
 import {
   createPublicClient, createWalletClient, custom, fallback, http, parseAbi, parseAbiItem,
-  formatUnits, getAddress, decodeErrorResult
-} from 'viem';
+  formatUnits, getAddress, decodeErrorResult, parseEventLogs } from 'viem';
 
 export const C = window.LATCH_CONFIG;
 export const U6 = 10n ** 6n;
@@ -20,6 +19,20 @@ export const chain = {
   rpcUrls: { default: { http: C.rpc } }, blockExplorers: { default: { name: 'OKLink', url: C.explorer } }
 };
 export const pub = createPublicClient({ chain, transport: fallback(C.rpc.map((u) => http(u, { timeout: 12_000 }))) });
+
+/* ---------------------------------------------------------------- trading pairs */
+/** Today's USDT0/OKB pair. Every function that takes a pair uses this one unless told otherwise. */
+export const MAIN = {
+  id: 'okb-usdt0', pool: C.pool, factory: C.factory2, depositor: C.depositor, minBuy: '1000000', minSell: '10000000000000000',
+  base: { asset: 'okb', name: 'OKB', symbol: 'WOKB', address: C.wokb, decimals: 18, wrapsOkb: true },
+  quote: { symbol: 'USDT0', address: C.usdt, decimals: 6 }
+};
+/** Every pair a vault can be created for: USDT0/OKB, then the live ones from deployments/pairs.json. */
+export const PAIRS = [MAIN, ...(C.pairs || [])];
+export const pairOf = (id) => PAIRS.find((p) => p.id === id) || MAIN;
+export const pairName = (p) => p.base.name + '/' + p.quote.symbol;
+/** The token a vault holds: the quote token for Buy (0), the asset for Take Profit (1). */
+export const tokenIn = (dir, p) => (dir === 0 ? p.quote : p.base);
 
 /* ---------------------------------------------------------------- contracts */
 export const FACTORY1 = parseAbi([
@@ -455,18 +468,19 @@ export async function send(label, req, opts = {}) {
   }
 }
 /** Put `amount` of `token` into `vault`. With the deposit helper (C.depositor), this is a normal contract call
- *  after a one-time approval; some wallets (OKX Wallet on X Layer) refuse a plain token transfer that a website
+ *  after a one-time approval; opts.pair picks that pair's own helper. Some wallets (OKX Wallet on X Layer) refuse a plain token transfer that a website
  *  asks for, but accept contract calls. The helper only moves the caller's own tokens, only into Latch vaults. */
 export async function addFunds(vault, token, amount, opts = {}) {
-  if (!C.depositor) return send('Adding funds', { address: token, abi: ERC20, functionName: 'transfer', args: [vault, amount] }, opts);
+  const depositor = opts.pair ? opts.pair.depositor : C.depositor;
+  if (!depositor) return send('Adding funds', { address: token, abi: ERC20, functionName: 'transfer', args: [vault, amount] }, opts);
   if (!S.account) { await connect(); if (!S.account) return null; }
   let allowed = 0n;
-  try { allowed = await pub.readContract({ address: token, abi: ERC20, functionName: 'allowance', args: [S.account, C.depositor] }); } catch { /* ask for approval */ }
+  try { allowed = await pub.readContract({ address: token, abi: ERC20, functionName: 'allowance', args: [S.account, depositor] }); } catch { /* ask for approval */ }
   if (allowed < amount) {
-    const a = await send('Approving deposits (one time)', { address: token, abi: ERC20, functionName: 'approve', args: [C.depositor, 2n ** 256n - 1n] }, opts);
+    const a = await send('Approving deposits (one time)', { address: token, abi: ERC20, functionName: 'approve', args: [depositor, 2n ** 256n - 1n] }, opts);
     if (!a) return null;
   }
-  return send('Adding funds', { address: C.depositor, abi: DEPOSIT, functionName: 'deposit', args: [token, vault, amount] }, opts);
+  return send('Adding funds', { address: depositor, abi: DEPOSIT, functionName: 'deposit', args: [token, vault, amount] }, opts);
 }
 /** True when the person said no in their wallet (not a failure worth offering another route for). */
 export const declined = (e) => e?.code === 4001 || /reject|denied|cancel/i.test(String(e?.shortMessage || e?.message || e?.details || ''));
@@ -520,11 +534,21 @@ export async function tradesOf(address, version, last, head, back = 1200n) {
     price: l.args.twapPrice, k: version === 2 ? Number(l.args.multiplier) : 1, inputs: version === 2 ? Number(l.args.inputs) : Number(l.args.bits)
   }));
 }
+/** The 16 chip input bits of one recorded trade, from its own transaction (the recorder does not store them). */
+export async function chipInputs(hash, vault) {
+  const { logs } = await pub.getTransactionReceipt({ hash });
+  const l = parseEventLogs({ abi: [TRADED], logs }).find((x) => x.address.toLowerCase() === vault.toLowerCase());
+  if (!l) throw new Error('that transaction holds no trade of this vault');
+  return Number(l.args.inputs);
+}
 
 /* ---------------------------------------------------------------- formatting */
 export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 export const usd = (v, d = 2) => Number(formatUnits(v, 6)).toLocaleString('en-US', { maximumFractionDigits: d, minimumFractionDigits: Math.min(d, 2) });
 export const okb = (v, d = 6) => Number(formatUnits(v, 18)).toLocaleString('en-US', { maximumFractionDigits: d });
+/** Small amounts of BTC and ETH are worth showing: never fewer decimals than the asset needs. */
+export const digits = (p, d) => Math.max(d, { btc: 8, eth: 6 }[p.base.asset] ?? d);
+export const coin = (v, d, p) => Number(formatUnits(v, p.base.decimals)).toLocaleString('en-US', { maximumFractionDigits: digits(p, d) });
 export const short = (a) => a ? a.slice(0, 6) + '…' + a.slice(-4) : '';
 export const link = (a, kind = 'address', text) => `<a href="${C.explorer}/${kind}/${a}" target="_blank" rel="noopener">${esc(text || short(a))}</a>`;
 export const when = (ts) => { const d = Number(ts) * 1000 - Date.now(); if (d <= 0) return 'now'; const h = Math.floor(d / 3.6e6), m = Math.ceil((d % 3.6e6) / 6e4); return h >= 48 ? `${Math.round(h / 24)} days` : h ? `${h} h ${m} min` : `${m} min`; };

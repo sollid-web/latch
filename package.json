@@ -4,7 +4,9 @@
   "type": "module",
   "scripts": {
     "build": "node scripts/build-web.mjs",
-    "deploy": "wrangler deploy"
+    "deploy": "wrangler deploy",
+    "check:pairs": "node scripts/check-pairs.mjs",
+    "test:web:pairs": "node web/e2e-pairs.mjs"
   },
   "devDependencies": {
     "@fontsource/ibm-plex-mono": "^5.3.0",

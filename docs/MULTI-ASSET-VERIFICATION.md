@@ -1,8 +1,8 @@
 # BTC, ETH, SOL and OKB against USDG / USDC: verified facts and the fork test plan
 
-Read on X Layer mainnet (chain 196) on 26 December 2026, blocks 79,495,793 to 79,496,438. **Nothing here is deployed and no
-production code has been written.** Status: step 1 (addresses and token behaviour) done; step 2 (rehearsals) passed for all
-five new pairs and for today's live OKB/USDT0 setup (see "Rehearsal results"). Step 3 (production code) not started.
+Read on X Layer mainnet (chain 196) on 26 December 2026, blocks 79,495,793 to 79,496,438. Status: addresses and token behaviour
+verified; rehearsals passed for all five new pairs and for today's live OKB/USDT0 setup (see "Rehearsal results"); agent, website and
+deployment script written and tested. **Not deployed.** Settings and deployment steps: [PAIRS.md](PAIRS.md).
 
 ## Tokens
 
@@ -48,13 +48,13 @@ Uniswap's X Layer page). All fee levels were asked for; these are the only usabl
   roughly $770 (estimated from its active liquidity only), so these are about 9 to 22 times deeper.
 - History slots cover 30 minutes even if a new one were written every second (1,801 or more).
 
-## What the current code does with this
+## What the code did with this before the pairs were added
 
 - `LatchVault` and `LatchFactory2` read decimals and token order themselves, so each pair is a new deployment, not new contract code.
 - `LatchDeposit` accepts any v2 vault's own input token, but only for the two factories fixed at deployment. USDG and USDC need new
   deployments of it (`classicFactory` = zero), again with no new contract code.
-- The hosted agent does need changes: it checks **one** pool price against **OKB** exchange prices for all vaults, and assumes 6 and 18 decimals.
-  Adding a BTC factory to today's agent would be wrong. The site and trade recorder carry the same OKB/USDT0 assumptions.
+- The USDT0/OKB agent checks **one** pool price against **OKB** exchange prices for all vaults, and assumes 6 and 18 decimals, so it must not be
+  given a factory for another pair. The new pairs have their own agent (`keeper-worker/src/pairs.js`).
 
 ## Risks to accept or refuse before going further
 
@@ -119,4 +119,4 @@ What the rehearsals showed beyond pass or fail:
   1% slippage limit and the owner would receive slightly less. A 5% fee, or any fee on the token the vault pays with, stops trades.
 - **BTC trades near $20,000 sit at the edge of the 1% slippage limit**, and SOL cannot fill that size. The site should suggest smaller trades.
 
-What they do not show: the hosted agent and website have not been changed or tested for these pairs, and a rehearsal cannot predict what an issuer will do.
+What they do not show: a rehearsal cannot predict what an issuer will do.

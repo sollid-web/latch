@@ -1,6 +1,6 @@
 // Local chain for the UI test (web/e2e.mjs): real Uniswap V3 + LatchFactory on anvil, then waits.
 //   needs: anvil on PATH (or ANVIL=...), and `cd keeper-worker && npm install` (solc, viem, Uniswap).
-//   writes: $UI_DIR/web-local.json (default: <tmp>/latch-ui). Stop it with Ctrl+C when the test is done.
+//   writes: $UI_DIR/web-local.json (default: <tmp>/latch-ui). PORT picks another port than 8651. Stop it with Ctrl+C when the test is done.
 import { spawn } from 'node:child_process';
 import { createRequire } from 'node:module';
 import fs from 'node:fs';
@@ -33,8 +33,8 @@ const art = (f, c) => ({ abi: out.contracts[f][c].abi, bytecode: '0x' + out.cont
 const Fac = art('LatchFactory.sol', 'LatchFactory'), ERC = art('Helpers.sol', 'TestERC20'), Proc = art('Helpers.sol', 'NetlistProcessor'), Driver = art('Helpers.sol', 'PoolDriver');
 const U = (p) => require(R + 'keeper-worker/node_modules/@uniswap/' + p);
 const Factory = U('v3-core/artifacts/contracts/UniswapV3Factory.sol/UniswapV3Factory.json'), Pool = U('v3-core/artifacts/contracts/UniswapV3Pool.sol/UniswapV3Pool.json'), Router = U('swap-router-contracts/artifacts/contracts/SwapRouter02.sol/SwapRouter02.json');
-const RPC = 'http://127.0.0.1:8651';
-spawn(process.env.ANVIL || 'anvil', ['--port', '8651', '--chain-id', '196', '--silent', '--auto-impersonate', '--code-size-limit', '100000'], { stdio: 'ignore' });
+const PORT = process.env.PORT || '8651', RPC = `http://127.0.0.1:${PORT}`;
+spawn(process.env.ANVIL || 'anvil', ['--port', PORT, '--chain-id', '196', '--silent', '--auto-impersonate', '--code-size-limit', '100000'], { stdio: 'ignore' });
 await new Promise((r) => setTimeout(r, 1500));
 const admin = privateKeyToAccount('0xac0974bec39a17e36ba4a6b4d238ff944bacb478cbed5efcae784d7bf4f2ff80');
 const bot = privateKeyToAccount('0x59c6995e998f97a5a0044966f0945389dc9e86dae88c7a8412f4603b6b78690d');
