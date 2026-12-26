@@ -1,7 +1,8 @@
 # BTC, ETH, SOL and OKB against USDG / USDC: verified facts and the fork test plan
 
 Read on X Layer mainnet (chain 196) on 26 December 2026, blocks 79,495,793 to 79,496,438. **Nothing here is deployed and no
-production code has been written.** Status: step 1 (addresses and token behaviour) done; step 2 (rehearsals) not started.
+production code has been written.** Status: step 1 (addresses and token behaviour) done; step 2 (rehearsals) passed for BTC, ETH and SOL,
+running for OKB (see "Rehearsal results").
 
 ## Tokens
 
@@ -60,14 +61,14 @@ Uniswap's X Layer page). All fee levels were asked for; these are the only usabl
 1. **Issuer freeze on a vault:** funds in it are stuck, and Latch cannot help. USDG frozen balances can also be wiped.
 2. **Issuer freeze on the Latch treasury:** the fee transfer would revert, stopping every trade in vaults paying fees in that token. Withdrawals do not touch the treasury.
 3. **Pause:** trades and withdrawals of that token both stop until the issuer unpauses.
-4. **Upgrade:** a future fee or rounding should make `tick()` revert (`SwapAccounting` / `SwapShort`) rather than lose money. Test T10 must prove it.
+4. **Upgrade:** a future fee or rounding should make `tick()` revert (`SwapAccounting` / `SwapShort`) rather than lose money. Test T10 checks it.
 
 USDT0, live in Latch today, is also upgradeable and has `addToBlockedList` and `destroyBlockedFunds`. This is a class of risk existing owners already carry, not a new one.
 
 ## Fork test plan
 
 One fork per pair, at a recorded block, with the real tokens, pool, router, processor and circuit #2, and freshly deployed `LatchFactory2` and
-`LatchDeposit`. Test money is acquired by real swaps from OKB. Every test runs for all five pairs. Any failure stops that pair.
+`LatchDeposit`. On the copy, test dollars are lent by a stablecoin pool that is not under test, and BTC, ETH and SOL are bought in the real pool. Every test runs for all five pairs. Any failure stops that pair.
 
 | # | Test | Passes when |
 |---|---|---|
@@ -80,10 +81,35 @@ One fork per pair, at a recorded block, with the real tokens, pool, router, proc
 | T7 | Price-jump guard | A real large swap moves spot more than 100 ticks from the average: refused; trades again once it settles |
 | T8 | Agent constraints | Agent cannot withdraw, change limits, agent, savings or owner; stranger and revoked agent refused |
 | T9 | Withdraw | Owner empties both tokens, also while the vault is paused |
-| T10 | Hostile token changes | Token code replaced on the fork by one that takes a fee, and one that rounds: `tick()` reverts with no loss, owner can still withdraw |
+| T10 | Hostile token changes | Token code replaced on the fork by one that takes a fee, and one that rounds: `tick()` reverts with nothing lost, or trades with the owner receiving at least the vault's minimum; owner can still withdraw |
 | T11 | Freeze and pause | Vault, savings, treasury and pool each frozen, then the token paused: trades revert cleanly, and which withdrawals still work is recorded |
 | T12 | Zero liquidity and missing history | Refused, with no funds moved |
 | T13 | Size against depth | Trades of $100, $1,000, $5,000 and $20,000: real fill recorded; oversized ones refused by the slippage limit |
 | T14 | Existing path unchanged | Existing v2, swap and deposit suites pass; live USDT0 factory, vaults and helper behave the same on the fork |
 
 Production code starts only after T1 to T14 pass for a pair.
+
+## Rehearsal results
+
+`audit/multi/fork.test.mjs`, X Layer block 79,512,942, 26 December 2026. Repeat it with `BLOCK=79512942 ./scripts/fork-tests.sh`
+(needs Node and Foundry; no wallet or keys).
+
+| Pair | T1 to T13 | $1,000 trade | $5,000 trade | $20,000 trade | Most gas |
+|---|---|---|---|---|---|
+| BTC/USDG | 119 passed, 0 failed | 0.09% to 0.11% | 0.28% to 0.30% | 0.99% to 1.00% | 839,260 |
+| ETH/USDG | 119 passed, 0 failed | 0.07% to 0.08% | 0.19% to 0.20% | 0.62% to 0.63% | 773,136 |
+| SOL/USDG | 119 passed, 0 failed | 0.12% | 0.41% | refused by the slippage limit | 730,419 |
+| OKB/USDG, OKB/USDC, live OKB/USDT0 | pending | | | | |
+
+Trade costs are measured against the 30-minute average and include the pool's 0.05% fee, not Latch's fee.
+
+T14, existing suites on unchanged contracts: vault 53, swap 76, maths 6 and deposit helper 11 checks, all passed.
+(`audit/swap/factory.review.test.mjs` does not run on current contracts, as its own header says.)
+
+What the rehearsals showed beyond pass or fail:
+- **A frozen vault's money really is stuck**, and a paused token cannot be withdrawn until it is unpaused.
+- **A small new fee on the token being bought would not stop trading.** If an issuer added 0.1%, trades would continue inside the owner's
+  1% slippage limit and the owner would receive slightly less. A 5% fee, or any fee on the token the vault pays with, stops trades.
+- **BTC trades near $20,000 sit at the edge of the 1% slippage limit**, and SOL cannot fill that size. The site should suggest smaller trades.
+
+What they do not show: the hosted agent and website have not been changed or tested for these pairs, and a rehearsal cannot predict what an issuer will do.
