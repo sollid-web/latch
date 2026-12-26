@@ -18,7 +18,7 @@ Object.assign(S, {
   c: null, dialog: null, mins: { buy: U6, sell: 10n ** 16n },
   x: { depth: 3, vol: 0, mode: 2, dir: 0, safety: SAFE, live: null }, // chip explorer input
   t: { dir: 0, mode: 2, base: '2', ref: '', limit: '', mkt: null, live: null }, // Try it (no wallet)
-  inputs: {}, // chip inputs of recorded trades on those pairs, by transaction
+  inputs: {}, // chip inputs of recorded trades whose working was opened, by transaction
   pairs: {}, pairNet: null, // the pairs besides USDT0/OKB: price, minimums and vaults, by pair id
   proofOf: null, proofLive: null // the trade whose chip working is open, and what the live processor answered for it
 });
@@ -202,7 +202,7 @@ async function indexedTrades(url = C.keeperUrl) {
     if (!r.ok) return null;
     const j = await r.json();
     return (j.trades || []).map((t) => ({ vault: t.vault, version: t.version, hash: t.hash, block: BigInt(t.block), dir: t.dir,
-      inn: BigInt(t.inn), out: BigInt(t.out), fee: BigInt(t.fee), price: BigInt(t.price), k: t.k }));
+      inn: BigInt(t.inn), out: BigInt(t.out), fee: BigInt(t.fee), price: BigInt(t.price), k: t.k, inputs: S.inputs[t.hash] }));
   } catch { return null; }
 }
 const mergeTrades = (...lists) => {
@@ -216,7 +216,7 @@ async function loadTrades() {
   try {
     const [head, main, others] = await Promise.all([pub.getBlock(), indexedTrades(), PAIRS.length > 1 ? indexedTrades(C.pairsUrl) : null]);
     const pairByVault = new Map([...(S.pairNet || []).map((x) => [x.vault.toLowerCase(), x.pair]), ...S.v2.map((d) => [d.address.toLowerCase(), d.pair])]);
-    const known = (others || []).map((t) => ({ ...t, inputs: S.inputs[t.hash], pair: pairByVault.get(t.vault.toLowerCase()) })).filter((t) => t.pair);
+    const known = (others || []).map((t) => ({ ...t, pair: pairByVault.get(t.vault.toLowerCase()) })).filter((t) => t.pair);
     const idx = known.length ? [...(main || []), ...known] : main;
     const tagged = async (trades, pair) => (await trades).map((t) => ({ ...t, pair }));
     const of = (v) => (idx || []).filter((t) => t.vault.toLowerCase() === v.toLowerCase());
@@ -1362,7 +1362,7 @@ async function act(a, el) {
     case 'xs': S.x.safety ^= 1 << Number(el.dataset.bit); S.x.live = null; return render();
     case 'proof': {
       const h = el.dataset.h, f = S.feed?.find((x) => x.hash === h);
-      if (S.proofOf !== h && f?.pair && f.pair !== MAIN && f.inputs == null) {
+      if (S.proofOf !== h && f && f.inputs == null) { // the recorder does not store them
         try { f.inputs = S.inputs[h] = await chipInputs(h, f.vault); }
         catch { S.proofFail = h; return render(); }
       }

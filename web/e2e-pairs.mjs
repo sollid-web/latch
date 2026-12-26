@@ -14,6 +14,7 @@ import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { ERC, Driver, Vault, Fac, deployPairs } from '../keeper-worker/test/pairs-chain.mjs';
 import { runPairs, listPairVaults } from '../keeper-worker/src/pairs.js';
+import { runOnce } from '../keeper-worker/src/keeper.js';
 import { recordTrades, readTrades } from '../keeper-worker/src/trades.js';
 const R = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const { createPublicClient, createWalletClient, http: rpcTo } = await import(pathToFileURL(R + '/keeper-worker/node_modules/viem/_esm/index.js').href);
@@ -59,9 +60,11 @@ for (const [sym, n] of [['USDC', 500n * 10n ** 6n], ['USDG', 500n * 10n ** 6n], 
 await pub.request({ method: 'evm_increaseTime', params: [2100] }); await pub.request({ method: 'evm_mine', params: [] });
 
 /* ---- the recorder's answer, served the way the agent's Worker serves it ---- */
-const store = new Map(), kv = { get: async (k, t) => (store.has(k) ? (t === 'json' ? JSON.parse(store.get(k)) : store.get(k)) : null), put: async (k, v) => { store.set(k, v); } };
-const server = http.createServer(async (_, res) => { res.setHeader('access-control-allow-origin', '*'); res.end(JSON.stringify(await readTrades(kv))); });
+const memory = (store = new Map()) => ({ get: async (k, t) => (store.has(k) ? (t === 'json' ? JSON.parse(store.get(k)) : store.get(k)) : null), put: async (k, v) => { store.set(k, v); } });
+const kv = memory(), kvToday = memory(); // the pairs' history, and USDT0/OKB's
+const server = http.createServer(async (req, res) => { res.setHeader('access-control-allow-origin', '*'); res.end(JSON.stringify(await readTrades(req.url.startsWith('/today') ? kvToday : kv))); });
 await new Promise((r) => server.listen(0, '127.0.0.1', r));
+fs.writeFileSync(path.join(UI, 'web-local.json'), JSON.stringify({ ...cfg, keeperUrl: `http://127.0.0.1:${server.address().port}/today` }));
 const list = { ...LISTED, agentUrl: `http://127.0.0.1:${server.address().port}`, hostedKeeper: agent.address, pairs };
 fs.writeFileSync(path.join(UI, 'pairs-local.json'), JSON.stringify(list));
 const build = async (env) => { const p = spawn(process.execPath, [path.join(R, 'scripts/build-web.mjs')], { env: { ...process.env, WEB_CONFIG: path.join(UI, 'web-local.json'), OUT_DIR: path.join(UI, 'public'), ...env }, stdio: 'ignore' }); if (await new Promise((r) => p.on('exit', r))) throw new Error('the website did not build'); return fs.readFileSync(path.join(UI, 'public/index.html'), 'utf8'); };
@@ -227,6 +230,14 @@ try {
   const [old] = await view(cfg.factory2, Fac.abi, 'vaultsOf', [user]);
   ok('USDT0/OKB: created on today\'s factory and funded through today\'s helper', (await balance(cfg.usdt, old)) === 20_000_000n && signed.some((s) => same(s.to, cfg.depositor)), signed);
   all = await cards(); ok('USDT0/OKB: its card reads as today and comes first', /^Buy OKB · Smart/.test(all[0]) && /USDT0 left\s*20\.00/.test(all[0]) && all.length === titles.length + 1, all[0]);
+  const today = await runOnce({ KEEPER_PRIVATE_KEY: '0x59c6995e998f97a5a0044966f0945389dc9e86dae88c7a8412f4603b6b78690d', RPC_URL: RPC, FACTORY_ADDRESS: cfg.factory, FACTORY2_ADDRESS: cfg.factory2, CHAIN_ID: '196' }, { send: true, wait: true, prices: [78.5, 78.6].map((price, i) => ({ venue: 'T' + i, ok: true, price })) });
+  const hash = today.vaults.find((v) => v.action === 'bought')?.tx; ok('USDT0/OKB: today\'s agent buys', !!hash, today.vaults);
+  await pub.request({ method: 'anvil_mine', params: ['0x5'] }); await recordTrades({ kv: kvToday, rpc: RPC, vaults1: [], vaults2: [old], since: '2000-01-01T00:00:00Z', requests: 50 });
+  await page.reload(); await page.waitForTimeout(500); await settle(); await go('#/activity'); await settle();
+  await page.locator(`.feed .proof-t[data-h="${hash}"]`).click();
+  ok('USDT0/OKB: a recorded trade can be checked against the chip', await page.waitForSelector('.feed .proof').then(() => true, () => false) && /re-run in your browser:\s*buy \d×\s*—\s*matches/.test(await page.locator('.feed .proof').first().innerText()), errs);
+  await go('#/vaults'); await page.click('main [data-a=refresh]'); await page.waitForTimeout(300); await settle(); await go('#/activity'); await settle();
+  ok('USDT0/OKB: the open check survives a refresh', (await page.locator('.feed .proof').count()) === 1 && errs.length === 0, errs);
   }
 
   /* ---- phone ---- */
