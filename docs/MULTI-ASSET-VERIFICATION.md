@@ -86,24 +86,23 @@ One fork per pair, at a recorded block, with the real tokens, pool, router, proc
 | T12 | Zero liquidity and missing history | Refused, with no funds moved |
 | T13 | Size against depth | Trades of $100, $1,000, $5,000 and $20,000: real fill recorded; oversized ones refused by the slippage limit |
 | T14 | Existing path unchanged | Existing v2, swap and deposit suites pass; live USDT0 factory, vaults and helper behave the same on the fork |
-
-Production code starts only after T1 to T14 pass for a pair.
+| T15 | The shipped agent (`keeper-worker/src/pairs.js`), new pairs only | Buys and sells on the real pool with both outputs in `savings`; sends nothing when exchange prices are 5% away |
 
 ## Rehearsal results
 
 `audit/multi/fork.test.mjs`, X Layer block 79,512,942, 26 December 2026. Repeat it with `BLOCK=79512942 ./scripts/fork-tests.sh`
 (needs Node and Foundry; no wallet or keys).
 
-| Pair | T1 to T13 | $1,000 trade | $5,000 trade | $20,000 trade | Most gas |
+| Pair | T1 to T13, T15 | $1,000 trade | $5,000 trade | $20,000 trade | Most gas |
 |---|---|---|---|---|---|
-| BTC/USDG | 120 passed, 0 failed | 0.09% to 0.11% | 0.28% to 0.30% | 0.99% to 1.00% | 839,260 |
-| ETH/USDG | 120 passed, 0 failed | 0.07% to 0.08% | 0.19% to 0.20% | 0.62% to 0.63% | 773,136 |
-| SOL/USDG | 120 passed, 0 failed | 0.12% | 0.41% | refused by the slippage limit | 730,419 |
-| OKB/USDG | 114 passed, 0 failed | 0.12% to 0.13% | 0.42% | refused by the slippage limit | 708,069 |
-| OKB/USDC | 114 passed, 0 failed | 0.09% to 0.10% | 0.28% to 0.30% | buy refused, sell 0.95% | 886,414 |
+| BTC/USDG | 122 passed, 0 failed | 0.09% to 0.11% | 0.28% to 0.30% | 0.99% to 1.00% | 839,260 |
+| ETH/USDG | 122 passed, 0 failed | 0.07% to 0.08% | 0.19% to 0.20% | 0.62% to 0.63% | 773,136 |
+| SOL/USDG | 122 passed, 0 failed | 0.12% | 0.41% | refused by the slippage limit | 730,419 |
+| OKB/USDG | 116 passed, 0 failed | 0.12% to 0.13% | 0.42% | refused by the slippage limit | 708,069 |
+| OKB/USDC | 116 passed, 0 failed | 0.09% to 0.10% | 0.28% to 0.30% | buy refused, sell 0.95% | 886,414 |
 | OKB/USDT0, the live factory and deposit helper | 111 passed, 0 failed | 0.68% to 0.70% | refused by the slippage limit | refused by the slippage limit | 745,463 |
 
-OKB pairs have fewer checks because WOKB has no freeze or pause to test.
+The new pairs ran with the exact settings in `deployments/pairs.json`. OKB pairs have fewer checks because WOKB has no freeze or pause to test.
 
 Trade costs are measured against the 30-minute average and include the pool's 0.05% fee, not Latch's fee.
 
