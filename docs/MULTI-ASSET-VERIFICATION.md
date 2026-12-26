@@ -1,8 +1,8 @@
 # BTC, ETH, SOL and OKB against USDG / USDC: verified facts and the fork test plan
 
 Read on X Layer mainnet (chain 196) on 26 December 2026, blocks 79,495,793 to 79,496,438. **Nothing here is deployed and no
-production code has been written.** Status: step 1 (addresses and token behaviour) done; step 2 (rehearsals) passed for BTC, ETH and SOL,
-running for OKB (see "Rehearsal results").
+production code has been written.** Status: step 1 (addresses and token behaviour) done; step 2 (rehearsals) passed for all
+five new pairs and for today's live OKB/USDT0 setup (see "Rehearsal results"). Step 3 (production code) not started.
 
 ## Tokens
 
@@ -96,10 +96,14 @@ Production code starts only after T1 to T14 pass for a pair.
 
 | Pair | T1 to T13 | $1,000 trade | $5,000 trade | $20,000 trade | Most gas |
 |---|---|---|---|---|---|
-| BTC/USDG | 119 passed, 0 failed | 0.09% to 0.11% | 0.28% to 0.30% | 0.99% to 1.00% | 839,260 |
-| ETH/USDG | 119 passed, 0 failed | 0.07% to 0.08% | 0.19% to 0.20% | 0.62% to 0.63% | 773,136 |
-| SOL/USDG | 119 passed, 0 failed | 0.12% | 0.41% | refused by the slippage limit | 730,419 |
-| OKB/USDG, OKB/USDC, live OKB/USDT0 | pending | | | | |
+| BTC/USDG | 120 passed, 0 failed | 0.09% to 0.11% | 0.28% to 0.30% | 0.99% to 1.00% | 839,260 |
+| ETH/USDG | 120 passed, 0 failed | 0.07% to 0.08% | 0.19% to 0.20% | 0.62% to 0.63% | 773,136 |
+| SOL/USDG | 120 passed, 0 failed | 0.12% | 0.41% | refused by the slippage limit | 730,419 |
+| OKB/USDG | 114 passed, 0 failed | 0.12% to 0.13% | 0.42% | refused by the slippage limit | 708,069 |
+| OKB/USDC | 114 passed, 0 failed | 0.09% to 0.10% | 0.28% to 0.30% | buy refused, sell 0.95% | 886,414 |
+| OKB/USDT0, the live factory and deposit helper | 111 passed, 0 failed | 0.68% to 0.70% | refused by the slippage limit | refused by the slippage limit | 745,463 |
+
+OKB pairs have fewer checks because WOKB has no freeze or pause to test.
 
 Trade costs are measured against the 30-minute average and include the pool's 0.05% fee, not Latch's fee.
 
@@ -107,6 +111,9 @@ T14, existing suites on unchanged contracts: vault 53, swap 76, maths 6 and depo
 (`audit/swap/factory.review.test.mjs` does not run on current contracts, as its own header says.)
 
 What the rehearsals showed beyond pass or fail:
+- **A frozen treasury stops trading on the new pairs, but not on USDT0.** USDG, USDC, xBTC, xETH and xSOL refuse transfers to a frozen address;
+  USDT0 blocks only a frozen sender (`TetherToken.sol`). The first OKB/USDT0 run failed 3 checks because the test assumed otherwise. The test
+  now asks the real token which rule applies. Owners can withdraw in either case.
 - **A frozen vault's money really is stuck**, and a paused token cannot be withdrawn until it is unpaused.
 - **A small new fee on the token being bought would not stop trading.** If an issuer added 0.1%, trades would continue inside the owner's
   1% slippage limit and the owner would receive slightly less. A 5% fee, or any fee on the token the vault pays with, stops trades.
