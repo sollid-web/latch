@@ -102,6 +102,7 @@ try {
   await page.evaluate(() => { location.hash = '#/create'; }); await until(/What to trade/);
   const names = await page.locator('.pairs [role=radio]').allInnerTexts();
   ok('picker: USDT0/OKB first and selected, then the five pairs in order', names.join() === 'OKB/USDT0,OKB/USDC,OKB/USDG,BTC/USDG,ETH/USDG,SOL/USDG' && (await page.locator('.pairs [aria-checked=true]').innerText()) === 'OKB/USDT0', names);
+  await page.waitForTimeout(1200); // the page's entrance animation
   await page.screenshot({ path: shots + '/1-picker.png', fullPage: true });
 
   /** Through Create with a mouse: pick the pair, strategy, amounts, review, approve, add money. */
