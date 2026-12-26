@@ -37,6 +37,8 @@ curl https://agent.okblatch.xyz/tg/setup        # once: webhook, commands, "Open
 - The webhook (`POST /tg`) only accepts requests that carry Telegram's secret header, which `/tg/setup` derives from the token.
 - Optional: `TG_CHANNEL` (e.g. `@latchtrades`, with the bot as a channel admin) also gets a message for every trade.
 - Optional, in @BotFather → the bot → Mini Apps: set the main Mini App to `https://okblatch.xyz/?tg=1`, so the bot's profile has an Open button.
+- It covers USDT0/OKB and every live pair in `deployments/pairs.json`; deploy this worker again after a new pair (see `docs/PAIRS.md`).
+- `npm run test:pairs:tools` tests it, and the `latch` tool, with every pair on a local chain.
 - `node test/telegram.mjs` tests it with Telegram faked (X Layer reads are live and read-only).
 
 ## Check it

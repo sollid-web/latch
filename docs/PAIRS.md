@@ -62,7 +62,17 @@ Compiler: Solidity 0.8.24, optimizer 200 runs, EVM `cancun`. The wallet that dep
 - Every fifth minute it records these pairs' trades at `/trades` instead, under its own `pairs:` keys in the existing storage.
 - Settings: `keeper-worker/wrangler.pairs.jsonc`. Address: https://pairs-agent.okblatch.xyz
 
-This agent uses one Cloudflare schedule and `latch-keeper` two. The free plan allows 5 per account, counting every other project in it. The Telegram bot's commands and alerts cover USDT0/OKB only.
+This agent uses one Cloudflare schedule and `latch-keeper` two. The free plan allows 5 per account, counting every other project in it. 
+## Telegram, command-line tool and on-chain page
+
+All three read the same `deployments/pairs.json` and cover a pair once it is live.
+
+| Part | What it does for these pairs | Updated by |
+|---|---|---|
+| Telegram Mini App | It is the website, so it shows the same pairs | Step 5 |
+| Telegram bot (`keeper-worker/src/telegram.js`, in the `latch-keeper` Worker) | `/vaults`, `/watch`, `/trades` and trade alerts cover every live pair; `/market` adds BTC, ETH and SOL. It reads the history the pairs agent records, and trades nothing | Step 7 |
+| `latch` tool (`agent/latch.mjs`, npm `latch-xlayer`) | `latch pairs` lists them; `market`, `try` and `create` take `--pair okb-usdc`; commands with `--vault` find the pair themselves. Without `--pair` it is USDT0/OKB | Step 8 |
+| On-chain page (https://2-2-435.tapekit.org/) | The website's on-chain copy | Step 9 |
 
 ## Put a pair on mainnet (owner)
 
@@ -117,6 +127,30 @@ npm run check:pairs
 
 It must end with `ALL OK`. Then create a small vault on the site, add a few dollars, and see its first trade in Activity.
 
+**7. Update the Telegram bot.** This deploys the `latch-keeper` Worker, which also runs the USDT0/OKB agent; its trading code and settings do not change:
+
+```
+npm --prefix keeper-worker run deploy
+```
+
+Then open https://agent.okblatch.xyz/tg/setup once. It must show `"ok":true`.
+
+**8. Update the command-line tool.** Raise `version` in `agent/package.json` (for example 0.2.0 to 0.2.1), then:
+
+```
+cd agent && npm publish && cd ..
+```
+
+**9. Update the on-chain page.** The whole page is stored on X Layer again: 32 transactions from the owner wallet, about 0.004 OKB at a gas price of 0.02 gwei.
+The first command only shows the cost; the second publishes, and picks up where it stopped if it is interrupted. The page may not load until it finishes:
+
+```
+ONCHAIN=1 npm run build && node scripts/publish-deweb.mjs
+SEND=1 node scripts/publish-deweb.mjs
+```
+
+Commit `deployments/web-config.json` afterwards.
+
 **To take a pair off the website and stop its agent:** set its `factory` and `depositor` back to `null` in `deployments/pairs.json`, then repeat
 steps 4 and 5. Existing vaults stay on chain and their owners can still withdraw from the contract directly. To stop only the agent, the factory's
 admin can revoke its wallet with `setRevoked(<agent address>, true)`, as for USDT0/OKB.
@@ -126,6 +160,7 @@ admin can revoke its wallet with `setRevoked(<agent address>, true)`, as for USD
 | Command | What it covers |
 |---|---|
 | `npm --prefix keeper-worker run test:pairs` | The agent, with all five pairs on a local chain: prices, trades with exact balances, holds, limits, the price-jump guard, what its key cannot do, request budget, history |
+| `npm --prefix keeper-worker run test:pairs:tools` | The `latch` tool and the Telegram bot with all five pairs: every command signed on a local chain, balances, trade alerts sent once |
 | `npm run test:web:pairs` | The website in a real browser: create, fund, manage and check trades for each pair, USDT0/OKB on the same site, phone layout |
 | `BLOCK=79512942 ./scripts/fork-tests.sh` | Real tokens, pools, router and circuit on a copy of mainnet, with the settings above and the shipped agent |
 | `npm --prefix keeper-worker run typecheck` | Types of the agent code |

@@ -41,6 +41,13 @@ const short = (err) => String((err && (err.shortMessage || err.message)) || err)
 /** The pairs that are live: those with a deployed factory. @param {Pair[]} pairs */
 export const livePairs = (pairs) => pairs.filter((p) => p.factory);
 
+/** These pairs' own keys inside the shared TRADES storage, so they never read or write the USDT0/OKB history.
+ *  @param {any} kv */
+export const pairsStore = (kv) => ({
+  get: (/** @type {string} */ key, /** @type {any} */ type) => kv.get('pairs:' + key, type),
+  put: (/** @type {string} */ key, /** @type {string} */ value) => kv.put('pairs:' + key, value)
+});
+
 /**
  * What a minute is for. One schedule does both jobs: four minutes in five trade, the fifth records history, so the two
  * never share one run's request budget. `turn` counts trading minutes only, so the rotating window skips no vault.

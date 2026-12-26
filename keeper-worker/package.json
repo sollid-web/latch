@@ -9,6 +9,7 @@
     "test": "node test/local.mjs",
     "test:telegram": "node test/telegram.mjs",
     "test:pairs": "node test/pairs.mjs",
+    "test:pairs:tools": "node test/pairs-tools.mjs",
     "typecheck": "tsc -p ."
   },
   "dependencies": {

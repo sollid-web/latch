@@ -109,6 +109,7 @@ Requires Node.js 18 or newer. These read-only commands need no wallet:
 
 ```bash
 npx -y latch-xlayer market
+npx -y latch-xlayer market --pair okb-usdc
 npx -y latch-xlayer try --dir buy --mode smart --ref 95 --limit 100 --base 2
 npx -y latch-xlayer vaults --owner <wallet-address>
 ```

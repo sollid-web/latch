@@ -5,18 +5,12 @@
 //  - GET /       a read-only dry run: what the agent would do right now
 //  - GET /trades every trade found on chain for these pairs
 import config from '../../deployments/pairs.json';
-import { runPairs, listPairVaults, livePairs, jobAt } from './pairs.js';
+import { runPairs, listPairVaults, livePairs, jobAt, pairsStore } from './pairs.js';
 import { recordTrades, readTrades } from './trades.js';
 
 const JSON_HEADERS = { 'content-type': 'application/json', 'access-control-allow-origin': '*' };
 const RPC = 'https://rpc.xlayer.tech';
 
-/** This recorder's own keys inside the shared TRADES storage, so it never reads or writes the USDT0/OKB history.
- *  @param {any} kv */
-export const pairsStore = (kv) => ({
-  get: (/** @type {string} */ key, /** @type {any} */ type) => kv.get('pairs:' + key, type),
-  put: (/** @type {string} */ key, /** @type {string} */ value) => kv.put('pairs:' + key, value)
-});
 /** @param {any} err */
 const text = (err) => String((err && (err.shortMessage || err.message)) || err);
 

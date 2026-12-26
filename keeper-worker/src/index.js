@@ -7,7 +7,7 @@
 //  - POST /tg        : the @okblatchbot Telegram bot (webhook); GET /tg/setup registers it. See telegram.js.
 import { runOnce } from './keeper.js';
 import { recordTrades, readTrades } from './trades.js';
-import { webhook, setup, alertTrades } from './telegram.js';
+import { webhook, setup, alertTrades, alertPairTrades } from './telegram.js';
 
 const RECORDER_CRON = '*/2 * * * *'; // must match the second entry in wrangler.jsonc triggers
 const JSON_HEADERS = { 'content-type': 'application/json', 'access-control-allow-origin': '*' };
@@ -30,6 +30,10 @@ export default {
       } catch (err) {
         console.error('trade recorder failed:', (err && (err.shortMessage || err.message)) || err);
       }
+      try { // the other pairs' trades, recorded by their own agent
+        const n = await alertPairTrades(env);
+        if (n) console.log(JSON.stringify({ pairTradeAlerts: n }));
+      } catch (err) { console.error('pair trade alerts failed:', String(err?.message || err)); }
       return;
     }
     try {

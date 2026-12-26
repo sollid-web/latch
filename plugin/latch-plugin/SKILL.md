@@ -1,7 +1,7 @@
 ---
 name: latch-plugin
 description: "Latch on X Layer: set up and manage a vault that buys OKB on dips or takes profit on rises, with every trade sized by a TapeOut circuit on chain. Signs with the OKX Agentic Wallet (onchainos wallet contract-call) after the user confirms each transaction. Trigger phrases: buy OKB on dips, DCA OKB, auto-buy OKB, take profit on OKB, latch vault, set up a latch, pause my latch, how is my latch vault doing"
-version: "0.1.0"
+version: "0.2.0"
 author: "sollid-web"
 tags:
   - xlayer
@@ -17,8 +17,9 @@ tags:
 
 Latch is automatic OKB trading from a vault the user controls, on X Layer (chain 196).
 
-- **Buy OKB:** the vault holds USDT0 and buys OKB.
-- **Take profit:** the vault holds WOKB and sells it for USDT0.
+- **Buy OKB:** the vault holds USDT0 (or another listed dollar token, such as USDC) and buys OKB.
+- **Take profit:** the vault holds WOKB and sells it for that dollar token.
+- `latch pairs` lists everything Latch can trade. The default is OKB/USDT0; pass `--pair <pair>` for another one, for example `--pair okb-usdc`.
 - The output of every trade goes **straight to the wallet the user chose**.
 
 Every trade is sized on chain by TapeOut circuit #2 (101 NAND gates on processor `0x3728a5dfE596F6bF7309cA911e61ecaC9b0b6813`). It answers wait, 1×, 2× or 3× the base amount, from:
@@ -76,8 +77,9 @@ Every command prints JSON. Commands that change anything return a `transactions`
 
 | Command | What it returns |
 |---|---|
-| `latch market` | OKB price as vaults see it: 30-minute average, live price, how jumpy the market is |
-| `latch try --dir buy\|sell --mode <mode> --ref <price> --limit <price> [--base <amount>]` | What a vault with these settings would do **right now**, answered by the real chip on X Layer. Use it to help the user choose settings. |
+| `latch pairs` | Every pair Latch can trade, what its vaults hold and its smallest sale |
+| `latch market [--pair <pair>]` | OKB price as vaults see it: 30-minute average, live price, how jumpy the market is |
+| `latch try --dir buy\|sell --mode <mode> --ref <price> --limit <price> [--base <amount>] [--pair <pair>]` | What a vault with these settings would do **right now**, answered by the real chip on X Layer. Use it to help the user choose settings. |
 | `latch vaults --owner <address>` | The owner's vaults with settings, balances and totals |
 | `latch status --vault <vault>` | One vault, plus `now`: whether it trades now, the size, what the chip sees, and why it waits |
 
@@ -85,9 +87,9 @@ Every command prints JSON. Commands that change anything return a `transactions`
 
 | Command | Notes |
 |---|---|
-| `latch create --dir buy\|sell --mode <mode> --savings <address> --base <amount> --ref <price> --limit <price> [--per-trade <amount>] [--daily <amount>] [--every any\|hour\|day\|week] [--keeper <address>]` | `--base` is in USDT0 for `buy` (at least 1) and OKB for `sell` (at least 0.01). `--limit` is the ceiling for buys and the floor for sells. `--per-trade` and `--daily` default to the strategy's largest size. `--every` defaults to `day`. Leave out `--keeper` to use Latch's hosted agent. |
-| `latch fund --vault <vault> --amount <amount>` | USDT0 for Buy vaults, WOKB for Take Profit vaults. Usually **two** transactions: allow Latch's deposit helper to move exactly that amount, then the deposit (OKX wallets refuse a plain USDT0 transfer on X Layer). The helper can only pay into Latch vaults. |
-| `latch wrap --amount <okb>` | OKB → WOKB (1:1). Needed before funding a Take Profit vault from plain OKB. |
+| `latch create --dir buy\|sell --mode <mode> --savings <address> --base <amount> --ref <price> --limit <price> [--per-trade <amount>] [--daily <amount>] [--every any\|hour\|day\|week] [--pair <pair>] [--keeper <address>]` | `--base` is in the pair's dollar token for `buy` (at least 1) and its asset for `sell` (at least 0.01 OKB; other assets: `smallestSell` in `latch pairs`). The pair is fixed when the vault is created. `--limit` is the ceiling for buys and the floor for sells. `--per-trade` and `--daily` default to the strategy's largest size. `--every` defaults to `day`. Leave out `--keeper` to use Latch's hosted agent. |
+| `latch fund --vault <vault> --amount <amount>` | For OKB/USDT0: USDT0 for Buy vaults, WOKB for Take Profit vaults. For other pairs, the token `latch pairs` names. The tool finds the vault's pair itself. Usually **two** transactions: allow Latch's deposit helper to move exactly that amount, then the deposit (OKX wallets refuse a plain USDT0 transfer on X Layer). The helper can only pay into Latch vaults. |
+| `latch wrap --amount <okb>` | OKB → WOKB (1:1). Needed before funding an OKB Take Profit vault from plain OKB. |
 | `latch pause --vault <vault>` / `latch resume --vault <vault>` | Owner only |
 | `latch strategy --vault <vault> [--mode] [--base] [--ref] [--limit] [--every]` | Owner only. Limits can't be raised; `--base` must stay at or under the per-trade limit. |
 | `latch withdraw --vault <vault> --to <address>` | Owner only. Takes everything out; may return two transactions. |
@@ -115,6 +117,8 @@ For each entry of `transactions`, **in order**:
 5. `latch fund --vault <vault> --amount <USDT0>`, then sign each transaction in order (allow, then deposit).
 6. Tell the user: Latch's agent checks every minute; the OKB arrives in `<user wallet>`; the page is `https://okblatch.xyz/#/vaults`.
 
+**"Buy OKB with my USDC":** the same, with `--pair okb-usdc` on `market`, `try` and `create`. `fund`, `status` and the other vault commands don't need it.
+
 **"Take profit as OKB rises":** the same, with `--dir sell` and `--limit` as the floor. First `latch wrap` if the wallet holds only OKB.
 
 **"How is my vault doing?":** `latch status --vault <vault>`. Report `now.why`, the balance, what was bought or received, and the average price.
@@ -126,7 +130,7 @@ For each entry of `transactions`, **in order**:
 | Output | Meaning and what to do |
 |---|---|
 | `{"error": "missing --…"}` / `"… is not valid"` | Ask the user for that value |
-| `"--base must be at least …"` | Below the minimum trade (1 USDT0 or 0.01 OKB) |
+| `"--base must be at least …"` | Below the minimum trade (the message names it) |
 | `"that address is Latch's fee wallet"` | Ask for another `--savings` wallet |
 | `"--base can be at most the per-trade limit"` | Limits can only be lowered; to trade bigger, create a new vault |
 | `status.now.why` / `tick.why` | Plain reason the vault is waiting: say it as is |
