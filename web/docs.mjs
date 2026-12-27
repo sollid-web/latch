@@ -366,7 +366,7 @@ footer{margin-top:72px;padding-top:24px;border-top:1px solid var(--line);font-si
   table:not(.chipt):not(.who),table:not(.chipt):not(.who) tbody{display:block}table:not(.chipt):not(.who) tr{display:block;padding:13px 0;border-bottom:1px solid var(--line)}
   table:not(.chipt):not(.who) :is(th,td){display:block;border:0;padding:1px 0}table:not(.chipt):not(.who) td[data-h]::before{content:attr(data-h) ": ";color:var(--muted)}
   .who{font-size:.88rem}.who :is(th,td){padding-right:10px}}
-@media print{:root{--substrate:#fff;--mask:#fff;--mask-2:#fff;--paper:#000;--soft:#222;--muted:#555;--line:#ccc;--line-2:#888;--gold-hi:#6b4c00;--pass:#0d7a57;--deny:#b3341a}
+@media print{.chipt{min-width:0}.scroll{overflow:visible}:root{--substrate:#fff;--mask:#fff;--mask-2:#fff;--paper:#000;--soft:#222;--muted:#555;--line:#ccc;--line-2:#888;--gold-hi:#6b4c00;--pass:#0d7a57;--deny:#b3341a}
   .top,.toc,.jump,.meta button{display:none!important}.page{display:block;max-width:none}body{font-size:10.5pt}section{padding-top:26px}figure,tr,.gatepath li,.dd li{break-inside:avoid}h2,h3{break-after:avoid}
   *{-webkit-print-color-adjust:exact;print-color-adjust:exact}.chipt .k1{background:#f6eccf}.chipt .k2{background:#ecd08a}.map .n text{fill:#fff}pre{background:#f5f5f5}}
 </style>
