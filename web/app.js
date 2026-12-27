@@ -301,15 +301,25 @@ function header() {
     : `<button class="btn primary sm" data-a="connect">Connect wallet</button>`;
   return `<header class="hdr"><div class="wrap hdr-in">
     <a class="mark" href="#/" aria-label="Latch home">${LOGO}<span>Latch</span></a>
-    <nav class="nav" aria-label="Pages">${navLinks()}</nav>${conn}</div></header>`;
+    <nav class="nav" aria-label="Pages">${topLinks()}</nav>${conn}</div></header>`;
 }
 
 /** The user guide is its own page (web/docs.mjs). The on-chain copy has no such page, so it links to the one on okblatch.xyz. */
 const DOCS = C.onchain ? 'https://okblatch.xyz/docs' : '/docs';
 const docsLink = (text, at = '') => `<a href="${DOCS + at}"${C.onchain ? ' target="_blank" rel="noopener"' : ''}>${text}</a>`;
-const navLinks = () => PAGES.map(([id, label]) => `<a href="#/${id === 'home' ? '' : id}" class="${S.page === id ? 'on' : ''}" ${S.page === id ? 'aria-current="page"' : ''}>${label}</a>`).join('') + docsLink('Docs');
+const pageLink = ([id, label]) => `<a href="#/${id === 'home' ? '' : id}" class="${S.page === id ? 'on' : ''}" ${S.page === id ? 'aria-current="page"' : ''}>${label}</a>`;
+const navLinks = () => PAGES.map(pageLink).join('') + docsLink('Docs');
+/** The top menu: the everyday pages, and the rest under "More", so it always fits on one line. */
+const FRONT = new Set(['home', 'create', 'vaults', 'activity']);
+function topLinks() {
+  const rest = PAGES.filter(([id]) => !FRONT.has(id)), here = rest.some(([id]) => id === S.page);
+  return PAGES.filter(([id]) => FRONT.has(id)).map(pageLink).join('') + docsLink('Docs')
+    + `<details class="more" data-k="menu:more" ${S.open['menu:more'] ? 'open' : ''}><summary id="nav-more" class="${here ? 'on' : ''}">More</summary><div class="more-l">${rest.map(pageLink).join('')}</div></details>`;
+}
+const moreOpen = () => !!document.querySelector('.nav .more[open]');
+function closeMore() { S.open['menu:more'] = false; document.querySelector('.nav .more')?.removeAttribute('open'); }
 
-/** On a phone the pages sit in a bar fixed to the bottom of the screen, within thumb reach.
+/** On a phone or a narrow window the pages sit in a bar fixed to the bottom of the screen, within thumb reach.
  *  It lives outside <header>, whose backdrop-filter would otherwise pin "fixed" to the header box. */
 function mobileNav() {
   return `<nav class="nav-m" aria-label="Pages">${navLinks()}</nav>`;
@@ -556,7 +566,7 @@ function pageCreate() {
       <div class="row between"><a class="btn quiet" href="#/vaults">Later</a><span class="row gap">${wraps ? `<button class="btn quiet" data-a="cwrap" ${S.busy ? 'disabled' : ''}>Wrap OKB → WOKB</button>` : ''}<button class="btn primary" data-a="cdeposit" ${S.busy ? 'disabled' : ''}>${S.busy ? esc(S.busy) + '…' : 'Add ' + fundTok}</button></span></div>`;
   }
   return `<section class="wrap block narrow"><h1 class="pg">${c.step === 0 ? 'Create a vault' : dir === 0 ? `Buy ${asset} automatically` : asset === 'OKB' ? 'Take profit automatically' : `Take profit on ${asset} automatically`}</h1>
-    ${bar}${c.step < 3 ? `<p class="fine">Not sure what to choose? ${docsLink('Every setting explained', '#settings')} in the user guide.</p>` : ''}${errBox()}${c.step >= 3 ? gasNote() : ''}${body}</section>`;
+    ${bar}${c.step < 3 ? `<p class="fine" style="margin-bottom:18px">Not sure what to choose? ${docsLink('Every setting explained', '#settings')} in the user guide.</p>` : ''}${errBox()}${c.step >= 3 ? gasNote() : ''}${body}</section>`;
 }
 
 /* ---------- My vaults ---------- */
@@ -1226,7 +1236,7 @@ function route() {
   const page = PAGES.some(([id]) => id === p) ? p : 'home';
   const changed = page !== S.page;
   const first = !S.routed; S.routed = true;
-  S.page = page; S.error = '';
+  S.page = page; S.error = ''; S.open['menu:more'] = false;
   if (page === 'create' && (q === 'buy' || q === 'sell')) { S.c = newCreate(q === 'buy' ? 0 : 1); history.replaceState(null, '', '#/create'); }
   else if (page === 'create' && (!S.c || (S.c.step === 4 && !first)) && changed) S.c = newCreate(null);
   render();
@@ -1504,6 +1514,7 @@ async function act(a, el) {
 }
 
 document.addEventListener('click', (e) => {
+  if (moreOpen() && !e.target.closest('#nav-more')) closeMore();
   const el = e.target.closest('[data-a]'); if (!el || el.disabled) return;
   if (el.tagName === 'INPUT') return;
   e.preventDefault(); act(el.dataset.a, el);
@@ -1530,6 +1541,7 @@ document.addEventListener('submit', (e) => { if (e.target.matches('[data-form=di
 document.addEventListener('toggle', (e) => { const k = e.target?.dataset?.k; if (k) S.open[k] = e.target.open; }, true);
 document.addEventListener('keydown', (e) => {
   if (e.key !== 'Escape') return;
+  if (moreOpen()) { closeMore(); document.getElementById('nav-more')?.focus(); return; }
   if (S.picker) return closePicker();
   if (S.dialog && !S.busy) { S.dialog = null; render(); }
 });

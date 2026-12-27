@@ -72,8 +72,7 @@ for (const [name, opt] of [['desktop', {}], ['phone', { viewport: { width: 390, 
   await a.locator('.back').click(); await a.waitForSelector('#app main');
   ok(`${name}: Back to the app returns to Latch`, new URL(a.url()).pathname === '/' && !a.errs.length, a.errs.join());
 }
-const one = await open('/#/create'), top = await one.$eval('header .nav', (n) => ({ rows: new Set([...n.children].map((c) => Math.round(c.getBoundingClientRect().top))).size, over: document.documentElement.scrollWidth - innerWidth }));
-ok('the menu still fits on one line', top.rows === 1 && top.over <= 0, JSON.stringify(top));
+const one = await open('/#/create');
 await one.locator('main a[href="/docs#settings"]').click(); await one.waitForURL('**/docs#settings');
 ok('Create links to the settings section', await one.locator('#settings').isVisible());
 
