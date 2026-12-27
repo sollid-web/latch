@@ -304,7 +304,10 @@ function header() {
     <nav class="nav" aria-label="Pages">${navLinks()}</nav>${conn}</div></header>`;
 }
 
-const navLinks = () => PAGES.map(([id, label]) => `<a href="#/${id === 'home' ? '' : id}" class="${S.page === id ? 'on' : ''}" ${S.page === id ? 'aria-current="page"' : ''}>${label}</a>`).join('');
+/** The user guide is its own page (web/docs.mjs). The on-chain copy has no such page, so it links to the one on okblatch.xyz. */
+const DOCS = C.onchain ? 'https://okblatch.xyz/docs' : '/docs';
+const docsLink = (text, at = '') => `<a href="${DOCS + at}"${C.onchain ? ' target="_blank" rel="noopener"' : ''}>${text}</a>`;
+const navLinks = () => PAGES.map(([id, label]) => `<a href="#/${id === 'home' ? '' : id}" class="${S.page === id ? 'on' : ''}" ${S.page === id ? 'aria-current="page"' : ''}>${label}</a>`).join('') + docsLink('Docs');
 
 /** On a phone the pages sit in a bar fixed to the bottom of the screen, within thumb reach.
  *  It lives outside <header>, whose backdrop-filter would otherwise pin "fixed" to the header box. */
@@ -553,7 +556,7 @@ function pageCreate() {
       <div class="row between"><a class="btn quiet" href="#/vaults">Later</a><span class="row gap">${wraps ? `<button class="btn quiet" data-a="cwrap" ${S.busy ? 'disabled' : ''}>Wrap OKB → WOKB</button>` : ''}<button class="btn primary" data-a="cdeposit" ${S.busy ? 'disabled' : ''}>${S.busy ? esc(S.busy) + '…' : 'Add ' + fundTok}</button></span></div>`;
   }
   return `<section class="wrap block narrow"><h1 class="pg">${c.step === 0 ? 'Create a vault' : dir === 0 ? `Buy ${asset} automatically` : asset === 'OKB' ? 'Take profit automatically' : `Take profit on ${asset} automatically`}</h1>
-    ${bar}${errBox()}${c.step >= 3 ? gasNote() : ''}${body}</section>`;
+    ${bar}${c.step < 3 ? `<p class="fine">Not sure what to choose? ${docsLink('Every setting explained', '#settings')} in the user guide.</p>` : ''}${errBox()}${c.step >= 3 ? gasNote() : ''}${body}</section>`;
 }
 
 /* ---------- My vaults ---------- */
@@ -1204,7 +1207,7 @@ function render() {
   const focus = document.activeElement?.id;
   const page = { home: pageHome, demo: pageDemo, try: pageTry, create: pageCreate, vaults: pageVaults, chip: pageChip, activity: pageActivity, agents: pageAgents, safety: pageSafety, roadmap: pageRoadmap }[S.page] || pageHome;
   app.innerHTML = header() + `<main id="main">${mobileHelp()}${S.note ? `<p class="wrap note" role="status">${esc(S.note)}</p>` : ''}${page()}</main>
-    <footer class="wrap foot"><span>${C.onchain ? 'You are on the on-chain copy of Latch, served from X Layer (DeWEB). ' : ''}Latch runs on X Layer. Every vault trade is sized by TapeOut circuit #${CID2}. Built for the X Layer TapeOut Accelerate hackathon, 2026.${!C.onchain && C.deweb ? ` Also on chain: <a href="${esc(C.deweb.url)}" target="_blank" rel="noopener">${esc(C.deweb.name)}</a>.` : ''}</span><span>${HAS2 ? link(C.factory2, 'address', 'Vault factory') + ' · ' : ''}<a href="${C.repo}" target="_blank" rel="noopener">GitHub</a>${C.onchain ? '' : ` · <a href="${TG_BOT}" target="_blank" rel="noopener">Telegram</a>`}</span><span class="indep">Independent project on X Layer. Not affiliated with OKX.</span></footer>` + mobileNav() + dialogView() + pickerView();
+    <footer class="wrap foot"><span>${C.onchain ? 'You are on the on-chain copy of Latch, served from X Layer (DeWEB). ' : ''}Latch runs on X Layer. Every vault trade is sized by TapeOut circuit #${CID2}. Built for the X Layer TapeOut Accelerate hackathon, 2026.${!C.onchain && C.deweb ? ` Also on chain: <a href="${esc(C.deweb.url)}" target="_blank" rel="noopener">${esc(C.deweb.name)}</a>.` : ''}</span><span>${HAS2 ? link(C.factory2, 'address', 'Vault factory') + ' · ' : ''}${docsLink('User guide')} · <a href="${C.repo}" target="_blank" rel="noopener">GitHub</a>${C.onchain ? '' : ` · <a href="${TG_BOT}" target="_blank" rel="noopener">Telegram</a>`}</span><span class="indep">Independent project on X Layer. Not affiliated with OKX.</span></footer>` + mobileNav() + dialogView() + pickerView();
   // the bottom bar scrolls sideways; keep the page you are on visible in it
   const bar = app.querySelector('.nav-m'); const here = bar?.querySelector('a.on');
   if (bar && here) bar.scrollLeft = here.offsetLeft - (bar.clientWidth - here.offsetWidth) / 2;

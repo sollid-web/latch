@@ -1,6 +1,7 @@
 // Builds the single-file site: web/app.js (+ viem) bundled by esbuild and inlined into web/index.html,
 // with the IBM Plex fonts embedded (no outside requests for page assets).
 //   node scripts/build-web.mjs              → public/index.html (Cloudflare site; config deployments/web-config.json or WEB_CONFIG)
+//                                              and public/docs.html, the user guide served at /docs
 //   ONCHAIN=1 node scripts/build-web.mjs    → public-onchain/index.html for DeWEB: TapeKit's default X Layer nodes only,
 //                                              no OKX Connect (its relay is off-chain), icon inlined, checked against
 //                                              TapeKit's "100% on-chain" static rule.
@@ -9,6 +10,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { checkOnchain } from './check-onchain.mjs';
+import { renderDocs } from '../web/docs.mjs';
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const ONCHAIN = process.env.ONCHAIN === '1';
@@ -85,5 +87,9 @@ if (ONCHAIN) {
   fs.copyFileSync(path.join(root, 'web/icon.png'), path.join(outDir, 'icon.png'));
   fs.copyFileSync(path.join(root, 'web/og.png'), path.join(outDir, 'og.png'));
   fs.rmSync(path.join(outDir, 'v1.html'), { force: true });
+  const bundle = async (file, format) => (await build({ entryPoints: [path.join(root, file)], bundle: true, minify: true, format, target: ['es2022'], write: false, legalComments: 'none' })).outputFiles[0].text;
+  const chip = await import('data:text/javascript;base64,' + Buffer.from(await bundle('web/strategy.js', 'esm')).toString('base64'));
+  fs.writeFileSync(path.join(outDir, 'docs.html'), renderDocs({ config, chip, fonts, script: await bundle('web/docs-page.js', 'iife') }));
+  console.log('public/docs.html written (the user guide, served at /docs)');
   console.log(`public/index.html written (${(html.length / 1024).toFixed(0)} KiB) for vault factory ${config.factory2}`);
 }
