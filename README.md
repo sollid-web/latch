@@ -7,7 +7,7 @@
 <p><strong>Buy OKB on dips. Take profit on rises. A TapeOut chip on X Layer sizes every trade.</strong><br />
 Self-custody trading vaults with on-chain strategy decisions and hard limits.</p>
 
-<p><a href="https://okblatch.xyz">Live app</a> · <a href="https://okblatch.xyz/#/demo">Try the demo</a> · <a href="https://agent.okblatch.xyz/trades">Trade history</a> · <a href="https://2-2-435.tapekit.org/">DeWEB</a> · <a href="https://youtu.be/9L8wffVMMys">Demo video</a> · <a href="SUBMISSION.md">Submission</a> · <a href="#project-docs">Docs</a></p>
+<p><a href="https://okblatch.xyz">Live app</a> · <a href="https://okblatch.xyz/docs">User guide</a> · <a href="https://okblatch.xyz/#/demo">Try the demo</a> · <a href="https://agent.okblatch.xyz/trades">Trade history</a> · <a href="https://2-2-435.tapekit.org/">DeWEB</a> · <a href="https://youtu.be/9L8wffVMMys">Demo video</a> · <a href="SUBMISSION.md">Submission</a> · <a href="#project-docs">Docs</a></p>
 
 <a href="https://youtu.be/9L8wffVMMys"><img src="https://i.ytimg.com/vi/9L8wffVMMys/sddefault.jpg" alt="Watch the Latch demo video" width="480" /></a>
 
