@@ -1,7 +1,7 @@
 {
   "name": "latch-xlayer",
-  "version": "0.1.5",
-  "description": "Latch on X Layer for AI agents: buy OKB on dips / take profit on rises from a vault the owner controls; a TapeOut chip sizes every trade. Prepares transactions for the OKX Agentic Wallet (onchainos wallet contract-call); never handles keys.",
+  "version": "0.2.0",
+  "description": "Latch on X Layer for AI agents: buy on dips / take profit on rises (OKB and more) from a vault the owner controls; a TapeOut chip sizes every trade. Prepares transactions for the OKX Agentic Wallet (onchainos wallet contract-call); never handles keys.",
   "type": "module",
   "bin": {
     "latch": "latch.mjs"
@@ -17,6 +17,7 @@
   },
   "files": [
     "latch.mjs",
+    "pairs.json",
     "README.md",
     "LICENSE"
   ],
@@ -39,5 +40,9 @@
     "url": "https://github.com/sollid-web/latch/issues"
   },
   "author": "sollid-web",
-  "main": "latch.mjs"
+  "main": "latch.mjs",
+  "scripts": {
+    "prepack": "node -e \"fs.copyFileSync('../deployments/pairs.json', 'pairs.json')\"",
+    "postpack": "node -e \"fs.rmSync('pairs.json')\""
+  }
 }

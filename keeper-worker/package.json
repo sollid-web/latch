@@ -7,15 +7,19 @@
   "scripts": {
     "deploy": "wrangler deploy",
     "test": "node test/local.mjs",
-    "test:telegram": "node test/telegram.mjs"
+    "test:telegram": "node test/telegram.mjs",
+    "test:pairs": "node test/pairs.mjs",
+    "test:pairs:tools": "node test/pairs-tools.mjs",
+    "typecheck": "tsc -p ."
   },
   "dependencies": {
     "viem": "^2.17.0"
   },
   "devDependencies": {
-    "wrangler": "^4.0.0",
-    "solc": "0.8.28",
     "@uniswap/swap-router-contracts": "1.3.1",
-    "@uniswap/v3-core": "1.0.1"
+    "@uniswap/v3-core": "1.0.1",
+    "solc": "0.8.28",
+    "typescript": "^5.9.3",
+    "wrangler": "^4.0.0"
   }
 }

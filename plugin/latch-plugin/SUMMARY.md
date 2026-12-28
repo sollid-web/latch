@@ -14,7 +14,7 @@ The `latch` tool reads X Layer and prepares transactions. The user's **OKX Agent
 ## Prerequisites
 
 - onchainos CLI, logged in to the OKX Agentic Wallet (`onchainos wallet login`)
-- Some USDT0 (for a Buy vault) or OKB/WOKB (for a Take Profit vault) on X Layer
+- Some USDT0 or USDC (for a Buy vault) or OKB/WOKB (for a Take Profit vault) on X Layer
 
 ## Quick Start
 
@@ -25,6 +25,7 @@ latch create --dir buy --mode smart --savings <your wallet> --base 2 --ref 95 --
 latch vaults --owner <your Agentic Wallet address>
 latch fund --vault <vault> --amount 10                           # → sign
 latch status --vault <vault>
+latch pairs                                                      # other pairs: add --pair <pair> to market, try and create
 ```
 
 Web app: https://okblatch.xyz · On chain (DeWEB): https://2-2-435.tapekit.org/ · Source: https://github.com/sollid-web/latch

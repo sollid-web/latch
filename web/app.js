@@ -4,8 +4,8 @@ import { parseUnits, formatUnits, getAddress, isAddress } from 'viem';
 import {
   C, U6, E18, MAX, ZERO, pub, FACTORY1, VAULT1, FACTORY2, VAULT2, ERC20, WOKB_ABI, POOL, PROC, S, hooks,
   connect, disconnect, restoreSession, choose, closePicker, cancelWc, browserWallets, hasWalletConnect, isMobile,
-  send, addFunds, declined, plain, tradesOf, okxAppLink, okxWalletLink, openWalletLink,
-  esc, usd, okb, short, link, when, spacingText
+  send, addFunds, declined, plain, tradesOf, chipInputs, okxAppLink, okxWalletLink, openWalletLink,
+  esc, usd, okb, coin, digits, short, link, when, spacingText, MAIN, PAIRS, pairOf, pairName, tokenIn
 } from './core.js';
 import { evalChip, pack, MODES, DEPTHS, depthWord, VOLS, SAFETY, curve, depthOf, GATE_COUNT, SAFE } from './strategy.js';
 import { storyNode, waysNode } from './story.js';
@@ -18,6 +18,8 @@ Object.assign(S, {
   c: null, dialog: null, mins: { buy: U6, sell: 10n ** 16n },
   x: { depth: 3, vol: 0, mode: 2, dir: 0, safety: SAFE, live: null }, // chip explorer input
   t: { dir: 0, mode: 2, base: '2', ref: '', limit: '', mkt: null, live: null }, // Try it (no wallet)
+  inputs: {}, // chip inputs of recorded trades whose working was opened, by transaction
+  pairs: {}, pairNet: null, // the pairs besides USDT0/OKB: price, minimums and vaults, by pair id
   proofOf: null, proofLive: null // the trade whose chip working is open, and what the live processor answered for it
 });
 
@@ -43,6 +45,24 @@ async function readMarket() {
     try {
       const [t, k, mb, ms] = await Promise.all(['treasury', 'hostedKeeper', 'minBuy', 'minSell'].map((f) => pub.readContract({ address: C.factory2, abi: FACTORY2, functionName: f })));
       S.treasury = t; S.hostedKeeper = k; S.mins = { buy: mb, sell: ms };
+    } catch { /* later */ }
+  }
+  await Promise.all(PAIRS.slice(1).map(readPairMarket));
+}
+const priceOf = (p) => (p === MAIN ? S.price : S.pairs[p.id]?.price ?? null);
+const minsOf = (p) => (p === MAIN ? S.mins : { buy: BigInt(p.minBuy), sell: BigInt(p.minSell) });
+const treasuryOf = (p) => (p === MAIN ? S.treasury : S.pairs[p.id]?.treasury);
+const hostedOf = (p) => (p === MAIN ? S.hostedKeeper : S.pairs[p.id]?.hostedKeeper);
+async function readPairMarket(p) {
+  const info = (S.pairs[p.id] ??= {});
+  try {
+    const [, tick] = await retry(() => pub.readContract({ address: p.pool, abi: POOL, functionName: 'slot0' }));
+    const raw = Math.pow(1.0001, Number(tick)), scale = 10 ** (p.base.decimals - p.quote.decimals);
+    info.price = BigInt(p.quote.address) < BigInt(p.base.address) ? scale / raw : raw * scale;
+  } catch { /* keep the last value */ }
+  if (!info.treasury) {
+    try {
+      [info.treasury, info.hostedKeeper] = await Promise.all(['treasury', 'hostedKeeper'].map((f) => pub.readContract({ address: p.factory, abi: FACTORY2, functionName: f })));
     } catch { /* later */ }
   }
 }
@@ -90,6 +110,20 @@ async function readNetwork() {
     S.netVaults = l2.map((v, i) => ({ vault: v, version: 2, last: r2[i][4] }));
   } catch { /* keep the last values */ }
 }
+/** Vaults and trades of the other pairs. */
+async function readPairNetwork() {
+  if (PAIRS.length === 1) return;
+  const lists = await Promise.all(PAIRS.slice(1).map(async (pair) => {
+    try {
+      const vaults = await pub.readContract({ address: pair.factory, abi: FACTORY2, functionName: 'vaultsPage', args: [0n, 300n] });
+      return await Promise.all(vaults.map(async (vault) => {
+        const [trades, last] = await Promise.all(['trades', 'lastTradeAt'].map((f) => pub.readContract({ address: vault, abi: VAULT2, functionName: f })));
+        return { vault, version: 2, pair, trades, last };
+      }));
+    } catch { return (S.pairNet || []).filter((x) => x.pair === pair); } // keep the last values
+  }));
+  S.pairNet = lists.flat();
+}
 
 async function readV1(v) {
   const r = (fn) => pub.readContract({ address: v, abi: VAULT1, functionName: fn });
@@ -97,11 +131,11 @@ async function readV1(v) {
   return { address: v, version: 1, paused: st[2], balance: st[3], perTxCap: st[4], dailyCap: st[5], keeper: st[7], savings: st[8], maxPrice, minInterval, lastBuyAt, spent, bought, buys };
 }
 
-async function readV2(v) {
+async function readV2(v, pair = MAIN) {
   const F = ['keeper', 'savings', 'paused', 'direction', 'mode', 'tokenIn', 'tokenOut', 'baseAmount', 'perTxCap', 'dailyCap', 'refPrice', 'limitPrice',
     'minInterval', 'minAmount', 'lastTradeAt', 'nextTradeAt', 'spentTodayNow', 'volumeIn', 'totalOut', 'trades', 'feeBpsNow', 'twapPrice'];
   const vals = await Promise.all(F.map((f) => pub.readContract({ address: v, abi: VAULT2, functionName: f }).catch(() => null)));
-  const d = { address: v, version: 2 };
+  const d = { address: v, version: 2, pair };
   F.forEach((f, i) => { d[f] = vals[i]; });
   d.dir = Number(d.direction); d.mode = Number(d.mode);
   const [bal, stuck] = await Promise.all([d.tokenIn, d.tokenOut].map((t) => pub.readContract({ address: t, abi: ERC20, functionName: 'balanceOf', args: [v] }).catch(() => 0n)));
@@ -129,26 +163,46 @@ async function readMine() {
     const [o1, o2, o3] = await Promise.all([owned(C.factory, FACTORY1, VAULT1).catch(() => []), HAS2 ? owned(C.factory2, FACTORY2, VAULT2) : [],
       C.factory2Old ? owned(C.factory2Old, FACTORY2, VAULT2).catch(() => []) : []]);
     // vaults of the previous vault version (before the chip decided on the real facts) are retired: Withdraw only
-    [S.v1, S.v2, S.v2old] = await Promise.all([Promise.all(o1.map(readV1)), Promise.all(o2.map(readV2)),
-      Promise.all(o3.map(async (v) => Object.assign(await readV2(v), { retired: true })))]);
+    let mine;
+    [S.v1, S.v2, S.v2old, mine] = await Promise.all([Promise.all(o1.map(readV1)), Promise.all(o2.map((v) => readV2(v))),
+      Promise.all(o3.map(async (v) => Object.assign(await readV2(v), { retired: true }))), PAIRS.length > 1 ? readMyPairs(owned) : null]);
+    if (mine) S.v2 = [...S.v2, ...mine.vaults]; // the other pairs' vaults, after the USDT0/OKB ones
     S.wallet = await Promise.all([C.usdt, C.wokb].map((t) => pub.readContract({ address: t, abi: ERC20, functionName: 'balanceOf', args: [S.account] }).catch(() => null)))
       .then(([u, w]) => ({ usdt: u, wokb: w }));
+    if (mine) S.wallet.tokens = mine.tokens;
     S.wallet.okb = await pub.getBalance({ address: S.account }).catch(() => null);
   } catch (e) { S.error = 'Could not read your vaults: ' + plain(e); }
 }
+
+/** Your vaults and token balances on the other pairs. A pair that cannot be read keeps this wallet's last known vaults. */
+async function readMyPairs(owned) {
+  const others = PAIRS.slice(1), account = S.account, before = S.pairsMine?.account === account ? S.pairsMine.vaults : [];
+  const tokens = [...new Map(others.flatMap((p) => [p.base, p.quote]).map((t) => [t.address.toLowerCase(), t])).keys()];
+  const [lists, held] = await Promise.all([
+    Promise.all(others.map(async (p) => {
+      try { return await Promise.all((await owned(p.factory, FACTORY2, VAULT2)).map((v) => readV2(v, p))); }
+      catch { S.error = `Could not read your ${pairName(p)} vaults. Refresh to try again.`; return before.filter((d) => d.pair === p); }
+    })),
+    Promise.all(tokens.map((t) => pub.readContract({ address: t, abi: ERC20, functionName: 'balanceOf', args: [S.account] }).catch(() => null)))
+  ]);
+  S.pairsMine = { account, vaults: lists.flat() };
+  return { vaults: S.pairsMine.vaults, tokens: Object.fromEntries(tokens.map((t, i) => [t, held[i]])) };
+}
+/** What the connected wallet holds of the token a vault takes in (null while unknown). */
+const heldFor = (dir, p) => (p === MAIN ? (dir === 0 ? S.wallet?.usdt : S.wallet?.wokb) : S.wallet?.tokens?.[tokenIn(dir, p).address.toLowerCase()]);
 
 /** Recent trades: yours (My vaults) and the whole network (Activity, Home). Loaded after the numbers. */
 /** Full trade history, recorded by the Latch agent (the public RPC only lets a page search ~100 blocks
  *  at a time, so a page alone can find just each vault's latest trade). Every row has its tx hash,
  *  so anyone can check it on OKLink. Not used by the on-chain copy (no off-chain calls there). */
-async function indexedTrades() {
-  if (!C.keeperUrl) return null;
+async function indexedTrades(url = C.keeperUrl) {
+  if (!url) return null;
   try {
-    const r = await fetch(C.keeperUrl + '/trades', { cache: 'no-store' });
+    const r = await fetch(url + '/trades', { cache: 'no-store' });
     if (!r.ok) return null;
     const j = await r.json();
     return (j.trades || []).map((t) => ({ vault: t.vault, version: t.version, hash: t.hash, block: BigInt(t.block), dir: t.dir,
-      inn: BigInt(t.inn), out: BigInt(t.out), fee: BigInt(t.fee), price: BigInt(t.price), k: t.k }));
+      inn: BigInt(t.inn), out: BigInt(t.out), fee: BigInt(t.fee), price: BigInt(t.price), k: t.k, inputs: S.inputs[t.hash] }));
   } catch { return null; }
 }
 const mergeTrades = (...lists) => {
@@ -160,18 +214,22 @@ async function loadTrades() {
   if (S.feedBusy) return;
   S.feedBusy = true;
   try {
-    const [head, idx] = await Promise.all([pub.getBlock(), indexedTrades()]);
+    const [head, main, others] = await Promise.all([pub.getBlock(), indexedTrades(), PAIRS.length > 1 ? indexedTrades(C.pairsUrl) : null]);
+    const pairByVault = new Map([...(S.pairNet || []).map((x) => [x.vault.toLowerCase(), x.pair]), ...S.v2.map((d) => [d.address.toLowerCase(), d.pair])]);
+    const known = (others || []).map((t) => ({ ...t, pair: pairByVault.get(t.vault.toLowerCase()) })).filter((t) => t.pair);
+    const idx = known.length ? [...(main || []), ...known] : main;
+    const tagged = async (trades, pair) => (await trades).map((t) => ({ ...t, pair }));
     const of = (v) => (idx || []).filter((t) => t.vault.toLowerCase() === v.toLowerCase());
     for (const d of [...S.v2, ...S.v2old, ...S.v1]) {
       const last = d.version === 2 ? d.lastTradeAt : d.lastBuyAt;
-      try { S.hist[d.address] = mergeTrades(of(d.address), await tradesOf(d.address, d.version, last, head)).slice(0, 50); }
+      try { S.hist[d.address] = mergeTrades(of(d.address), await tagged(tradesOf(d.address, d.version, last, head), d.pair)).slice(0, 50); }
       catch { S.hist[d.address] = idx ? mergeTrades(of(d.address)).slice(0, 50) : S.hist[d.address] === undefined ? null : S.hist[d.address]; }
       renderBg();
     }
-    const recent = (S.netVaults || []).filter((x) => x.last > 0n).sort((a, b) => (b.last > a.last ? 1 : -1)).slice(0, 8);
+    const recent = [...(S.netVaults || []), ...(S.pairNet || [])].filter((x) => x.last > 0n).sort((a, b) => (b.last > a.last ? 1 : -1)).slice(0, 8);
     const feed = [];
     for (const x of recent) {
-      try { feed.push(...(await tradesOf(x.vault, x.version, x.last, head, 0n)).slice(0, 3)); } catch { /* skip */ }
+      try { feed.push(...(await tagged(tradesOf(x.vault, x.version, x.last, head, 0n), x.pair)).slice(0, 3)); } catch { /* skip */ }
     }
     S.feed = mergeTrades((idx || []).filter((t) => t.version === 2), feed).slice(0, 20);
     renderBg();
@@ -187,7 +245,7 @@ function saveDraft() {
 function loadDraft() {
   try {
     const d = JSON.parse(localStorage.getItem(DRAFT) || 'null');
-    if (d && d.c && Date.now() - d.at < 86_400_000) return d.c;
+    if (d && d.c && Date.now() - d.at < 86_400_000 && (!d.c.pair || PAIRS.some((p) => p.id === d.c.pair))) return d.c;
     localStorage.removeItem(DRAFT);
   } catch {}
   return null;
@@ -197,7 +255,7 @@ async function recoverCreate() {
   const c = S.c;
   if (!c || c.step !== 3 || c.before == null || !S.account || !c.by || c.by.toLowerCase() !== S.account.toLowerCase()) return;
   try {
-    const list = await pub.readContract({ address: C.factory2, abi: FACTORY2, functionName: 'vaultsOf', args: [S.account] });
+    const list = await pub.readContract({ address: pairOf(c.pair).factory, abi: FACTORY2, functionName: 'vaultsOf', args: [S.account] });
     if (list.length > c.before) { c.created = list[list.length - 1]; c.step = 4; c.before = null; render(); }
   } catch {}
 }
@@ -212,7 +270,7 @@ async function refresh() {
   S.refreshing = true; S.loading = true; renderBg();
   try {
     await readMarket(); renderBg();
-    await Promise.all([readNetwork().then(renderBg), readMine()]);
+    await Promise.all([readNetwork().then(renderBg), readPairNetwork().then(renderBg), readMine()]);
   } finally { S.refreshing = false; S.loading = false; renderBg(); }
   if (S.again) { S.again = false; return refresh(); }
   recoverCreate();
@@ -231,8 +289,10 @@ const ICON = {
 };
 const P = (n, d = 2) => (n == null || !Number.isFinite(n) ? '…' : n.toLocaleString('en-US', { maximumFractionDigits: d, minimumFractionDigits: d }));
 const price6 = (v) => P(Number(v) / 1e6);
-const amt = (v, dir) => (dir === 0 ? usd(v) + ' USDT0' : okb(v, 4) + ' OKB');
-const outAmt = (v, dir) => (dir === 0 ? okb(v, 6) + ' OKB' : usd(v) + ' USDT0');
+const amt = (v, dir, p = MAIN) => (dir === 0 ? `${usd(v)} ${p.quote.symbol}` : `${coin(v, 4, p)} ${p.base.name}`);
+const outAmt = (v, dir, p = MAIN) => (dir === 0 ? `${coin(v, 6, p)} ${p.base.name}` : `${usd(v)} ${p.quote.symbol}`);
+/** The strategy texts name OKB; say the pair's own asset instead. */
+const forAsset = (text, p) => (p.base.name === 'OKB' ? text : text.replace(/\bOKB\b/g, p.base.name));
 const kWord = (k) => (k === 0 ? 'no trade' : k + '×');
 
 function header() {
@@ -347,13 +407,23 @@ function pageHome() {
 /* ---------- Create ---------- */
 function newCreate(dir) {
   const p = S.price || 80;
-  const c = { step: dir == null ? 0 : 1, dir: dir ?? 0, mode: 2, spacing: '86400', savings: S.account || '', ownBot: false, botAddr: '', limitsTouched: false };
+  const c = { pair: MAIN.id, step: dir == null ? 0 : 1, dir: dir ?? 0, mode: 2, spacing: '86400', savings: S.account || '', ownBot: false, botAddr: '', limitsTouched: false };
   setDefaults(c, p);
   return c;
 }
 function setDefaults(c, p = S.price || 80) {
+  const pair = pairOf(c.pair);
+  if (pair !== MAIN) return setPairDefaults(c, pair);
   if (c.dir === 0) { c.base = '2'; c.ref = (Math.round(p * 10) / 10).toString(); c.limit = Math.ceil(p * 1.2).toString(); c.deposit = '20'; }
   else { c.base = '0.02'; c.ref = (Math.round(p * 10) / 10).toString(); c.limit = (Math.floor(p * 10) / 10).toString(); c.deposit = '0.1'; }
+  suggestLimits(c);
+}
+/** The same starting points for another pair. Without a live price the price fields stay empty for the person to fill in. */
+function setPairDefaults(c, pair) {
+  const now = priceOf(pair), min = BigInt(pair.minSell), units = (n) => formatUnits(min * n, pair.base.decimals);
+  c.base = c.dir === 0 ? '2' : units(2n); c.deposit = c.dir === 0 ? '20' : units(10n);
+  c.ref = now ? (Math.round(now * 10) / 10).toString() : '';
+  c.limit = now ? (c.dir === 0 ? Math.ceil(now * 1.2) : Math.floor(now * 10) / 10).toString() : '';
   suggestLimits(c);
 }
 const maxK = (mode) => Math.max(...curve(mode, 0));
@@ -361,20 +431,20 @@ function suggestLimits(c) {
   const b = Number(c.base) || 0; const m = maxK(c.mode);
   // keep limits the person chose, unless they can't work with this base (e.g. a leftover 0 from an earlier draft)
   if (c.limitsTouched && Number(c.perTx) >= b && Number(c.daily) >= Number(c.perTx)) return;
-  c.perTx = trim(b * m); c.daily = trim(b * m);
+  c.perTx = c.daily = trim(b * m, c.dir === 0 ? 6 : digits(pairOf(c.pair), 6));
 }
-const trim = (n) => String(Number(n.toFixed(6)));
+const trim = (n, dp = 6) => (dp === 6 ? String(Number(n.toFixed(6))) : n.toFixed(dp).replace(/\.?0+$/, ''));
 
 /** Plain-English sentence for a strategy (create review + vault cards). */
-function describe(dir, mode, baseStr, refP, limitP, spacing, capStr) {
-  const unit = dir === 0 ? 'USDT0 of OKB' : 'OKB';
-  const u = dir === 0 ? 'USDT0' : 'OKB';
-  const b = Number(baseStr);
+function describe(dir, mode, baseStr, refP, limitP, spacing, capStr, pair = MAIN) {
+  const unit = dir === 0 ? `${pair.quote.symbol} of ${pair.base.name}` : pair.base.name;
+  const u = dir === 0 ? pair.quote.symbol : pair.base.name;
+  const b = Number(baseStr), size = (n) => trim(n, dir === 0 ? 6 : digits(pair, 6));
   // the vault never trades more than "most per trade": say the size it will really trade
   const cap = Number(capStr) > 0 ? Number(capStr) : Infinity;
   const amt = (k) => Math.min(b * k, cap);
   const capped = curve(mode, 0).some((k) => b * k > cap);
-  const capNote = capped ? ` (${trim(cap)} ${u} is the most per trade you set)` : '';
+  const capNote = capped ? ` (${size(cap)} ${u} is the most per trade you set)` : '';
   const cv = curve(mode, 0);
   const verb = dir === 0 ? 'buys' : 'sells';
   const rel = dir === 0 ? 'below' : 'above';
@@ -383,13 +453,13 @@ function describe(dir, mode, baseStr, refP, limitP, spacing, capStr) {
   const guard = dir === 0 ? `never paying more than ${P(limitP)}` : `never selling under ${P(limitP)}`;
   const steps = []; let prev = 0;
   cv.forEach((k, d) => { if (amt(k) !== prev) { steps.push([k, d]); prev = amt(k); } });
-  if (mode === 0) return `Latch ${verb} ${trim(b)} ${unit} ${often}, whatever the move, ${guard}.`;
+  if (mode === 0) return `Latch ${verb} ${size(b)} ${unit} ${often}, whatever the move, ${guard}.`;
   const jumpy = mode >= 2 ? ' In a jumpy market it trades only the base amount; in a very jumpy one it waits.' : '';
   if (cv[0] > 0) {
-    const more = steps.filter(([, d]) => d > 0).map(([k, d]) => `${trim(amt(k))} ${u} when OKB is ${at(d)}`).join(', ');
-    return `Latch ${verb} ${trim(amt(cv[0]))} ${unit} ${often}${more ? `, rising to ${more}${capNote}` : ''}, ${guard}.${jumpy}`;
+    const more = steps.filter(([, d]) => d > 0).map(([k, d]) => `${size(amt(k))} ${u} when ${pair.base.name} is ${at(d)}`).join(', ');
+    return `Latch ${verb} ${size(amt(cv[0]))} ${unit} ${often}${more ? `, rising to ${more}${capNote}` : ''}, ${guard}.${jumpy}`;
   }
-  const parts = steps.map(([k, d]) => `${trim(amt(k))} ${u} when OKB is ${at(d)}`).join(', ');
+  const parts = steps.map(([k, d]) => `${size(amt(k))} ${u} when ${pair.base.name} is ${at(d)}`).join(', ');
   return `Latch ${verb} ${often}, only on a move: ${parts}${capNote}, ${guard}.${jumpy}`;
 }
 
@@ -401,55 +471,66 @@ function curveRow(dir, mode, vol = 0) {
 
 /** Legal, but worth saying before the vault exists: a Buy ceiling under today's price (or a Take Profit floor above it)
  *  means nothing trades until OKB moves past it. */
-function limitWarning(dir, lim) {
-  const now = S.price;
+function limitWarning(dir, lim, p = MAIN) {
+  const now = priceOf(p), asset = p.base.name;
   if (!(now > 0) || !(lim > 0)) return '';
-  if (dir === 0 && lim < now) return `<p class="empty-note" role="status">OKB is ${P(now)} now, above your ceiling of ${P(lim)}. This vault buys nothing until OKB falls below ${P(lim)} (${((lim / now - 1) * 100).toFixed(0)}%). If that's not what you meant, go back and raise "Never pay more than".</p>`;
-  if (dir === 1 && lim > now) return `<p class="empty-note" role="status">OKB is ${P(now)} now, under your floor of ${P(lim)}. This vault sells nothing until OKB rises above ${P(lim)} (+${((lim / now - 1) * 100).toFixed(0)}%). If that's not what you meant, go back and lower "Never sell under".</p>`;
+  if (dir === 0 && lim < now) return `<p class="empty-note" role="status">${asset} is ${P(now)} now, above your ceiling of ${P(lim)}. This vault buys nothing until ${asset} falls below ${P(lim)} (${((lim / now - 1) * 100).toFixed(0)}%). If that's not what you meant, go back and raise "Never pay more than".</p>`;
+  if (dir === 1 && lim > now) return `<p class="empty-note" role="status">${asset} is ${P(now)} now, under your floor of ${P(lim)}. This vault sells nothing until ${asset} rises above ${P(lim)} (+${((lim / now - 1) * 100).toFixed(0)}%). If that's not what you meant, go back and lower "Never sell under".</p>`;
   return '';
+}
+
+/** Which pair the vault trades. Shown only when there is more than one to choose from. */
+function pairPicker(p) {
+  if (PAIRS.length === 1) return '';
+  return `<div class="ctl-row pairs" style="margin-bottom:16px"><span class="ctl-l" id="pair-l">What to trade</span><div class="seg" role="radiogroup" aria-labelledby="pair-l">${PAIRS.map((x) => `<button role="radio" aria-checked="${x === p}" class="${x === p ? 'on' : ''}" data-a="cpair" data-v="${x.id}">${esc(pairName(x))}</button>`).join('')}</div></div>`;
+}
+/** A balance rounded down to a short amount the wallet can really pay, as text for an amount field. */
+function floorTo(have, dir, p) {
+  const { decimals } = tokenIn(dir, p), dp = dir === 0 ? 2 : digits(p, 4), cut = 10n ** BigInt(decimals - dp);
+  return formatUnits((have / cut) * cut, decimals);
 }
 
 function pageCreate() {
   if (!HAS2) return `<section class="wrap block"><h1 class="pg">Create a vault</h1><p>Version 2 is not configured on this site yet.</p></section>`;
   if (!S.c) S.c = newCreate(null);
-  const c = S.c; const dir = c.dir;
+  const c = S.c; const dir = c.dir; const p = pairOf(c.pair), asset = p.base.name, usdSym = p.quote.symbol;
   const steps = ['Goal', 'Strategy', 'Amounts', 'Review', 'Add funds'];
   const bar = `<ol class="steps">${steps.map((s, i) => `<li class="${i === c.step ? 'on' : i < c.step ? 'done' : ''}">${s}</li>`).join('')}</ol>`;
   const nav = (back, next, label = 'Continue', dis = '') => `<div class="row between">${back ? `<button class="btn quiet" data-a="cback">Back</button>` : '<span></span>'}${next ? `<button class="btn primary" data-a="${next}" ${dis}>${label}</button>` : ''}</div>`;
   let body = '';
   if (c.step === 0) {
-    body = `<div class="jobs">
-      <button class="job ${dir === 0 ? 'sel' : ''}" data-a="cdir" data-v="0"><span class="job-icon">${ICON.buy}</span><b>Buy OKB</b><span>Your vault holds USDT0 and buys OKB for you.</span></button>
-      <button class="job ${dir === 1 ? 'sel' : ''}" data-a="cdir" data-v="1"><span class="job-icon">${ICON.sell}</span><b>Take profit</b><span>Your vault holds OKB and sells some for USDT0 as the price rises.</span></button>
+    body = `${pairPicker(p)}<div class="jobs">
+      <button class="job ${dir === 0 ? 'sel' : ''}" data-a="cdir" data-v="0"><span class="job-icon">${ICON.buy}</span><b>Buy ${asset}</b><span>Your vault holds ${usdSym} and buys ${asset} for you.</span></button>
+      <button class="job ${dir === 1 ? 'sel' : ''}" data-a="cdir" data-v="1"><span class="job-icon">${ICON.sell}</span><b>Take profit</b><span>Your vault holds ${asset} and sells some for ${usdSym} as the price rises.</span></button>
     </div>${nav(false, 'cnext')}`;
   } else if (c.step === 1) {
     body = `<div class="modes">${MODES[dir].map((m, i) => `<button class="mode ${c.mode === i ? 'sel' : ''}" data-a="cmode" data-v="${i}">
-        <b>${esc(m.name)}</b><span>${esc(m.line)}</span>${curveRow(dir, i)}</button>`).join('')}</div>
-      <p class="fine">Bars: trade size the chip picks as OKB moves ${dir === 0 ? 'below' : 'above'} your reference price (calm market).</p>
+        <b>${esc(m.name)}</b><span>${esc(forAsset(m.line, p))}</span>${curveRow(dir, i)}</button>`).join('')}</div>
+      <p class="fine">Bars: trade size the chip picks as ${asset} moves ${dir === 0 ? 'below' : 'above'} your reference price (calm market).</p>
       ${nav(true, 'cnext')}`;
   } else if (c.step === 2) {
-    const u = dir === 0 ? 'USDT0' : 'OKB';
-    const min = dir === 0 ? usd(S.mins.buy) : okb(S.mins.sell, 4);
+    const u = dir === 0 ? usdSym : asset;
+    const min = dir === 0 ? usd(minsOf(p).buy) : coin(minsOf(p).sell, 4, p);
     body = `<div class="form two">
       <label>Base amount per trade (${u})<input id="c-base" data-c="base" type="number" min="0" step="any" inputmode="decimal" value="${esc(c.base)}"><small>1× trade. At least ${min} ${u}.</small></label>
       <label>How often, at most<select id="c-spacing" data-c="spacing">${[['3600', 'Every hour'], ['86400', 'Every day'], ['604800', 'Every week'], ['0', 'Whenever the chip allows']].map(([v, l]) => `<option value="${v}" ${c.spacing === v ? 'selected' : ''}>${l}</option>`).join('')}</select><small>The agent checks every minute.</small></label>
-      <label>Reference price (USDT0 per OKB)<input id="c-ref" data-c="ref" type="number" step="any" inputmode="decimal" value="${esc(c.ref)}"><small>Moves are measured from here. OKB is ${P(S.price)} now.</small></label>
-      <label>${dir === 0 ? 'Never pay more than' : 'Never sell under'} (USDT0 per OKB)<input id="c-limit" data-c="limit" type="number" step="any" inputmode="decimal" value="${esc(c.limit)}"><small>${dir === 0 ? 'A ceiling on the swap price: no buys during a spike. The fee is charged on top, so your all-in cost sits up to that fee above it.' : 'A floor on the swap price: no sales in a crash. The fee comes out of the proceeds, so you net that much less.'}</small></label>
+      <label>Reference price (${usdSym} per ${asset})<input id="c-ref" data-c="ref" type="number" step="any" inputmode="decimal" value="${esc(c.ref)}"><small>Moves are measured from here. ${asset} is ${P(priceOf(p))} now.</small></label>
+      <label>${dir === 0 ? 'Never pay more than' : 'Never sell under'} (${usdSym} per ${asset})<input id="c-limit" data-c="limit" type="number" step="any" inputmode="decimal" value="${esc(c.limit)}"><small>${dir === 0 ? 'A ceiling on the swap price: no buys during a spike. The fee is charged on top, so your all-in cost sits up to that fee above it.' : 'A floor on the swap price: no sales in a crash. The fee comes out of the proceeds, so you net that much less.'}</small></label>
       <label>Most per trade (${u})<input id="c-perTx" data-c="perTx" type="number" step="any" inputmode="decimal" value="${esc(c.perTx)}"><small>Can be lowered later, never raised.</small></label>
       <label>Most per day (${u})<input id="c-daily" data-c="daily" type="number" step="any" inputmode="decimal" value="${esc(c.daily)}"><small>Can be lowered later, never raised.</small></label>
-      <label class="span2">Send the ${dir === 0 ? 'OKB' : 'USDT0'} to<input id="c-savings" data-c="savings" type="text" spellcheck="false" value="${esc(c.savings)}"><small>Fixed forever once the vault is created.</small></label>
+      <label class="span2">Send the ${dir === 0 ? asset : usdSym} to<input id="c-savings" data-c="savings" type="text" spellcheck="false" value="${esc(c.savings)}"><small>Fixed forever once the vault is created.</small></label>
       <details class="span2" ${c.ownBot ? 'open' : ''}><summary>Use my own agent (AI or script)</summary>
         <label class="chk"><input id="c-ownBot" data-c="ownBot" type="checkbox" ${c.ownBot ? 'checked' : ''}> Use my own agent instead of Latch's</label>
         <label>Agent address<input id="c-botAddr" data-c="botAddr" type="text" spellcheck="false" placeholder="0x…" value="${esc(c.botAddr)}"><small>Same limits; it can never withdraw or change settings.</small></label>
       </details>
     </div>${nav(true, 'cnext', 'Review')}`;
   } else if (c.step === 3) {
-    body = `<p class="summary">${esc(describe(dir, c.mode, c.base, Number(c.ref), Number(c.limit), c.spacing, c.perTx))}</p>
-      ${limitWarning(dir, Number(c.limit))}
+    body = `<p class="summary">${esc(describe(dir, c.mode, c.base, Number(c.ref), Number(c.limit), c.spacing, c.perTx, p))}</p>
+      ${limitWarning(dir, Number(c.limit), p)}
       ${curveRow(dir, c.mode)}
       <ul class="terms">
-        <li>At most ${esc(c.perTx)} ${dir === 0 ? 'USDT0' : 'OKB'} per trade and ${esc(c.daily)} per day.</li>
-        <li>${dir === 0 ? 'OKB (as WOKB, worth 1 OKB each)' : 'USDT0'} goes to <span class="num">${esc(short(c.savings))}</span>.</li>
+        <li>At most ${esc(c.perTx)} ${dir === 0 ? usdSym : asset} per trade and ${esc(c.daily)} per day.</li>
+        <li>${dir === 0 ? (p.base.wrapsOkb ? 'OKB (as WOKB, worth 1 OKB each)' : `${asset} (as ${p.base.symbol})`) : usdSym} goes to <span class="num">${esc(short(c.savings))}</span>.</li>
         <li>Prices use Uniswap's 30-minute average. A trade is refused if the price is more than about 1% away from it, or if the fill would break your ${dir === 0 ? 'ceiling' : 'floor'}.</li>
         <li>${c.ownBot ? 'Your agent' : 'Latch’s agent'} can only trigger trades. It can't withdraw, raise limits or redirect funds.</li>
         <li>TapeOut circuit #${CID2} decides the size of every trade on chain.</li>
@@ -457,30 +538,30 @@ function pageCreate() {
       </ul>${nav(true, 'ccreate', S.busy ? esc(S.busy) + '…' : 'Create my vault', S.busy ? 'disabled' : '')}`;
   } else {
     const w = S.wallet || {};
-    const fundTok = dir === 0 ? 'USDT0' : 'WOKB';
-    const have = dir === 0 ? w.usdt : w.wokb;
+    const fundTok = tokenIn(dir, p).symbol, dec = tokenIn(dir, p).decimals, wraps = dir === 1 && p.base.wrapsOkb;
+    const have = heldFor(dir, p);
     // suggest no more than the wallet holds (until the person types their own amount)
     if (have != null && have > 0n && !c.depositTouched) {
-      let want; try { want = parseUnits(c.deposit || '0', dir === 0 ? 6 : 18); } catch { want = 0n; }
-      if (want > have) c.deposit = dir === 0 ? (Math.floor(Number(formatUnits(have, 6)) * 100) / 100).toString() : (Math.floor(Number(formatUnits(have, 18)) * 1e4) / 1e4).toString();
+      let want; try { want = parseUnits(c.deposit || '0', dec); } catch { want = 0n; }
+      if (want > have) c.deposit = floorTo(have, dir, p);
     }
     body = `<p class="summary">Your vault is live: ${link(c.created)}. Add ${fundTok} for it to ${dir === 0 ? 'spend' : 'sell'}.</p>
       <div class="form"><label>Amount to add (${fundTok})<input id="c-deposit" data-c="deposit" type="number" min="0" step="any" inputmode="decimal" value="${esc(c.deposit)}">
-        <small>Your wallet holds ${have != null ? (dir === 0 ? usd(have) : okb(have, 4)) : '…'} ${fundTok}${dir === 1 && w.okb != null ? ` and ${okb(w.okb, 4)} OKB` : ''}.</small></label></div>
-      ${dir === 1 ? `<p class="fine">Uniswap trades WOKB (wrapped OKB, always worth 1 OKB). If you hold plain OKB, wrap some first: it is one transaction and you can unwrap any time.</p>` : ''}
-      ${fundSteps({ version: 2, dir, address: c.created })}
-      <div class="row between"><a class="btn quiet" href="#/vaults">Later</a><span class="row gap">${dir === 1 ? `<button class="btn quiet" data-a="cwrap" ${S.busy ? 'disabled' : ''}>Wrap OKB → WOKB</button>` : ''}<button class="btn primary" data-a="cdeposit" ${S.busy ? 'disabled' : ''}>${S.busy ? esc(S.busy) + '…' : 'Add ' + fundTok}</button></span></div>`;
+        <small>Your wallet holds ${have != null ? (dir === 0 ? usd(have) : coin(have, 4, p)) : '…'} ${fundTok}${wraps && w.okb != null ? ` and ${okb(w.okb, 4)} OKB` : ''}.</small></label></div>
+      ${wraps ? `<p class="fine">Uniswap trades WOKB (wrapped OKB, always worth 1 OKB). If you hold plain OKB, wrap some first: it is one transaction and you can unwrap any time.</p>` : ''}
+      ${fundSteps({ version: 2, dir, address: c.created, pair: p })}
+      <div class="row between"><a class="btn quiet" href="#/vaults">Later</a><span class="row gap">${wraps ? `<button class="btn quiet" data-a="cwrap" ${S.busy ? 'disabled' : ''}>Wrap OKB → WOKB</button>` : ''}<button class="btn primary" data-a="cdeposit" ${S.busy ? 'disabled' : ''}>${S.busy ? esc(S.busy) + '…' : 'Add ' + fundTok}</button></span></div>`;
   }
-  return `<section class="wrap block narrow"><h1 class="pg">${c.step === 0 ? 'Create a vault' : dir === 0 ? 'Buy OKB automatically' : 'Take profit automatically'}</h1>
+  return `<section class="wrap block narrow"><h1 class="pg">${c.step === 0 ? 'Create a vault' : dir === 0 ? `Buy ${asset} automatically` : asset === 'OKB' ? 'Take profit automatically' : `Take profit on ${asset} automatically`}</h1>
     ${bar}${errBox()}${c.step >= 3 ? gasNote() : ''}${body}</section>`;
 }
 
 /* ---------- My vaults ---------- */
 /** The vault pays the fee on top of each trade, so its smallest possible trade needs minimum × (1 + fee). */
 const needToTrade = (d) => (d.minAmount != null && d.feeBpsNow != null ? (d.minAmount * (10_000n + d.feeBpsNow) + 9_999n) / 10_000n : d.minAmount);
-const tokAmt = (x, dir) => (dir === 0 ? usd(x) + ' USDT0' : okb(x, 4) + ' WOKB');
+const tokAmt = (x, dir, p = MAIN) => (dir === 0 ? `${usd(x)} ${p.quote.symbol}` : `${coin(x, 4, p)} ${p.base.symbol}`);
 /** '' if fine; otherwise why adding `amount` would leave a v2 vault that can never trade (it reads the vault itself). */
-async function strandCheck(vault, token, dir, amount) {
+async function strandCheck(vault, token, dir, amount, p = MAIN) {
   try {
     const [min, bps, bal] = await Promise.all([
       pub.readContract({ address: vault, abi: VAULT2, functionName: 'minAmount' }),
@@ -488,24 +569,25 @@ async function strandCheck(vault, token, dir, amount) {
       pub.readContract({ address: token, abi: ERC20, functionName: 'balanceOf', args: [vault] })]);
     const need = needToTrade({ minAmount: min, feeBpsNow: bps });
     if (bal + amount >= need) return '';
-    return `After adding ${tokAmt(amount, dir)} the vault would hold ${tokAmt(bal + amount, dir)}, but the smallest trade needs ${tokAmt(need, dir)} `
-      + `(the ${tokAmt(min, dir)} minimum plus the ${Number(bps) / 100}% fee), so it could never trade. Add at least ${tokAmt(need - bal, dir)}.`;
+    return `After adding ${tokAmt(amount, dir, p)} the vault would hold ${tokAmt(bal + amount, dir, p)}, but the smallest trade needs ${tokAmt(need, dir, p)} `
+      + `(the ${tokAmt(min, dir, p)} minimum plus the ${Number(bps) / 100}% fee), so it could never trade. Add at least ${tokAmt(need - bal, dir, p)}.`;
   } catch { return ''; } // classic vaults have no such rule; a failed read never blocks the deposit (the wallet still shows the amount)
 }
 function reasonV2(d) {
+  const asset = d.pair.base.name;
   if (d.paused) return 'Paused. Nothing trades until you resume.';
   if (d.previewError) return 'Checks unavailable right now: ' + d.previewError;
-  if (d.amount > 0n) return `The chip says ${d.dir === 0 ? 'buy' : 'sell'} ${d.k}× (${amt(d.amount, d.dir)}). Latch's agent trades within about a minute.`;
-  if (d.balance === 0n) return `Add ${d.dir === 0 ? 'USDT0' : 'WOKB'} so Latch has something to ${d.dir === 0 ? 'buy with' : 'sell'}.`;
-  if (d.balance < needToTrade(d)) return `The vault holds ${tokAmt(d.balance, d.dir)}, but the smallest trade needs ${tokAmt(needToTrade(d), d.dir)} (the ${tokAmt(d.minAmount, d.dir)} minimum plus the ${Number(d.feeBpsNow) / 100}% fee). Add at least ${tokAmt(needToTrade(d) - d.balance, d.dir)}.`;
+  if (d.amount > 0n) return `The chip says ${d.dir === 0 ? 'buy' : 'sell'} ${d.k}× (${amt(d.amount, d.dir, d.pair)}). Latch's agent trades within about a minute.`;
+  if (d.balance === 0n) return `Add ${tokenIn(d.dir, d.pair).symbol} so Latch has something to ${d.dir === 0 ? 'buy with' : 'sell'}.`;
+  if (d.balance < needToTrade(d)) return `The vault holds ${tokAmt(d.balance, d.dir, d.pair)}, but the smallest trade needs ${tokAmt(needToTrade(d), d.dir, d.pair)} (the ${tokAmt(d.minAmount, d.dir, d.pair)} minimum plus the ${Number(d.feeBpsNow) / 100}% fee). Add at least ${tokAmt(needToTrade(d) - d.balance, d.dir, d.pair)}.`;
   if (d.dailyCap - d.spentTodayNow < d.minAmount) return 'Today’s limit is used. Next trade after midnight UTC.';
   if (d.nextTradeAt > 0n) return `Next trade possible in ${when(d.nextTradeAt)}.`;
   if (d.strategyNo) {
     const dep = (d.inputs >> 7) & 7, vol = (d.inputs >> 10) & 3;
     return vol === 3 && d.mode >= 2 ? 'The market is very jumpy; the strategy waits for it to calm down.'
-      : `Waiting: OKB is ${depthWord(dep, d.dir)} (${price6(d.refPrice)}).`;
+      : `Waiting: ${asset} is ${depthWord(dep, d.dir)} (${price6(d.refPrice)}).`;
   }
-  if (!((d.inputs >> 3) & 1)) return d.dir === 0 ? `Waiting: OKB is above your ceiling of ${price6(d.limitPrice)}, or moving too fast.` : `Waiting: OKB is under your floor of ${price6(d.limitPrice)}, or moving too fast.`;
+  if (!((d.inputs >> 3) & 1)) return d.dir === 0 ? `Waiting: ${asset} is above your ceiling of ${price6(d.limitPrice)}, or moving too fast.` : `Waiting: ${asset} is under your floor of ${price6(d.limitPrice)}, or moving too fast.`;
   return 'Waiting for the next check.';
 }
 /** One plain word for the safety side. When the strategy sizes a trade at 0, size-dependent checks fail too,
@@ -522,24 +604,24 @@ function safetyWord(d) {
   return 'not met';
 }
 function vaultCard2(d) {
-  const dir = d.dir; const m = MODES[dir][d.mode];
+  const dir = d.dir; const p = d.pair, asset = p.base.name, one = 10 ** p.base.decimals; const m = MODES[dir][d.mode];
   const status = d.paused ? ['Paused', 'paused'] : d.amount > 0n ? [dir === 0 ? 'Buying' : 'Selling', 'live'] : ['Waiting', 'wait'];
-  const avg = d.dir === 0 ? (d.totalOut > 0n ? (Number(d.volumeIn) / 1e6) / (Number(d.totalOut) / 1e18) : null) : (d.volumeIn > 0n ? (Number(d.totalOut) / 1e6) / (Number(d.volumeIn) / 1e18) : null);
+  const avg = d.dir === 0 ? (d.totalOut > 0n ? (Number(d.volumeIn) / 1e6) / (Number(d.totalOut) / one) : null) : (d.volumeIn > 0n ? (Number(d.totalOut) / 1e6) / (Number(d.volumeIn) / one) : null);
   const usedPct = d.dailyCap > 0n ? Math.min(100, Number((d.spentTodayNow * 100n) / d.dailyCap)) : 0;
   const dep = d.inputs != null ? (d.inputs >> 7) & 7 : 0, vol = d.inputs != null ? (d.inputs >> 10) & 3 : 0;
   const h = S.hist[d.address];
   const hist = h === undefined ? '<p class="muted">Loading recent trades…</p>' : h === null ? '<p class="muted">Recent trades could not be loaded.</p>'
     : h.length ? histTable(h) : '<p class="muted">No trades yet.</p>';
-  const unitIn = dir === 0 ? 'USDT0' : 'WOKB';
+  const unitIn = tokenIn(dir, p).symbol;
   const busy = S.busy ? 'disabled' : '';
   return `<article class="vault" data-v="${d.address}" data-ver="2">
     <header class="vault-head"><span class="vault-icon">${dir === 0 ? ICON.buy : ICON.sell}</span>
-      <div><h3>${dir === 0 ? 'Buy OKB' : 'Take profit'} · ${esc(m.name)}</h3><p class="muted">${esc(describe(dir, d.mode, formatUnits(d.baseAmount, dir === 0 ? 6 : 18), Number(d.refPrice) / 1e6, Number(d.limitPrice) / 1e6, String(d.minInterval), formatUnits(d.perTxCap, dir === 0 ? 6 : 18)))}</p></div>
+      <div><h3>${dir === 0 ? p === MAIN ? 'Buy OKB' : `Buy ${asset} with ${p.quote.symbol}` : p === MAIN ? 'Take profit' : `Take profit on ${asset} in ${p.quote.symbol}`} · ${esc(m.name)}</h3><p class="muted">${esc(describe(dir, d.mode, formatUnits(d.baseAmount, tokenIn(dir, p).decimals), Number(d.refPrice) / 1e6, Number(d.limitPrice) / 1e6, String(d.minInterval), formatUnits(d.perTxCap, tokenIn(dir, p).decimals), p))}</p></div>
       <span class="status ${status[1]}">${status[0]}</span></header>
     <dl class="vault-stats">
-      <div><dt>${dir === 0 ? 'OKB bought' : 'USDT0 taken'}</dt><dd class="num">${dir === 0 ? okb(d.totalOut, 6) : usd(d.totalOut)}</dd></div>
+      <div><dt>${dir === 0 ? `${asset} bought` : `${p.quote.symbol} taken`}</dt><dd class="num">${dir === 0 ? coin(d.totalOut, 6, p) : usd(d.totalOut)}</dd></div>
       <div><dt>Average price</dt><dd class="num">${avg ? P(avg) : '—'}</dd></div>
-      <div><dt>${unitIn} left</dt><dd class="num">${dir === 0 ? usd(d.balance) : okb(d.balance, 4)}</dd></div>
+      <div><dt>${unitIn} left</dt><dd class="num">${dir === 0 ? usd(d.balance) : coin(d.balance, 4, p)}</dd></div>
       <div><dt>Trades</dt><dd class="num">${d.trades}</dd></div>
     </dl>
     <div class="sees">
@@ -552,11 +634,11 @@ function vaultCard2(d) {
       </ul>
     </div>
     <div class="meter" role="img" aria-label="${usedPct}% of today's limit used"><span style="width:${usedPct}%"></span></div>
-    <p class="meter-label"><span>${amt(d.spentTodayNow, dir)} of ${amt(d.dailyCap, dir)} used today</span><span>${esc(reasonV2(d))}</span></p>
+    <p class="meter-label"><span>${amt(d.spentTodayNow, dir, p)} of ${amt(d.dailyCap, dir, p)} used today</span><span>${esc(reasonV2(d))}</span></p>
     <details data-k="${d.address}:rules" ${S.open[d.address + ':rules'] ? 'open' : ''}><summary>Settings and safety checks</summary>
       <ul class="kv">
-        <li><span>Base amount (1×)</span><b class="num">${amt(d.baseAmount, dir)}</b></li>
-        <li><span>Most per trade / per day</span><b class="num">${amt(d.perTxCap, dir)} / ${amt(d.dailyCap, dir)}</b></li>
+        <li><span>Base amount (1×)</span><b class="num">${amt(d.baseAmount, dir, p)}</b></li>
+        <li><span>Most per trade / per day</span><b class="num">${amt(d.perTxCap, dir, p)} / ${amt(d.dailyCap, dir, p)}</b></li>
         <li><span>Reference price</span><b class="num">${price6(d.refPrice)}</b></li>
         <li><span>${dir === 0 ? 'Ceiling' : 'Floor'}</span><b class="num">${price6(d.limitPrice)}</b></li>
         <li><span>30-min average now</span><b class="num">${d.twapPrice ? price6(d.twapPrice) : '…'}</b></li>
@@ -573,7 +655,7 @@ function vaultCard2(d) {
       <button class="btn quiet sm" data-a="vstrategy" ${busy}>Change strategy</button>
       <button class="btn quiet sm" data-a="vwithdraw" ${busy}>Withdraw all</button>
     </div>
-    <p class="fine">Vault <span class="hex">${esc(short(d.address))}</span> <button type="button" class="linkbtn" data-a="copyAddr" data-addr="${d.address}">${S.copiedAddr === d.address ? 'Copied' : 'Copy address'}</button> (${link(d.address, 'address', 'OKLink')}) · output to ${link(d.savings)} · agent ${d.keeper && S.hostedKeeper && d.keeper.toLowerCase() === S.hostedKeeper.toLowerCase() ? 'Latch hosted' : link(d.keeper)} · fee ${(Number(d.feeBpsNow) / 100).toFixed(2)}%</p>
+    <p class="fine">Vault <span class="hex">${esc(short(d.address))}</span> <button type="button" class="linkbtn" data-a="copyAddr" data-addr="${d.address}">${S.copiedAddr === d.address ? 'Copied' : 'Copy address'}</button> (${link(d.address, 'address', 'OKLink')}) · output to ${link(d.savings)} · agent ${d.keeper && hostedOf(p) && d.keeper.toLowerCase() === hostedOf(p).toLowerCase() ? 'Latch hosted' : link(d.keeper)} · fee ${(Number(d.feeBpsNow) / 100).toFixed(2)}%</p>
   </article>`;
 }
 function vaultCard1(d) {
@@ -838,7 +920,7 @@ function demoAct(a, el) {
 /* ---------- Activity ---------- */
 function histTable(rows) {
   return `<div class="scroll"><table class="hist"><thead><tr><th>Trade</th><th>Paid</th><th>Received</th><th>Size</th><th>Avg price</th><th>Transaction</th></tr></thead><tbody>${rows.map((x) => `<tr>
-    <td>${x.dir === 0 ? 'Buy' : 'Take profit'}</td><td class="num">${amt(x.inn, x.dir)}</td><td class="num">${outAmt(x.out, x.dir)}</td>
+    <td>${x.dir === 0 ? 'Buy' : 'Take profit'}</td><td class="num">${amt(x.inn, x.dir, x.pair)}</td><td class="num">${outAmt(x.out, x.dir, x.pair)}</td>
     <td class="num">${x.version === 2 ? x.k + '×' : 'fixed'}</td><td class="num">${price6(x.price)}</td><td>${link(x.hash, 'tx')}</td></tr>`).join('')}</tbody></table></div>`;
 }
 /** The chip's working for one real trade: the 16 bits the chain recorded, what the browser makes of them,
@@ -868,11 +950,11 @@ function proofPanel(f) {
 
 function feedList(rows) {
   return `<ul class="feed">${rows.map((f) => {
-    const open = f.version === 2 && S.proofOf === f.hash;
+    const open = f.version === 2 && S.proofOf === f.hash, p = f.pair || MAIN;
     return `<li class="${open ? 'open' : ''}"><span class="tag ${f.dir === 0 ? 'buy' : 'sell'}">${f.dir === 0 ? 'Bought' : 'Sold'}</span>
-    <span class="what"><b class="num">${f.dir === 0 ? okb(f.out, 4) : okb(f.inn, 4)} OKB</b> <span class="muted">for <span class="num">${f.dir === 0 ? usd(f.inn) : usd(f.out)}</span> USDT0</span></span>
+    <span class="what"><b class="num">${coin(f.dir === 0 ? f.out : f.inn, 4, p)} ${p.base.name}</b> <span class="muted">for <span class="num">${f.dir === 0 ? usd(f.inn) : usd(f.out)}</span> ${p.quote.symbol}</span></span>
     <span class="meta"><span class="kx">${f.version === 2 ? 'chip ' + f.k + '×' : 'chip checked'}</span>${f.version === 2 ? `<button class="lnk proof-t" data-a="proof" data-h="${esc(f.hash)}" aria-expanded="${open}" aria-controls="proof-${esc(f.hash)}">${open ? 'Hide the chip’s working' : 'Check this trade'}</button>` : ''}${link(f.hash, 'tx', 'transaction')}</span>
-    ${open ? proofPanel(f) : ''}</li>`;
+    ${open ? proofPanel(f) : S.proofFail === f.hash ? '<p class="err" role="alert">Could not read that trade from the chain. Try again in a moment.</p>' : ''}</li>`;
   }).join('')}</ul>`;
 }
 function pageActivity() {
@@ -888,7 +970,8 @@ function pageActivity() {
     <h2 class="sub">Latest trades on X Layer</h2>
     ${S.feed == null ? '<p class="muted">Loading trades from the chain…</p>' : S.feed.length ? feedList(S.feed) : '<p class="muted">No trades yet.</p>'}
     ${n && n.classic.trades > 0n ? `<p class="fine">Not counted above: ${n.classic.trades} earlier ${n.classic.trades === 1n ? 'trade' : 'trades'} (${usd(n.classic.usdtIn)} USDT0 for ${okb(n.classic.okb, 4)} OKB) from Latch's retired earlier vaults (${n.classic.trades > (n.classic.old2 || 0n) ? `classic vaults, safety circuit #${C.circuitId}: ${link(C.factory, 'address', 'classic factory')}` : ''}${n.classic.trades > (n.classic.old2 || 0n) && n.classic.old2 ? '; ' : ''}${n.classic.old2 ? `an earlier version of today's vault: ${link(C.factory2Old, 'address', 'earlier factory')}` : ''}).</p>` : ''}
-    <p class="fine">Read live from the chain. Contracts: ${link(C.factory2, 'address', 'vault factory')} · ${link(C.processor, 'address', 'TapeOut processor')}</p></section>`;
+    ${PAIRS.length > 1 ? `<p class="fine">The totals above are for OKB/USDT0. Other pairs: ${S.pairNet ? `${S.pairNet.reduce((n, x) => n + x.trades, 0n)} trades in ${S.pairNet.length} vaults` : '…'}, from the ${PAIRS.slice(1).map((p) => link(p.factory, 'address', pairName(p))).join(', ')} vault factories.</p>
+    ` : ''}<p class="fine">Read live from the chain. Contracts: ${link(C.factory2, 'address', 'vault factory')} · ${link(C.processor, 'address', 'TapeOut processor')}</p></section>`;
 }
 
 /* ---------- Safety ---------- */
@@ -1156,18 +1239,18 @@ function readCreateForm() {
   document.querySelectorAll('[data-c]').forEach((el) => { c[el.dataset.c] = el.type === 'checkbox' ? el.checked : el.value.trim(); });
 }
 function validateCreate(c) {
-  const dec = c.dir === 0 ? 6 : 18;
+  const p = pairOf(c.pair), dec = tokenIn(c.dir, p).decimals;
   let base, perTx, daily;
   try { base = parseUnits(c.base || '0', dec); perTx = parseUnits(c.perTx || '0', dec); daily = parseUnits(c.daily || '0', dec); } catch { return 'Check the amounts: use numbers only.'; }
-  const min = c.dir === 0 ? S.mins.buy : S.mins.sell;
-  if (base < min) return `The base amount must be at least ${c.dir === 0 ? usd(min) + ' USDT0' : okb(min, 4) + ' OKB'}.`;
+  const min = c.dir === 0 ? minsOf(p).buy : minsOf(p).sell;
+  if (base < min) return `The base amount must be at least ${amt(min, c.dir, p)}.`;
   if (perTx < base) return 'Most per trade must be at least the base amount.';
   if (daily < perTx) return 'Most per day must be at least the most per trade.';
   if (!(Number(c.ref) > 0)) return 'Enter a reference price above 0.';
   if (!(Number(c.limit) > 0)) return `Enter a ${c.dir === 0 ? 'ceiling' : 'floor'} price above 0.`;
   if (!toAddr(c.savings)) return 'The "Send to" address is not valid (a mistyped character, or not 0x followed by 40 letters and numbers). Copy it again from your wallet; OKX Wallet’s XKO… form works too.';
   c.savings = toAddr(c.savings);
-  if (S.treasury && c.savings.toLowerCase() === S.treasury.toLowerCase()) return 'That wallet is Latch’s fee wallet. Choose another wallet to receive the output.';
+  if (treasuryOf(p) && c.savings.toLowerCase() === treasuryOf(p).toLowerCase()) return 'That wallet is Latch’s fee wallet. Choose another wallet to receive the output.';
   if (c.ownBot && !toAddr(c.botAddr)) return 'Your agent address is not valid. Paste an X Layer address: 0x… (or OKX Wallet’s XKO… form).';
   if (c.ownBot) c.botAddr = toAddr(c.botAddr);
   return '';
@@ -1187,12 +1270,12 @@ function toAddr(x) {
 }
 /** The two ways to put money in a vault, spelled out. */
 function fundSteps(d) {
-  const tok = d.version === 2 && d.dir === 1 ? 'WOKB' : 'USDT0';
-  const alias = tok === 'USDT0' ? ' (some wallets call it USDT)' : ' (wrapped OKB)';
+  const p = d.pair || MAIN, tok = tokenIn(d.version === 2 ? d.dir : 0, p).symbol, helper = p.depositor;
+  const alias = { USDT0: ' (some wallets call it USDT)', WOKB: ' (wrapped OKB)' }[tok] || '';
   return `<div class="howto">
     <p class="howto-t">Two ways to add money</p>
-    <p class="howto-s"><b>1. From this page:</b> enter an amount above and tap <i>Add ${tok}</i>. Your wallet asks you to approve; nothing moves until you do.${C.depositor ? ` The first time, it also asks you to approve Latch's deposit helper, which only moves your own ${tok}, only into Latch vaults, and only when you ask.` : ''} If your wallet answers with an error, use way 2.</p>
-    ${C.depositor ? `<p class="fine">Your wallet may call this “Approve Unknown”: it just doesn't have a name for the helper yet. Check the address it shows is ${link(C.depositor)} (source published and verified). It may ask how much to approve: <i>Unlimited</i> approves once; the amount you're adding approves just this time.</p>` : ''}
+    <p class="howto-s"><b>1. From this page:</b> enter an amount above and tap <i>Add ${tok}</i>. Your wallet asks you to approve; nothing moves until you do.${helper ? ` The first time, it also asks you to approve Latch's deposit helper, which only moves your own ${tok}, only into Latch vaults, and only when you ask.` : ''} If your wallet answers with an error, use way 2.</p>
+    ${helper ? `<p class="fine">Your wallet may call this “Approve Unknown”: it just doesn't have a name for the helper yet. Check the address it shows is ${link(helper)} (source published and verified). It may ask how much to approve: <i>Unlimited</i> approves once; the amount you're adding approves just this time.</p>` : ''}
     <p class="howto-s"><b>2. From your wallet app:</b></p>
     <ol class="howto-l">
       <li>Copy this vault's own address. Every vault has its own, and this is not your wallet's address:<span class="addrbox"><span class="hex">${esc(d.address)}</span><button type="button" class="btn quiet sm" data-a="copyAddr" data-addr="${d.address}">${S.copiedAddr === d.address ? 'Copied' : 'Copy'}</button></span></li>
@@ -1209,25 +1292,25 @@ const dlg = (id) => document.getElementById('dg-' + id)?.value?.trim();
 async function runDialog() {
   const g = S.dialog; if (!g) return;
   const d = g.d; let r = null;
+  const p = d.pair || MAIN, dir = d.version === 2 ? d.dir : 0, token = tokenIn(dir, p); // classic vaults hold USDT0
   try {
     if (g.kind === 'add') {
       g.fields[0].value = dlg('amt') || '0'; // keep what was typed through re-renders
-      const wokb = d.version === 2 && d.dir === 1; const want = parseUnits(g.fields[0].value, wokb ? 18 : 6);
-      const held = wokb ? S.wallet?.wokb : S.wallet?.usdt;
+      const want = parseUnits(g.fields[0].value, token.decimals);
+      const held = heldFor(dir, p);
       if (want <= 0n) { S.error = 'Enter an amount above 0.'; return render(); }
-      if (held != null && want > held) { S.error = `Your wallet holds ${wokb ? okb(held, 4) + ' WOKB' : usd(held) + ' USDT0'}, less than the ${g.fields[0].value} you entered. Lower the amount${wokb ? ' or wrap more OKB first' : ''}.`; return render(); }
-      if (d.version === 2) { const strand = await strandCheck(d.address, d.tokenIn, d.dir, want); if (strand) { S.error = strand; return render(); } }
-      r = await addFunds(d.address, d.version === 2 ? d.tokenIn : C.usdt, parseUnits(g.fields[0].value, d.version === 2 && d.dir === 1 ? 18 : 6), { normalFee: !!g.retry });
+      if (held != null && want > held) { S.error = `Your wallet holds ${tokAmt(held, dir, p)}, less than the ${g.fields[0].value} you entered. Lower the amount${dir === 1 && p.base.wrapsOkb ? ' or wrap more OKB first' : ''}.`; return render(); }
+      if (d.version === 2) { const strand = await strandCheck(d.address, d.tokenIn, d.dir, want, p); if (strand) { S.error = strand; return render(); } }
+      r = await addFunds(d.address, d.version === 2 ? d.tokenIn : C.usdt, want, { normalFee: !!g.retry, pair: p });
       if (!r && S.sendErr && !declined(S.sendErr)) { // e.g. the wallet's free-gas service answered "network error"
         if (!g.retry) { g.retry = true; g.ok = 'Try again with a normal fee'; S.error = 'Your wallet could not send it. Try again with a normal network fee (a fraction of a cent in OKB), or send from your wallet app with the vault address below.'; }
-        else S.error = 'Your wallet still could not send it. Copy the vault address below and send ' + (d.version === 2 && d.dir === 1 ? 'WOKB' : 'USDT0') + ' on X Layer from your wallet app; it lands in the vault the same way.';
+        else S.error = 'Your wallet still could not send it. Copy the vault address below and send ' + token.symbol + ' on X Layer from your wallet app; it lands in the vault the same way.';
         return render();
       }
     }
     if (g.kind === 'strategy') {
-      const dec = d.dir === 0 ? 6 : 18;
-      const base = parseUnits(dlg('base') || '0', dec);
-      if (base > d.perTxCap) { S.error = `The base amount can be at most your per-trade limit (${amt(d.perTxCap, d.dir)}).`; return render(); }
+      const base = parseUnits(dlg('base') || '0', token.decimals);
+      if (base > d.perTxCap) { S.error = `The base amount can be at most your per-trade limit (${amt(d.perTxCap, d.dir, p)}).`; return render(); }
       r = await send('Saving strategy', { address: d.address, abi: VAULT2, functionName: 'setStrategy',
         args: [base, d.perTxCap, d.dailyCap, parseUnits(dlg('ref') || '0', 6), parseUnits(dlg('limit') || '0', 6), BigInt(dlg('spacing') || '0'), Number(dlg('mode'))] });
     }
@@ -1278,7 +1361,12 @@ async function act(a, el) {
     }
     case 'xs': S.x.safety ^= 1 << Number(el.dataset.bit); S.x.live = null; return render();
     case 'proof': {
-      const h = el.dataset.h;
+      const h = el.dataset.h, f = S.feed?.find((x) => x.hash === h);
+      if (S.proofOf !== h && f && f.inputs == null) { // the recorder does not store them
+        try { f.inputs = S.inputs[h] = await chipInputs(h, f.vault); }
+        catch { S.proofFail = h; return render(); }
+      }
+      S.proofFail = null;
       S.proofOf = S.proofOf === h ? null : h; S.proofLive = null;
       return render();
     }
@@ -1326,6 +1414,7 @@ async function act(a, el) {
       location.hash = '#/create'; return;
     }
     /* create */
+    case 'cpair': c.pair = el.dataset.v; c.limitsTouched = false; c.depositTouched = false; setDefaults(c); return render();
     case 'cdir': c.dir = Number(el.dataset.v); c.limitsTouched = false; setDefaults(c); return render();
     case 'cmode': c.mode = Number(el.dataset.v); suggestLimits(c); return render();
     case 'cback': readCreateForm(); c.step--; return render();
@@ -1333,25 +1422,26 @@ async function act(a, el) {
       if (c.step === 0 && !S.account) { await connect(); if (!S.account) return; c.savings = c.savings || S.account; }
       if (c.step === 2) { readCreateForm(); const e = validateCreate(c); if (e) { S.error = e; return render(); } }
       if (c.step === 1 && !c.savings && S.account) c.savings = S.account;
+      if (c.step === 1 && !c.ref) setDefaults(c); // another pair's price had not loaded yet when it was picked
       c.step++; return render();
     }
     case 'ccreate': {
-      const dec = c.dir === 0 ? 6 : 18;
-      try { c.before = (await pub.readContract({ address: C.factory2, abi: FACTORY2, functionName: 'vaultsOf', args: [S.account] })).length; c.by = S.account; saveDraft(); } catch {}
+      const p = pairOf(c.pair), dec = tokenIn(c.dir, p).decimals;
+      try { c.before = (await pub.readContract({ address: p.factory, abi: FACTORY2, functionName: 'vaultsOf', args: [S.account] })).length; c.by = S.account; saveDraft(); } catch {}
       const r = await send('Creating your vault', {
-        address: C.factory2, abi: FACTORY2, functionName: 'createVault',
+        address: p.factory, abi: FACTORY2, functionName: 'createVault',
         args: [c.dir, c.mode, toAddr(c.savings), parseUnits(c.base, dec), parseUnits(c.perTx, dec), parseUnits(c.daily, dec),
           parseUnits(c.ref, 6), parseUnits(c.limit, 6), BigInt(c.spacing), c.ownBot ? toAddr(c.botAddr) : ZERO]
       });
       if (!r) return;
-      const list = await pub.readContract({ address: C.factory2, abi: FACTORY2, functionName: 'vaultsOf', args: [S.account] });
+      const list = await pub.readContract({ address: p.factory, abi: FACTORY2, functionName: 'vaultsOf', args: [S.account] });
       c.created = list[list.length - 1]; c.step = 4; c.before = null;
       await readMine(); return render();
     }
     case 'cwrap': {
       readCreateForm();
       const want = parseUnits(c.deposit || '0', 18);
-      const have = S.wallet?.wokb ?? 0n;
+      const have = heldFor(1, pairOf(c.pair)) ?? 0n;
       const need = want > have ? want - have : 0n;
       if (need === 0n) { S.note = 'You already hold enough WOKB for this deposit.'; return render(); }
       const r = await send('Wrapping OKB', { address: C.wokb, abi: WOKB_ABI, functionName: 'deposit', value: need });
@@ -1360,41 +1450,41 @@ async function act(a, el) {
     }
     case 'cdeposit': {
       readCreateForm();
-      const dec = c.dir === 0 ? 6 : 18;
-      let amount; try { amount = parseUnits(c.deposit || '0', dec); } catch { amount = 0n; }
+      const p = pairOf(c.pair), token = tokenIn(c.dir, p);
+      let amount; try { amount = parseUnits(c.deposit || '0', token.decimals); } catch { amount = 0n; }
       if (amount <= 0n) { S.error = 'Enter an amount above 0.'; return render(); }
-      const held = c.dir === 0 ? S.wallet?.usdt : S.wallet?.wokb;
-      if (held != null && amount > held) { S.error = `Your wallet holds ${c.dir === 0 ? usd(held) + ' USDT0' : okb(held, 4) + ' WOKB'}, less than the ${c.deposit} you entered. Lower the amount${c.dir === 1 ? ' or wrap more OKB first' : ''}.`; return render(); }
-      const strand = await strandCheck(c.created, c.dir === 0 ? C.usdt : C.wokb, c.dir, amount);
+      const held = heldFor(c.dir, p);
+      if (held != null && amount > held) { S.error = `Your wallet holds ${tokAmt(held, c.dir, p)}, less than the ${c.deposit} you entered. Lower the amount${c.dir === 1 && p.base.wrapsOkb ? ' or wrap more OKB first' : ''}.`; return render(); }
+      const strand = await strandCheck(c.created, token.address, c.dir, amount, p);
       if (strand) { S.error = strand; return render(); }
-      const r = await addFunds(c.created, c.dir === 0 ? C.usdt : C.wokb, amount);
+      const r = await addFunds(c.created, token.address, amount, { pair: p });
       if (r) { S.c = null; location.hash = '#/vaults'; await refresh(); }
       return;
     }
     /* vault actions */
     case 'vadd': {
-      const two = d.version === 2;
-      const tok = two ? (d.dir === 0 ? 'USDT0' : 'WOKB') : 'USDT0';
-      const bal = two && d.dir === 1 ? S.wallet?.wokb : S.wallet?.usdt;
+      const p = d.pair || MAIN, dir = d.version === 2 ? d.dir : 0, tok = tokenIn(dir, p).symbol, bal = heldFor(dir, p);
+      const usual = dir === 0 ? '5' : formatUnits(BigInt(p.minSell) * 5n, p.base.decimals);
+      const most = bal == null || bal <= 0n ? usual : floorTo(bal, dir, p);
       return openDialog({ kind: 'add', d, title: 'Add ' + tok, ok: 'Add ' + tok,
-        fields: [{ id: 'amt', label: `Amount (${tok})`, value: (() => { const dflt = two && d.dir === 1 ? 0.05 : 5; if (bal == null || bal <= 0n) return String(dflt); const h = two && d.dir === 1 ? Math.floor(Number(formatUnits(bal, 18)) * 1e4) / 1e4 : Math.floor(Number(formatUnits(bal, 6)) * 100) / 100; return String(Math.min(dflt, h)); })(), hint: bal != null ? `Your wallet holds ${two && d.dir === 1 ? okb(bal, 4) : usd(bal)} ${tok}.` : '' }] });
+        fields: [{ id: 'amt', label: `Amount (${tok})`, value: Number(most) < Number(usual) ? most : usual, hint: bal != null ? `Your wallet holds ${tokAmt(bal, dir, p)}.` : '' }] });
     }
     case 'vpause': case 'vresume': {
       const r = await send(a === 'vpause' ? 'Pausing' : 'Resuming', { address: v, abi: d.version === 2 ? VAULT2 : VAULT1, functionName: 'setPaused', args: [a === 'vpause'] });
       if (r) await refresh(); return;
     }
     case 'vstrategy': {
-      const dec = d.dir === 0 ? 6 : 18;
+      const p = d.pair, dec = tokenIn(d.dir, p).decimals;
       return openDialog({ kind: 'strategy', d, title: 'Change strategy', ok: 'Save strategy', fields: [
         { id: 'mode', label: 'Strategy', value: d.mode, options: MODES[d.dir].map((m, i) => [i, `${m.name}: ${m.short}`]) },
-        { id: 'base', label: `Base amount per trade (${d.dir === 0 ? 'USDT0' : 'OKB'})`, value: formatUnits(d.baseAmount, dec), hint: `At most your per-trade limit, ${amt(d.perTxCap, d.dir)}.` },
-        { id: 'ref', label: 'Reference price', value: formatUnits(d.refPrice, 6), hint: `OKB is ${P(S.price)} now.` },
+        { id: 'base', label: `Base amount per trade (${d.dir === 0 ? p.quote.symbol : p.base.name})`, value: formatUnits(d.baseAmount, dec), hint: `At most your per-trade limit, ${amt(d.perTxCap, d.dir, p)}.` },
+        { id: 'ref', label: 'Reference price', value: formatUnits(d.refPrice, 6), hint: `${p.base.name} is ${P(priceOf(p))} now.` },
         { id: 'limit', label: d.dir === 0 ? 'Never pay more than' : 'Never sell under', value: formatUnits(d.limitPrice, 6) },
         { id: 'spacing', label: 'How often, at most', value: String(d.minInterval), options: [['3600', 'Every hour'], ['86400', 'Every day'], ['604800', 'Every week'], ['0', 'Whenever the chip allows'], ...(['0', '3600', '86400', '604800'].includes(String(d.minInterval)) ? [] : [[String(d.minInterval), spacingText(d.minInterval)]])] }
       ] });
     }
     case 'vwithdraw': {
-      const what = d.version === 2 ? amt(d.balance, d.dir) : usd(d.balance) + ' USDT0';
+      const what = d.version === 2 ? amt(d.balance, d.dir, d.pair) : usd(d.balance) + ' USDT0';
       return openDialog({ kind: 'withdraw', d, title: 'Withdraw everything', ok: 'Withdraw all', danger: true,
         text: `${esc(what)} goes back to your wallet ${esc(short(S.account))}.${d.version === 2 && !d.retired ? ' Pause first if you also want trading to stop.' : ''}` });
     }

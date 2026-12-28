@@ -109,6 +109,7 @@ Requires Node.js 18 or newer. These read-only commands need no wallet:
 
 ```bash
 npx -y latch-xlayer market
+npx -y latch-xlayer market --pair okb-usdc
 npx -y latch-xlayer try --dir buy --mode smart --ref 95 --limit 100 --base 2
 npx -y latch-xlayer vaults --owner <wallet-address>
 ```
@@ -156,6 +157,9 @@ The hosted Cloudflare Worker checks vaults every minute, previews and simulates 
 | `contracts/LatchDeposit.sol` | Caller-authorized vault deposits |
 | `contracts/UniMath.sol` | Uniswap TWAP and quote math |
 | `circuits/circuit2.py` | Circuit #2 rules, NAND builder, and exhaustive checks |
+| `docs/STRATEGY-CHIP-SPEC.md` | The rulebook a strategy chip must meet to decide trades for a Latch vault |
+| `docs/PAIRS.md` | OKB/USDC, OKB/USDG, BTC/USDG, ETH/USDG and SOL/USDG: exact settings, agent and deployment steps |
+| `scripts/check-strategy-chip.mjs` | Checks any chip against that rulebook, offline, on all 65,536 inputs |
 | `circuits/circuit2.json` | TAP-02 netlist export |
 | `web/` | Website and browser-side circuit explorer |
 | `keeper-worker/` | Hosted keeper and read-only trade recorder |
@@ -172,6 +176,8 @@ The hosted Cloudflare Worker checks vaults every minute, previews and simulates 
 npm run build
 node scripts/check-mainnet.mjs
 npm --prefix keeper-worker test
+npm --prefix keeper-worker run test:pairs
+npm run test:web:pairs
 node audit/v2/vault.test.mjs
 node audit/deposit.test.mjs
 node scripts/verify-circuit2.mjs https://rpc.xlayer.tech 0x3728a5dfE596F6bF7309cA911e61ecaC9b0b6813 2
@@ -275,9 +281,11 @@ Latch stays live after the hackathon. In order:
 ## Project docs
 
 - [Hackathon submission](SUBMISSION.md)
+- [Strategy chip rulebook](docs/STRATEGY-CHIP-SPEC.md)
 - [Current system status](STATUS.md)
 - [X Layer mainnet checklist](docs/MAINNET-CHECKLIST.md)
 - [AI-agent CLI guide](agent/README.md)
+- [Trading pairs: settings and deployment](docs/PAIRS.md)
 - [Hosted keeper guide](keeper-worker/README.md)
 - [OKX Agentic Wallet skill](plugin/latch-plugin/SKILL.md)
 - [Vault tests](audit/v2/vault.test.mjs) · [Deposit tests](audit/deposit.test.mjs)
