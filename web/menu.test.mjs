@@ -43,7 +43,7 @@ await Promise.all(['no wallet', 'wallet connected'].map(async (state) => {
 const p = await open('#/create'), isOpen = () => p.locator('.nav .more').evaluate((d) => d.open);
 const names = (sel) => p.$$eval(sel, (as) => as.map((a) => a.textContent).join());
 ok('the everyday pages are in front', (await names('.nav>a')) === 'Home,Create,My vaults,Activity,Docs', await names('.nav>a'));
-ok('the rest are under More', (await names('.more-l a')) === 'Demo,Try it,The chip,Agents,Safety,Roadmap', await names('.more-l a'));
+ok('the rest are under More', (await names('.more-l a')) === 'Simulator,Demo,Try it,The chip,Agents,Safety,Roadmap', await names('.more-l a'));
 await p.click('#nav-more'); ok('More opens', await isOpen());
 await p.keyboard.press('Escape'); ok('Escape closes it and keeps the keyboard there', !(await isOpen()) && await p.evaluate(() => document.activeElement.id === 'nav-more'));
 await p.keyboard.press('Enter'); ok('the keyboard opens it too', await isOpen());

@@ -307,14 +307,16 @@ function header() {
 /** The user guide is its own page (web/docs.mjs). The on-chain copy has no such page, so it links to the one on okblatch.xyz. */
 const DOCS = C.onchain ? 'https://okblatch.xyz/docs' : '/docs';
 const docsLink = (text, at = '') => `<a href="${DOCS + at}"${C.onchain ? ' target="_blank" rel="noopener"' : ''}>${text}</a>`;
+/** The simulator is its own page too (web/simulator.mjs). */
+const simLink = (text) => `<a href="${C.onchain ? 'https://okblatch.xyz/simulator' : '/simulator'}"${C.onchain ? ' target="_blank" rel="noopener"' : ''}>${text}</a>`;
 const pageLink = ([id, label]) => `<a href="#/${id === 'home' ? '' : id}" class="${S.page === id ? 'on' : ''}" ${S.page === id ? 'aria-current="page"' : ''}>${label}</a>`;
-const navLinks = () => PAGES.map(pageLink).join('') + docsLink('Docs');
+const navLinks = () => PAGES.map(pageLink).join('') + simLink('Simulator') + docsLink('Docs');
 /** The top menu: the everyday pages, and the rest under "More", so it always fits on one line. */
 const FRONT = new Set(['home', 'create', 'vaults', 'activity']);
 function topLinks() {
   const rest = PAGES.filter(([id]) => !FRONT.has(id)), here = rest.some(([id]) => id === S.page);
   return PAGES.filter(([id]) => FRONT.has(id)).map(pageLink).join('') + docsLink('Docs')
-    + `<details class="more" data-k="menu:more" ${S.open['menu:more'] ? 'open' : ''}><summary id="nav-more" class="${here ? 'on' : ''}">More</summary><div class="more-l">${rest.map(pageLink).join('')}</div></details>`;
+    + `<details class="more" data-k="menu:more" ${S.open['menu:more'] ? 'open' : ''}><summary id="nav-more" class="${here ? 'on' : ''}">More</summary><div class="more-l">${simLink('Simulator')}${rest.map(pageLink).join('')}</div></details>`;
 }
 const moreOpen = () => !!document.querySelector('.nav .more[open]');
 function closeMore() { S.open['menu:more'] = false; document.querySelector('.nav .more')?.removeAttribute('open'); }
@@ -384,7 +386,7 @@ function pageHome() {
       <h1>Buy OKB on dips. Take profit on rises. A chip decides how much.</h1>
       <p class="lead">Put USDT0 or OKB in a vault only you control. Latch trades for you on Uniswap, and the size of every trade is decided on chain by a 101-gate TapeOut circuit: more when the move is bigger, less when the market is jumpy, nothing when your rules say no. Latch's agent can never withdraw, raise your limits or send money anywhere but your wallet.</p>
       <div class="cta-row"><a class="btn primary lg" href="#/create?buy">Buy OKB automatically</a><a class="btn quiet lg" href="#/create?sell">Take profit automatically</a></div>
-      <p class="fine">No wallet yet? <a href="#/demo">Try the whole journey in Demo mode</a> with play money, or <a href="#/try">see what a vault would do right now</a>.</p>
+      <p class="fine">No wallet yet? ${simLink('See what Latch would have done with real past prices')}, <a href="#/demo">try the whole journey in Demo mode</a> with play money, or <a href="#/try">see what a vault would do right now</a>.</p>
       <dl class="facts">
         <div><dt>OKB price</dt><dd class="num">${P(S.price)}</dd></div>
         <div><dt>Trades sized by chip #${CID2}</dt><dd class="num">${n ? n.trades : '…'}</dd></div>
@@ -430,6 +432,15 @@ function setDefaults(c, p = S.price || 80) {
   if (c.dir === 0) { c.base = '2'; c.ref = (Math.round(p * 10) / 10).toString(); c.limit = Math.ceil(p * 1.2).toString(); c.deposit = '20'; }
   else { c.base = '0.02'; c.ref = (Math.round(p * 10) / 10).toString(); c.limit = (Math.floor(p * 10) / 10).toString(); c.deposit = '0.1'; }
   suggestLimits(c);
+}
+/** A plan chosen in the simulator (#/create?buy&strategy=2&every=604800). Only the goal, strategy and timing are taken
+ *  from the link; amounts, prices and the wallet that receives the output are never read from it. */
+function planned(q) {
+  const p = new URLSearchParams(q), c = newCreate(q.startsWith('buy') ? 0 : 1), mode = p.get('strategy'), every = p.get('every');
+  if (/^[0-3]$/.test(mode)) c.mode = Number(mode);
+  if (['3600', '86400', '604800'].includes(every)) c.spacing = every;
+  suggestLimits(c);
+  return c;
 }
 /** The same starting points for another pair. Without a live price the price fields stay empty for the person to fill in. */
 function setPairDefaults(c, pair) {
@@ -1238,6 +1249,7 @@ function route() {
   const first = !S.routed; S.routed = true;
   S.page = page; S.error = ''; S.open['menu:more'] = false;
   if (page === 'create' && (q === 'buy' || q === 'sell')) { S.c = newCreate(q === 'buy' ? 0 : 1); history.replaceState(null, '', '#/create'); }
+  else if (page === 'create' && /^(buy|sell)&/.test(q || '')) { S.c = planned(q); history.replaceState(null, '', '#/create'); }
   else if (page === 'create' && (!S.c || (S.c.step === 4 && !first)) && changed) S.c = newCreate(null);
   render();
   if (changed) window.scrollTo(0, 0);

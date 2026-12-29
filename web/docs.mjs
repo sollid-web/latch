@@ -78,7 +78,7 @@ export function renderDocs({ config, chip, fonts, script }) {
         <li><b>A little OKB on X Layer for network fees.</b> Each action you take costs less than $0.01. Latch’s agent pays the network fee on trades.</li>
         <li><b>Something to put in the vault.</b> To buy: ${list(dollars, 'or')}. To take profit: ${list(assets, 'or')}.</li>
       </ul>
-      <p>No sign-up, email or account is needed. If you want to look around first, <a href="/#/demo">Demo</a> runs the whole journey with play money, and <a href="/#/try">Try it</a> shows what the real chip would answer right now. Neither needs a wallet.</p>`],
+      <p>No sign-up, email or account is needed. If you want to look around first, the <a href="/simulator">Simulator</a> runs a plan through real past prices, <a href="/#/demo">Demo</a> runs the whole journey with play money, and <a href="/#/try">Try it</a> shows what the real chip would answer right now. Neither needs a wallet.</p>`],
 
     ['quickstart', 'Quick start', `
       <ol class="num">

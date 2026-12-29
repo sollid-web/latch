@@ -1,7 +1,8 @@
 // Builds the single-file site: web/app.js (+ viem) bundled by esbuild and inlined into web/index.html,
 // with the IBM Plex fonts embedded (no outside requests for page assets).
 //   node scripts/build-web.mjs              → public/index.html (Cloudflare site; config deployments/web-config.json or WEB_CONFIG)
-//                                              and public/docs.html, the user guide served at /docs
+//                                              and public/docs.html, the user guide served at /docs,
+//                                              and public/simulator.html, the "what if" page served at /simulator
 //   ONCHAIN=1 node scripts/build-web.mjs    → public-onchain/index.html for DeWEB: TapeKit's default X Layer nodes only,
 //                                              no OKX Connect (its relay is off-chain), icon inlined, checked against
 //                                              TapeKit's "100% on-chain" static rule.
@@ -11,6 +12,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { checkOnchain } from './check-onchain.mjs';
 import { renderDocs } from '../web/docs.mjs';
+import { renderSimulator } from '../web/simulator.mjs';
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const ONCHAIN = process.env.ONCHAIN === '1';
@@ -91,5 +93,8 @@ if (ONCHAIN) {
   const chip = await import('data:text/javascript;base64,' + Buffer.from(await bundle('web/strategy.js', 'esm')).toString('base64'));
   fs.writeFileSync(path.join(outDir, 'docs.html'), renderDocs({ config, chip, fonts, script: await bundle('web/docs-page.js', 'iife') }));
   console.log('public/docs.html written (the user guide, served at /docs)');
+  const prices = fs.readFileSync(path.join(root, 'web/prices.json'), 'utf8').trim();
+  fs.writeFileSync(path.join(outDir, 'simulator.html'), renderSimulator({ fonts, prices, chip, script: (await bundle('web/simulator-page.js', 'iife')).replace(/<\/script/gi, '<\\/script') }));
+  console.log('public/simulator.html written (served at /simulator)');
   console.log(`public/index.html written (${(html.length / 1024).toFixed(0)} KiB) for vault factory ${config.factory2}`);
 }
