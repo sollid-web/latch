@@ -32,7 +32,7 @@ const text = await p.locator('main').innerText();
 const hrefs = await p.$$eval('a[href]', (as) => as.map((a) => a.getAttribute('href')));
 const broken = await p.$$eval('a[href^="#"]', (as) => as.map((a) => a.hash.slice(1)).filter((id) => !document.getElementById(id)));
 ok('every contents link has its section', !broken.length, broken.join());
-const appPages = [...fs.readFileSync(path.join(root, 'web/app.js'), 'utf8').match(/const PAGES = (.*);/)[1].matchAll(/\['(\w+)'/g)].map((m) => m[1]);
+const appPages = [...fs.readFileSync(path.join(root, 'web/app.js'), 'utf8').match(/const PAGES = (.*),\n/)[1].matchAll(/\['(\w+)'/g)].map((m) => m[1]);
 ok('every link into the app names a page the app has', hrefs.filter((h) => h.startsWith('/#/')).every((h) => appPages.includes(h.slice(3))), hrefs.join());
 ok('no missing values in the text', !/undefined|NaN|\[object|null/.test(text), text.match(/.{20}(undefined|NaN|\[object|null).{20}/)?.[0]);
 const live = listed.pairs.filter((x) => x.factory), hidden = listed.pairs.filter((x) => !x.factory);
