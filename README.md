@@ -82,6 +82,12 @@ The self-contained DeWEB app is stored in Circuit #2's ERC-6551 container and se
 
 All strategies remain subject to the vault's safety conditions and owner-set limits.
 
+## Latch Quantum
+
+A safe on X Layer for OKB and tokens that stays yours even after your wallet is stolen. It has three keys: your wallet and two post-quantum ones (ML-DSA-65 and SLH-DSA). Any two control it, so no single stolen key can take the money and no single lost key loses it. X Layer checks the post-quantum signatures itself. A safe can also own Latch vaults.
+
+Built and tested, not deployed yet. Reviewed internally only, no outside audit. [How it works and how to check it](docs/QUANTUM.md) · [Contracts](contracts/LatchQuantum.sol) · [Internal review](audit/quantum/REVIEW.md)
+
 ## Mainnet transaction proof
 
 The [live trade recorder](https://agent.okblatch.xyz/trades) reads trade events from X Layer and includes transaction hashes. These Circuit #2 Buy trades are directly checkable on OKLink:

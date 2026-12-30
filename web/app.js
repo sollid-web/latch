@@ -264,7 +264,7 @@ async function recoverCreate() {
 
 /** Typing in a Create field? Then background redraws wait: on phones, a redraw closes the keyboard
  *  (code can't reopen it), so the field seemed to "close" mid-edit. They run as soon as the field is left. */
-const typing = () => !S.dialog && !!document.activeElement?.matches?.('input[data-c]:not([type=checkbox]),input[data-keep]');
+const typing = () => !S.dialog && !!document.activeElement?.matches?.('input[data-c]:not([type=checkbox]),input[data-keep],#sf input:not([type=file])');
 function renderBg() { if (typing()) { S.renderPending = true; saveDraft(); return; } render(); }
 document.addEventListener('focusout', () => setTimeout(() => { if (S.renderPending && !typing()) { S.renderPending = false; render(); } }, 0));
 async function refresh() {

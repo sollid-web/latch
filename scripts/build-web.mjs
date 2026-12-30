@@ -48,9 +48,13 @@ const stub = {
     b.onResolve({ filter: /^\.\/(safe|challenge)\.js$/ }, () => ({ path: path.join(root, 'web/quantum-none.js') }));
   }
 };
+// Latch Quantum's key work runs in a worker that starts from this text, so the site stays one file.
+const quantumWorker = ONCHAIN ? '' : (await build({
+  entryPoints: [path.join(root, 'web/quantum-worker.js')], bundle: true, minify: true, format: 'iife', target: ['es2020'], write: false, legalComments: 'none'
+})).outputFiles[0].text;
 const res = await build({
   entryPoints: [path.join(root, 'web/app.js')], bundle: true, minify: true, format: 'iife',
-  target: ['es2020'], write: false, legalComments: 'none', plugins: ONCHAIN ? [stub] : []
+  target: ['es2020'], write: false, legalComments: 'none', define: { __QUANTUM_WORKER__: JSON.stringify(quantumWorker) }, plugins: ONCHAIN ? [stub] : []
 });
 const js = res.outputFiles[0].text.replace(/<\/script/gi, '<\\/script');
 
