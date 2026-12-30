@@ -10,6 +10,8 @@ import {
 import { evalChip, pack, MODES, DEPTHS, depthWord, VOLS, SAFETY, curve, depthOf, GATE_COUNT, SAFE } from './strategy.js';
 import { storyNode, waysNode } from './story.js';
 import { startTelegram, inTelegram } from './tg.js';
+import * as safeUi from './safe.js';
+import * as challengeUi from './challenge.js';
 
 const HAS2 = !!C.factory2;
 const CID2 = C.circuit2Id ?? 2;
@@ -281,7 +283,10 @@ hooks(() => renderBg(), () => refresh());
 /* ================================================================ shared bits */
 
 const TG_BOT = 'https://t.me/okblatchbot'; // the bot that opens Latch as a Telegram Mini App
-const PAGES = [['home', 'Home'], ['demo', 'Demo'], ['try', 'Try it'], ['create', 'Create'], ['vaults', 'My vaults'], ['chip', 'The chip'], ['activity', 'Activity'], ['agents', 'Agents'], ['safety', 'Safety'], ['roadmap', 'Roadmap']];
+const PAGES = [['home', 'Home'], ['demo', 'Demo'], ['try', 'Try it'], ['create', 'Create'], ['vaults', 'My vaults'], ['chip', 'The chip'], ['activity', 'Activity'], ['agents', 'Agents'], ['safety', 'Safety'], ['roadmap', 'Roadmap'],
+  // shown once their contracts are live (deployments/web-config.json)
+  ...(C.quantumFactory && !C.onchain ? [['safe', 'Quantum safe']] : []), ...(C.quantumChallenge && !C.onchain ? [['challenge', 'The challenge']] : [])];
+const QUANTUM = { safe: safeUi, challenge: challengeUi };
 const LOGO = `<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M8 3v4M12 3v4M16 3v4M8 17v4M12 17v4M16 17v4M3 8h4M3 12h4M3 16h4M17 8h4M17 12h4M17 16h4" stroke="currentColor" stroke-width="1.6"/><rect x="8.5" y="8.5" width="7" height="7" rx="1" fill="currentColor"/></svg>`;
 const ICON = {
   buy: `<svg viewBox="0 0 48 24" width="48" height="24" aria-hidden="true"><path d="M2 5 L14 8 L22 20 L30 13 L46 6" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="22" cy="20" r="3" fill="currentColor"/></svg>`,
@@ -1221,7 +1226,7 @@ function render() {
   saveDraft();
   const app = document.getElementById('app');
   const focus = document.activeElement?.id;
-  const page = { home: pageHome, demo: pageDemo, try: pageTry, create: pageCreate, vaults: pageVaults, chip: pageChip, activity: pageActivity, agents: pageAgents, safety: pageSafety, roadmap: pageRoadmap }[S.page] || pageHome;
+  const page = { home: pageHome, demo: pageDemo, try: pageTry, create: pageCreate, vaults: pageVaults, chip: pageChip, activity: pageActivity, agents: pageAgents, safety: pageSafety, roadmap: pageRoadmap, safe: safeUi.view, challenge: challengeUi.view }[S.page] || pageHome;
   app.innerHTML = header() + `<main id="main">${mobileHelp()}${S.note ? `<p class="wrap note" role="status">${esc(S.note)}</p>` : ''}${page()}</main>
     <footer class="wrap foot"><span>${C.onchain ? 'You are on the on-chain copy of Latch, served from X Layer (DeWEB). ' : ''}Latch runs on X Layer. Every vault trade is sized by TapeOut circuit #${CID2}. Built for the X Layer TapeOut Accelerate hackathon, 2026.${!C.onchain && C.deweb ? ` Also on chain: <a href="${esc(C.deweb.url)}" target="_blank" rel="noopener">${esc(C.deweb.name)}</a>.` : ''}</span><span>${HAS2 ? link(C.factory2, 'address', 'Vault factory') + ' · ' : ''}${docsLink('User guide')} · <a href="${C.repo}" target="_blank" rel="noopener">GitHub</a>${C.onchain ? '' : ` · <a href="${TG_BOT}" target="_blank" rel="noopener">Telegram</a>`}</span><span class="indep">Independent project on X Layer. Not affiliated with OKX.</span></footer>` + mobileNav() + dialogView() + pickerView();
   // the bottom bar scrolls sideways; keep the page you are on visible in it
@@ -1248,6 +1253,7 @@ function route() {
   else if (page === 'create' && (!S.c || (S.c.step === 4 && !first)) && changed) S.c = newCreate(null);
   render();
   if (changed) window.scrollTo(0, 0);
+  QUANTUM[page]?.enter();
   if ((page === 'try' || page === 'demo') && (!S.t.mkt || Date.now() - S.t.mkt.at > 60_000)) readLive().then((m) => { S.t.mkt = m; render(); }).catch(() => {});
 }
 window.addEventListener('hashchange', route);
@@ -1351,6 +1357,8 @@ async function act(a, el) {
   const d = [...S.v2, ...S.v2old, ...S.v1].find((x) => x.address === v);
   S.error = '';
   const c = S.c;
+  const [of, name] = a.split(':');
+  if (name && QUANTUM[of]) return QUANTUM[of].act(name, el);
   if (a.startsWith('dm') && a !== 'dmShift' && demoAct(a, el)) return;
   switch (a) {
     case 'connect': return connect();

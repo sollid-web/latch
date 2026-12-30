@@ -45,6 +45,7 @@ const stub = {
   setup(b) {
     b.onResolve({ filter: /^@okxconnect\/universal-provider$/ }, () => ({ path: path.join(root, 'web/okx-stub.js') }));
     b.onResolve({ filter: /^@walletconnect\/universal-provider$/ }, () => ({ path: path.join(root, 'web/wc-stub.js') }));
+    b.onResolve({ filter: /^\.\/(safe|challenge)\.js$/ }, () => ({ path: path.join(root, 'web/quantum-none.js') }));
   }
 };
 const res = await build({
