@@ -5,13 +5,13 @@ import { encodeAbiParameters, keccak256, parseAbi, stringToHex, toBytes, toHex }
 import { ml_dsa65 } from '@noble/post-quantum/ml-dsa.js';
 import { slh_dsa_sha2_128s as slh } from '@noble/post-quantum/slh-dsa.js';
 
-const ERRORS = ['error Expired()', 'error WrongKey()', 'error BadQuantumSignature()', 'error BadWalletSignature()', 'error CallFailed(uint256 index, bytes reason)', 'error NothingToDo()', 'error OnlySafe()', 'error OnlyFactory()', 'error AlreadyStarted()', 'error BadKeys()'];
+const ERRORS = ['error Expired()', 'error WrongKey()', 'error BadQuantumSignature()', 'error BadBackupSignature()', 'error BadWalletSignature()', 'error CallFailed(uint256 index, bytes reason)', 'error NothingToDo()', 'error OnlySafe()', 'error OnlyFactory()', 'error AlreadyStarted()', 'error BadKeys()'];
 const ACT_ARGS = '(address to, uint256 value, bytes data)[] calls, uint256 deadline, bytes key, bytes quantumSig, bytes walletSig';
 export const SAFE = parseAbi([
   'function owner() view returns (address)', 'function keyHash() view returns (bytes32)', 'function backupKey() view returns (bytes32)', 'function nonce() view returns (uint256)',
   `function act(${ACT_ARGS})`,
   'function replaceKeys(address owner_, bytes32 keyHash_, bytes32 backupKey_)',
-  'function recover(address owner_, bytes32 keyHash_, bytes32 backupKey_, uint256 deadline, bytes backupSig)',
+  'function recover(address owner_, bytes32 keyHash_, bytes32 backupKey_, uint256 deadline, bytes backupSig, bytes key, bytes secondSig)',
   'event Acted(uint256 indexed nonce, bytes32 digest, uint256 calls)', 'event KeysReplaced(address indexed owner, bytes32 keyHash, bytes32 backupKey, bool byBackup)',
   ...ERRORS
 ]);
@@ -25,7 +25,7 @@ export const SAFE_FACTORY = parseAbi([
 export const CHALLENGE = parseAbi([
   'function safe() view returns (address)', 'function tries() view returns (uint256)', 'function opened() view returns (uint256)', 'function people() view returns (uint256)', 'function triesBy(address) view returns (uint256)',
   `function tryToOpen(${ACT_ARGS}) returns (bool ok)`,
-  'event Tried(uint256 indexed number, address indexed by, bool opened, bytes4 reason)', 'error TooLittleGas()'
+  'event Tried(uint256 indexed number, address indexed by, bool opened, bytes4 reason)', 'error TooLittleGas()', 'error NotARefusal(bytes reason)'
 ]);
 
 const random = (n) => crypto.getRandomValues(new Uint8Array(n));

@@ -29,7 +29,8 @@ export async function verifiers(rpcUrl) {
       const safe = d.functionName === 'act' ? to : await read(to, CHALLENGE, 'safe');
       await ml(a[2], a[3], actDigest({ chainId, safe, nonce: await read(safe, SAFE, 'nonce'), deadline: a[1], calls: a[0] }));
     } else if (d.functionName === 'recover') {
-      await sl(await read(to, SAFE, 'backupKey'), a[4], recoverDigest({ chainId, safe: to, nonce: await read(to, SAFE, 'nonce'), deadline: a[3], owner: a[0], keyHash: a[1], backup: a[2] }));
+      const digest = recoverDigest({ chainId, safe: to, nonce: await read(to, SAFE, 'nonce'), deadline: a[3], owner: a[0], keyHash: a[1], backup: a[2] });
+      await sl(await read(to, SAFE, 'backupKey'), a[4], digest); if (a[5] !== '0x') await ml(a[5], a[6], digest);
     }
   }
   return { ml, sl, teach };

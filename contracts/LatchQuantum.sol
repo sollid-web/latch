@@ -32,9 +32,10 @@ library QuantumCheck {
 /// @title LatchQuantumSafe
 /// @notice Holds OKB and tokens, and can own Latch vaults. Nothing leaves without two signatures on the exact same
 ///         actions: the owner wallet's, and one from an ML-DSA-65 key that a quantum computer is not expected to forge.
-///         A separate SLH-DSA backup key can do one thing: replace the wallet and both keys.
+///         A separate SLH-DSA backup key, together with either of the other two, can replace all three.
+///         So any one key can be lost or stolen without losing the money, and no single key can move it.
 /// @dev No admin, no upgrade, no pause, no fee. Anyone may submit signed actions; the signatures carry the authority, so a
-///      wallet whose gas is being stolen can still act. Losing the backup key and either of the other two is final.
+///      wallet whose gas is being stolen can still act. Losing any two of the three keys is final.
 contract LatchQuantumSafe {
     struct Call {
         address to;
@@ -64,6 +65,7 @@ contract LatchQuantumSafe {
     error Expired();
     error WrongKey();
     error BadQuantumSignature();
+    error BadBackupSignature();
     error BadWalletSignature();
     error CallFailed(uint256 index, bytes reason);
     error NothingToDo();
@@ -119,13 +121,28 @@ contract LatchQuantumSafe {
         _setKeys(owner_, keyHash_, backupKey_, false);
     }
 
-    /// @notice Replace the wallet and both keys with the backup key alone, after losing the wallet or the quantum key.
-    function recover(address owner_, bytes32 keyHash_, bytes32 backupKey_, uint256 deadline, bytes calldata backupSig)
-        external
-    {
+    /// @notice Replace the wallet and both keys after losing the wallet or the quantum key: the backup key signs, and so does
+    ///         the one that is left. Both sign recoverDigest(...).
+    /// @param key       the ML-DSA-65 public key when that is the one left; empty when it is the wallet
+    /// @param secondSig its signature, or the owner wallet's personal_sign
+    function recover(
+        address owner_,
+        bytes32 keyHash_,
+        bytes32 backupKey_,
+        uint256 deadline,
+        bytes calldata backupSig,
+        bytes calldata key,
+        bytes calldata secondSig
+    ) external {
         if (block.timestamp > deadline) revert Expired();
         bytes32 digest = recoverDigest(owner_, keyHash_, backupKey_, deadline);
-        if (!QuantumCheck.slhDsa(backupKey, backupSig, digest)) revert BadQuantumSignature();
+        if (!QuantumCheck.slhDsa(backupKey, backupSig, digest)) revert BadBackupSignature();
+        if (key.length == 0) {
+            if (!_walletSigned(digest, secondSig)) revert BadWalletSignature();
+        } else {
+            if (keccak256(key) != keyHash) revert WrongKey();
+            if (!QuantumCheck.mlDsa(key, secondSig, digest)) revert BadQuantumSignature();
+        }
         nonce++;
         _setKeys(owner_, keyHash_, backupKey_, true);
     }
@@ -208,7 +225,7 @@ contract LatchQuantumFactory {
         if (safe == address(0)) revert CloneFailed();
         safes.push(safe);
         isSafe[safe] = true;
-        _safesOf[owner].push(safe);
+        if (msg.sender == owner) _safesOf[owner].push(safe); // or a stranger could list a safe whose keys they hold
         LatchQuantumSafe(payable(safe)).start(owner, keyHash, backupKey);
         emit SafeCreated(safe, owner, keyHash, backupKey);
     }
@@ -232,7 +249,7 @@ contract LatchQuantumFactory {
         return address(uint160(uint256(h)));
     }
 
-    /// @notice Safes created for this wallet. A safe whose wallet was replaced later stays under its first wallet.
+    /// @notice Safes this wallet created for itself. A safe whose wallet was replaced later stays under its first wallet.
     function safesOf(address owner) external view returns (address[] memory) {
         return _safesOf[owner];
     }
@@ -266,6 +283,7 @@ contract LatchQuantumChallenge {
     event Tried(uint256 indexed number, address indexed by, bool opened, bytes4 reason);
 
     error TooLittleGas();
+    error NotARefusal(bytes reason);
 
     constructor(LatchQuantumSafe safe_) {
         safe = safe_;
@@ -286,6 +304,8 @@ contract LatchQuantumChallenge {
             // an empty reason is what running out of gas looks like: that is not the safe's answer
             if (why.length < 4) revert TooLittleGas();
             reason = bytes4(why);
+            // both signatures were good and a call inside failed: undo the try, so it can be sent again
+            if (reason == LatchQuantumSafe.CallFailed.selector) revert NotARefusal(why);
         }
         if (triesBy[msg.sender]++ == 0) people++;
         emit Tried(++tries, msg.sender, ok, reason);
