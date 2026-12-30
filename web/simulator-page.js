@@ -141,11 +141,9 @@ function draw() {
     <div><dt>${buy ? 'Buys' : 'Sales'}</dt><dd>${n.toLocaleString('en-US')}</dd></div>
     <div><dt>${buy ? 'OKB bought' : 'OKB sold'}</dt><dd>${okb(r.okb)}</dd></div>
     <div><dt>Average price</dt><dd>${r.avgPrice ? usd(r.avgPrice, 2) : 'none'}</dd></div>
-    <div><dt>Latch fees, included</dt><dd>${usd(r.fees, 2)}</dd></div>
     <div><dt>${buy ? 'Money not spent' : 'OKB not sold'}</dt><dd>${buy ? usd(r.left) : okb(r.left)}</dd></div>
     <div><dt>Lowest value on the way</dt><dd>${usd(r.low)}</dd></div>
     <div><dt>${buy ? 'Day-one buyer’s lowest' : 'Lowest if you kept it'}</dt><dd>${usd(r.holdLow)}</dd></div>
-    <div><dt>OKB price, start to end</dt><dd>${usd(r.startPrice, 2)} to ${usd(r.endPrice, 2)}</dd></div>
   </dl>
   ${heldBack(r, s).length ? `<ul class="held">${heldBack(r, s).map((x) => `<li>${x}</li>`).join('')}</ul>` : ''}
   <h2>${n ? `Every ${verb} on the OKB price` : 'The OKB price'}</h2><p>${day(s.from)} to ${day(s.to)}${n ? '. Bigger dots are bigger trades: 1×, 2× or 3×' : ''}.</p>
@@ -157,8 +155,8 @@ function draw() {
   <div class="scroll" tabindex="0" role="region" aria-label="The four strategies compared"><table class="cmp"><thead><tr><th scope="col">Strategy</th><th scope="col">Trades</th><th scope="col">End value</th><th scope="col">Change</th></tr></thead><tbody>
     ${rows.map((x) => `<tr class="${x.id === PLANS[s.mode] ? 'on' : ''}"><th scope="row">${x.id === PLANS[s.mode] ? x.name : `<button type="button" data-plan="${x.id}">${x.name}</button>`}</th><td>${x.r.trades.length.toLocaleString('en-US')}</td><td>${usd(x.r.worth)}</td><td>${pct(x.r.worth / x.r.start - 1)}</td></tr>`).join('')}
     <tr><th scope="row">${other}</th><td>${buy ? 1 : 0}</td><td>${usd(r.hold)}</td><td>${pct(r.hold / r.start - 1)}</td></tr></tbody></table></div>
-  ${n ? `<details style="margin-top:20px"><summary>See ${n > 200 ? 'the last 200 trades' : n === 1 ? 'the trade' : `all ${n} trades`}</summary><div class="log scroll" tabindex="0" role="region" aria-label="Trades"><table><thead><tr><th scope="col">Date (UTC)</th><th scope="col">Size</th><th scope="col">Price</th><th scope="col">${buy ? 'Spent' : 'Sold'}</th><th scope="col">Got</th><th scope="col">Fee</th></tr></thead><tbody>
-    ${log.map((t) => `<tr><td>${day(t.t)}, ${new Date(t.t).toISOString().slice(11, 16)}</td><td>${t.k}×</td><td>${usd(t.price, 2)}</td><td>${buy ? usd(t.amount, 2) : okb(t.amount)}</td><td>${buy ? okb(t.got) : usd(t.got, 2)}</td><td>${usd(t.fee, 2)}</td></tr>`).join('')}</tbody></table></div></details>` : ''}
+  ${n ? `<details style="margin-top:20px"><summary>See ${n > 200 ? 'the last 200 trades' : n === 1 ? 'the trade' : `all ${n} trades`}</summary><div class="log scroll" tabindex="0" role="region" aria-label="Trades"><table><thead><tr><th scope="col">Date (UTC)</th><th scope="col">Size</th><th scope="col">Price</th><th scope="col">${buy ? 'Spent' : 'Sold'}</th><th scope="col">Got</th></tr></thead><tbody>
+    ${log.map((t) => `<tr><td>${day(t.t)}, ${new Date(t.t).toISOString().slice(11, 16)}</td><td>${t.k}×</td><td>${usd(t.price, 2)}</td><td>${buy ? usd(t.amount, 2) : okb(t.amount)}</td><td>${buy ? okb(t.got) : usd(t.got, 2)}</td></tr>`).join('')}</tbody></table></div></details>` : ''}
   <div class="act"><a class="btn main" id="use" href="/#/create?${buy ? 'buy' : 'sell'}&amp;strategy=${s.mode}&amp;every=${s.every / 1000}">Create a vault with this plan</a><button type="button" class="btn" id="post">Post this result on X</button><button type="button" class="btn" id="copy">Copy link</button></div>
   <p class="hint">Creating a vault opens the app with this goal, strategy and timing. Amounts start small there, and prices start from today’s.</p>`;
   charts();
@@ -202,7 +200,7 @@ out.addEventListener('click', async (e) => {
   if (b.id === 'copy') { try { await navigator.clipboard.writeText(link()); b.textContent = 'Link copied'; } catch { prompt('Copy this link:', link()); } setTimeout(() => { b.textContent = 'Copy link'; }, 2500); }
   if (b.id === 'post') {
     const { s, r } = result, buy = s.dir === 0;
-    const text = `What if Latch had been ${buy ? 'buying OKB' : 'taking profit on OKB'} for me from ${day(s.from)} to ${day(s.to)}?\n\n${usd(r.start)} → ${usd(r.worth)} (${pct(r.worth / r.start - 1)})\n${buy ? 'All in on day one' : 'Just holding'}: ${usd(r.hold)} (${pct(r.hold / r.start - 1)})\n\nReal past prices, fees included. Not a forecast. Try yours:`;
+    const text = `What if Latch had been ${buy ? 'buying OKB' : 'taking profit on OKB'} for me from ${day(s.from)} to ${day(s.to)}?\n\n${usd(r.start)} → ${usd(r.worth)} (${pct(r.worth / r.start - 1)})\n${buy ? 'All in on day one' : 'Just holding'}: ${usd(r.hold)} (${pct(r.hold / r.start - 1)})\n\nReal past prices. Not a forecast. Try yours:`;
     window.open(`https://x.com/intent/post?text=${encodeURIComponent(text)}&url=${encodeURIComponent(link())}`, '_blank', 'noopener');
   }
 });

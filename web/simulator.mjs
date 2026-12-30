@@ -4,7 +4,7 @@ const opts = (name, list, on) => `<div class="seg">${list.map(([v, l]) => `<labe
 const field = (id, label, hint = '', attrs = 'type="number" step="any" min="0" inputmode="decimal"') => `<div class="f"><label for="${id}">${label}</label><input id="${id}" name="${id}" ${attrs}>${hint ? `<small id="${id}-h">${hint}</small>` : ''}</div>`;
 
 export function renderSimulator({ fonts, prices, script, chip }) {
-  const desc = 'Run a Latch plan through real past OKB prices. See every trade the chip would have made, fees included. No wallet needed.', url = 'https://okblatch.xyz/simulator', title = 'What if Latch had been trading for you?';
+  const desc = 'Run a Latch plan through real past OKB prices. See every trade the chip would have made. No wallet needed.', url = 'https://okblatch.xyz/simulator', title = 'What if Latch had been trading for you?';
   return `<!doctype html>
 <html lang="en">
 <head>
@@ -56,7 +56,7 @@ details>summary{cursor:pointer;color:var(--paper);font-weight:500;padding:11px 0
 #out{min-width:0;min-height:900px}
 .answer{font-size:clamp(1.55rem,3.2vw,2.15rem);line-height:1.2;letter-spacing:-.015em;color:var(--paper);font-weight:600;text-wrap:balance}
 .verdict{margin-top:12px;font-size:1.08rem;max-width:62ch}
-.keys{display:grid;grid-template-columns:repeat(4,auto);justify-content:space-between;gap:16px 24px;margin:28px 0 8px;padding:18px 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+.keys{display:grid;grid-template-columns:repeat(3,auto);justify-content:space-between;gap:16px 24px;margin:28px 0 8px;padding:18px 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
 .keys dt{font-size:.88rem;color:var(--muted)}.keys dd{color:var(--paper);font-size:1.16rem;font-weight:500;font-variant-numeric:tabular-nums}
 .held{padding-left:20px;display:grid;gap:4px;margin-top:16px}.held li::marker{color:var(--gold)}
 h2{font-size:1.25rem;letter-spacing:-.01em;margin:40px 0 4px}h2+p{color:var(--muted);font-size:.93rem;margin-bottom:12px}
