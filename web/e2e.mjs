@@ -343,7 +343,7 @@ for (const [h, n] of [['#/', 'm-home'], ['#/create?buy', 'm-create'], ['#/vaults
   });
   ok(`phone ${h}: the pages bar is pinned to the bottom of the screen`, !!bar && bar.bottom === bar.vh && bar.top < bar.vh, JSON.stringify(bar));
   ok(`phone ${h}: the bar is outside <header> (a backdrop-filter ancestor would unpin it)`, !!bar && !bar.inHeader);
-  ok(`phone ${h}: every page is one tap away`, !!bar && bar.links === 12, bar && bar.links);
+  ok(`phone ${h}: every page is one tap away`, !!bar && bar.links === 13, bar && bar.links);
   ok(`phone ${h}: the page you are on is scrolled into view in the bar`, !!bar && bar.onInView, bar && bar.onLabel);
   ok(`phone ${h}: content clears the bar (body padding covers its height)`, !!bar && bar.pad >= bar.vh - bar.top, bar && `${bar.pad} vs ${bar && bar.vh - bar.top}`);
   await page.evaluate(() => window.scrollTo(0, 400)); await page.waitForTimeout(150);
@@ -354,6 +354,6 @@ for (const [h, n] of [['#/', 'm-home'], ['#/create?buy', 'm-create'], ['#/vaults
 await page.setViewportSize({ width: 1280, height: 900 });
 await go('#/', 500);
 ok('desktop: the bottom bar is hidden, the menu stays in the header',
-  (await page.locator('.nav-m').isVisible().catch(() => false)) === false && (await page.locator('header .nav a').count()) === 12);
+  (await page.locator('.nav-m').isVisible().catch(() => false)) === false && (await page.locator('header .nav a').count()) === 13);
 await b.close();
 console.log(process.exitCode ? '\nSOME FAILED' : '\nALL PASS');

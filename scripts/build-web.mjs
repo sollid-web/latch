@@ -2,7 +2,8 @@
 // with the IBM Plex fonts embedded (no outside requests for page assets).
 //   node scripts/build-web.mjs              → public/index.html (Cloudflare site; config deployments/web-config.json or WEB_CONFIG)
 //                                              and public/docs.html, the user guide served at /docs,
-//                                              and public/simulator.html, the "what if" page served at /simulator
+//                                              and public/simulator.html, the "what if" page served at /simulator,
+//                                              and public/journey.html, Latch's story with every trade, served at /journey
 //   ONCHAIN=1 node scripts/build-web.mjs    → public-onchain/index.html for DeWEB: TapeKit's default X Layer nodes only,
 //                                              no OKX Connect (its relay is off-chain), icon inlined, checked against
 //                                              TapeKit's "100% on-chain" static rule.
@@ -13,6 +14,7 @@ import { fileURLToPath } from 'node:url';
 import { checkOnchain } from './check-onchain.mjs';
 import { renderDocs } from '../web/docs.mjs';
 import { renderSimulator } from '../web/simulator.mjs';
+import { renderJourney } from '../web/journey.mjs';
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const ONCHAIN = process.env.ONCHAIN === '1';
@@ -96,5 +98,8 @@ if (ONCHAIN) {
   const prices = fs.readFileSync(path.join(root, 'web/prices.json'), 'utf8').trim();
   fs.writeFileSync(path.join(outDir, 'simulator.html'), renderSimulator({ fonts, prices, chip, script: (await bundle('web/simulator-page.js', 'iife')).replace(/<\/script/gi, '<\\/script') }));
   console.log('public/simulator.html written (served at /simulator)');
+  const site = JSON.parse(fs.readFileSync(path.join(root, 'deployments/web-config.json'), 'utf8')), trades = JSON.parse(fs.readFileSync(path.join(root, 'web/trades.json'), 'utf8'));
+  fs.writeFileSync(path.join(outDir, 'journey.html'), renderJourney({ fonts, site, trades, script: (await bundle('web/journey-page.js', 'iife')).replace(/<\/script/gi, '<\\/script') }));
+  console.log('public/journey.html written (served at /journey)');
   console.log(`public/index.html written (${(html.length / 1024).toFixed(0)} KiB) for vault factory ${config.factory2}`);
 }

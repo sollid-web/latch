@@ -288,6 +288,7 @@ Latch stays live after the hackathon. In order:
 - [Trading pairs: settings and deployment](docs/PAIRS.md)
 - [Hosted keeper guide](keeper-worker/README.md)
 - [OKX Agentic Wallet skill](plugin/latch-plugin/SKILL.md)
+- [Journey](https://okblatch.xyz/journey): how Latch was built, each step with its proof, and every trade so far
 - [Simulator](https://okblatch.xyz/simulator): runs a plan through real past OKB prices. [Its test](audit/simulator/simulator.test.mjs) replays the same prices through the real vault contract and compares every trade; `node scripts/fetch-prices.mjs` brings the price record up to date
 - [Vault tests](audit/v2/vault.test.mjs) · [Deposit tests](audit/deposit.test.mjs)
 
