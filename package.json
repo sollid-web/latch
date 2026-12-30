@@ -16,6 +16,7 @@
     "wrangler": "^4.0.0"
   },
   "dependencies": {
+    "@noble/post-quantum": "0.6.1",
     "@okxconnect/universal-provider": "^1.9.1",
     "@walletconnect/universal-provider": "^2.26.0",
     "qrcode": "^1.5.4"
