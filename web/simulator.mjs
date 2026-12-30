@@ -102,7 +102,6 @@ tbody button{min-height:32px;border:0;background:none;color:var(--gold-hi);text-
 <ul>
 <li><b>Real prices.</b> OKX’s public OKB-USDT market, <span id="range"></span>. The newest hours are read from OKX when you open this page. Latch trades on Uniswap, where prices are close to these but not identical.</li>
 <li><b>The real chip.</b> TapeOut circuit #2, all ${chip.GATE_COUNT} gates of it, decides the size of every trade. The limits, daily cap and price checks follow the vault contract.</li>
-<li><b>Fees are included.</b> Latch’s fee starts at 1% of each trade and falls with volume. Uniswap’s 0.05% is counted too, also for buying everything on day one.</li>
 <li><b>Checked once an hour.</b> The live agent checks about once a minute, so real trades would land at slightly different moments.</li>
 <li><b>Left out:</b> large orders moving the price, and your own network fees, which are under $0.01 each.</li>
 </ul>

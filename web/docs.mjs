@@ -135,13 +135,13 @@ export function renderDocs({ config, chip, fonts, script }) {
       <p>OKX Wallet refuses some plain transfers on X Layer when a website asks for them. If one way shows an error, use the other.</p>
       ${assets.includes('OKB') ? `<h3>OKB and WOKB</h3><p>Uniswap trades WOKB, the wrapped form of OKB. One WOKB is always worth one OKB. If you take profit on OKB and hold plain OKB, choose <b>Wrap OKB → WOKB</b> on the Add funds step first. When you buy OKB, it reaches your savings wallet as WOKB, and you can unwrap it any time in a wallet or app that supports wrapping. Add the WOKB token in your wallet to see it.</p>` : ''}
       <h3>How much is enough?</h3>
-      <p>The fee is paid on top of the trade, so a vault needs the smallest trade plus the fee. At the 1% rate, a ${minBuy(pairs[0])} trade needs ${(Number(formatUnits(BigInt(pairs[0].minBuy), pairs[0].quote.decimals)) * 1.01).toFixed(2)} ${pairs[0].quote.symbol}. The app warns you before you add an amount that could never trade.</p>`],
+      <p>A vault needs a little more than its smallest trade. For a ${minBuy(pairs[0])} trade, add at least ${(Number(formatUnits(BigInt(pairs[0].minBuy), pairs[0].quote.decimals)) * 1.01).toFixed(2)} ${pairs[0].quote.symbol}. The app warns you before you add an amount that could never trade.</p>`],
 
     ['trade', 'What happens before a trade', `
       <p>Every check runs again for every trade. If any step says no, nothing moves and the agent asks again later.</p>
       <ol class="gatepath">
         ${[['The agent compares prices', 'At least two major exchanges must answer, and Uniswap’s 30-minute average must be within 2% of them.', 'No trade this time'],
-          ['The vault gathers seven safety facts', 'Not paused. Called by its own agent. Output goes to your savings wallet. Price inside your limit and steady. Size inside your per-trade limit. Inside today’s limit and spacing. Enough money for the trade and the fee.', 'The chip says no'],
+          ['The vault gathers seven safety facts', 'Not paused. Called by its own agent. Output goes to your savings wallet. Price inside your limit and steady. Size inside your per-trade limit. Inside today’s limit and spacing. Enough money for the trade.', 'The chip says no'],
           ['The chip picks the size', 'It weighs those facts with the price move, the jumpiness and your strategy.', 'Wait'],
           ['The vault caps the size', 'It cuts the trade to your per-trade limit, what is left of today’s limit, and what the vault can pay.', 'Below the smallest trade: wait'],
           ['The vault checks the rules itself', 'Its own code repeats the checks, so a faulty chip could not push a trade through.', 'The transaction is cancelled'],
@@ -168,20 +168,9 @@ export function renderDocs({ config, chip, fonts, script }) {
         ['The market is very jumpy', 'Smart and Ladder are waiting for calm.', 'Nothing'],
         ['Next trade possible in…', 'Your spacing has not passed yet.', 'Nothing'],
         ['Today’s limit is used', 'The daily limit resets at midnight UTC.', 'Nothing'],
-        ['The vault holds less than the smallest trade needs', 'Too little money for a trade and its fee.', 'Add funds, or withdraw'],
+        ['The vault holds less than the smallest trade needs', 'Too little money for a trade.', 'Add funds, or withdraw'],
         ['Paused', 'You paused it.', 'Resume when you are ready']
       ])}`],
-
-    ['fees', 'Fees', `
-      ${table(['Traded by this vault so far', 'Latch fee per trade'], [['Under $1,000', '1%'], ['$1,000 to $5,000', '0.75%'], ['$5,000 to $20,000', '0.5%'], ['Over $20,000', '0.25%']])}
-      <ul>
-        <li>The fee is charged only when a trade happens. Creating, funding, pausing and withdrawing have no Latch fee.</li>
-        <li>It is paid on top of the trade, in the token the vault holds. A 2 USDT0 buy at 1% takes 2.02 USDT0 from the vault. A 0.02 OKB sale takes 0.0202 OKB.</li>
-        <li>Each vault counts its own volume. Two vaults do not add up.</li>
-        <li>Your ceiling or floor applies to the swap price, so your all-in price can be worse than it by up to the fee.</li>
-        <li>Uniswap’s pool keeps its own 0.05%, already inside the swap price.</li>
-        <li>You pay the network fee for your own actions. Latch’s agent pays it for trades.</li>
-      </ul>`],
 
     ['dos', 'Do and don’t', `
       <div class="dd">
@@ -254,7 +243,7 @@ npx -y latch-xlayer status --vault 0xYourVault</code></pre>
         ['My wallet refuses every transaction', 'Check that it holds a little OKB on X Layer for network fees, and that it is on the X Layer network.'],
         ['My wallet shows an error when I add funds', 'Send the token from your wallet app to the vault’s own address instead. See <a href="#funding">Adding money</a>.'],
         ['I added money and the balance has not changed', 'Wait a minute and choose Refresh. If it still has not changed, open the transaction on OKLink and check that the network was X Layer and the address was the vault’s.'],
-        ['My vault is not trading', 'Read the status line on the vault: it names the reason. The most common are a price that has not moved far enough, and too little money for the smallest trade plus the fee.'],
+        ['My vault is not trading', 'Read the status line on the vault: it names the reason. The most common are a price that has not moved far enough, and too little money for the smallest trade.'],
         ['The status says Buying or Selling but no trade appears', 'The agent also compares Uniswap with major exchanges and holds back when they disagree. It asks again on later checks.'],
         ['I cannot see the OKB my vault bought', 'It arrives in your savings wallet as WOKB. Add the WOKB token in your wallet to see it.'],
         ['I want higher limits or a different savings wallet', 'Neither can be changed on an existing vault. Withdraw, then create a new vault.'],
@@ -301,7 +290,7 @@ npx -y latch-xlayer status --vault 0xYourVault</code></pre>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Latch user guide</title>
-<meta name="description" content="How Latch works and how to use it: creating a vault, strategies, funding, fees, safety, dos and don’ts, and fixing problems.">
+<meta name="description" content="How Latch works and how to use it: creating a vault, strategies, funding, safety, dos and don’ts, and fixing problems.">
 <link rel="canonical" href="https://okblatch.xyz/docs">
 <link rel="icon" href="/icon.png">
 <meta name="theme-color" content="#0c1714">

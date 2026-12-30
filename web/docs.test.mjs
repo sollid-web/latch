@@ -40,10 +40,10 @@ ok('every deployed pair is listed with its factory and deposit helper', live.eve
 ok('a pair that is not deployed is not offered', hidden.every((x) => !text.includes(`${x.base.name}/${x.quote.symbol}`)));
 const rows = await p.$$eval('.chipt tbody tr', (rs) => rs.map((r) => [...r.children].map((c) => c.textContent).join(' ')));
 ok('the strategy table is the published one', rows.join('|') === 'Steady 1× 1× 1× 1× 1× 1× 1× 1×|Dips or Rises only wait 1× 1× 1× 1× 1× 1× 1×|Smart 1× 1× 1× 2× 2× 3× 3× 3×|Ladder wait wait 1× 1× 2× 2× 3× 3×', rows.join('|'));
-await p.locator('.toc a[href="#fees"]').click(); 
+await p.locator('.toc a[href="#dos"]').click(); 
 const at = () => p.locator('.toc a[aria-current]').innerText();
-for (let i = 0; i < 30 && (await at()) !== 'Fees'; i++) await p.waitForTimeout(100); // the page glides there
-ok('the contents show where you are', (await at()) === 'Fees', await at());
+for (let i = 0; i < 30 && (await at()) !== 'Do and don’t'; i++) await p.waitForTimeout(100); // the page glides there
+ok('the contents show where you are', (await at()) === 'Do and don’t', await at());
 ok('no page errors', !p.errs.length, p.errs.join());
 
 for (const w of [320, 375, 768, 1024]) {

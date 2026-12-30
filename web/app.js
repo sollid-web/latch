@@ -539,7 +539,7 @@ function pageCreate() {
       <label>Base amount per trade (${u})<input id="c-base" data-c="base" type="number" min="0" step="any" inputmode="decimal" value="${esc(c.base)}"><small>1× trade. At least ${min} ${u}.</small></label>
       <label>How often, at most<select id="c-spacing" data-c="spacing">${[['3600', 'Every hour'], ['86400', 'Every day'], ['604800', 'Every week'], ['0', 'Whenever the chip allows']].map(([v, l]) => `<option value="${v}" ${c.spacing === v ? 'selected' : ''}>${l}</option>`).join('')}</select><small>The agent checks every minute.</small></label>
       <label>Reference price (${usdSym} per ${asset})<input id="c-ref" data-c="ref" type="number" step="any" inputmode="decimal" value="${esc(c.ref)}"><small>Moves are measured from here. ${asset} is ${P(priceOf(p))} now.</small></label>
-      <label>${dir === 0 ? 'Never pay more than' : 'Never sell under'} (${usdSym} per ${asset})<input id="c-limit" data-c="limit" type="number" step="any" inputmode="decimal" value="${esc(c.limit)}"><small>${dir === 0 ? 'A ceiling on the swap price: no buys during a spike. The fee is charged on top, so your all-in cost sits up to that fee above it.' : 'A floor on the swap price: no sales in a crash. The fee comes out of the proceeds, so you net that much less.'}</small></label>
+      <label>${dir === 0 ? 'Never pay more than' : 'Never sell under'} (${usdSym} per ${asset})<input id="c-limit" data-c="limit" type="number" step="any" inputmode="decimal" value="${esc(c.limit)}"><small>${dir === 0 ? 'A ceiling on the swap price: no buys during a spike.' : 'A floor on the swap price: no sales in a crash.'}</small></label>
       <label>Most per trade (${u})<input id="c-perTx" data-c="perTx" type="number" step="any" inputmode="decimal" value="${esc(c.perTx)}"><small>Can be lowered later, never raised.</small></label>
       <label>Most per day (${u})<input id="c-daily" data-c="daily" type="number" step="any" inputmode="decimal" value="${esc(c.daily)}"><small>Can be lowered later, never raised.</small></label>
       <label class="span2">Send the ${dir === 0 ? asset : usdSym} to<input id="c-savings" data-c="savings" type="text" spellcheck="false" value="${esc(c.savings)}"><small>Fixed forever once the vault is created.</small></label>
@@ -558,7 +558,8 @@ function pageCreate() {
         <li>Prices use Uniswap's 30-minute average. A trade is refused if the price is more than about 1% away from it, or if the fill would break your ${dir === 0 ? 'ceiling' : 'floor'}.</li>
         <li>${c.ownBot ? 'Your agent' : 'Latch’s agent'} can only trigger trades. It can't withdraw, raise limits or redirect funds.</li>
         <li>TapeOut circuit #${CID2} decides the size of every trade on chain.</li>
-        <li>Fee: 1% of each trade, falling with volume. Pause or withdraw any time.</li>
+        <li>Latch fee: 1% of each trade, added on top of it and paid from the vault only when it trades. It falls to 0.75%, 0.5% and 0.25% once the vault has traded $1,000, $5,000 and $20,000. Your ${dir === 0 ? 'ceiling' : 'floor'} applies to the price before the fee.</li>
+        <li>Pause or withdraw any time.</li>
       </ul>${nav(true, 'ccreate', S.busy ? esc(S.busy) + '…' : 'Create my vault', S.busy ? 'disabled' : '')}`;
   } else {
     const w = S.wallet || {};
@@ -902,7 +903,7 @@ function pageDemo() {
   ${D.log.length ? `<section class="wrap block"><h2>Demo trades</h2><ul class="feed">${D.log.map((t) => `<li><span class="tag ${t.dir === 0 ? 'buy' : 'sell'}">${t.dir === 0 ? 'Bought' : 'Sold'}</span>
     <span class="what"><b class="num">${t.dir === 0 ? trim(Math.round(t.out * 1e6) / 1e6) : trim(Math.round(t.inn * 1e4) / 1e4)} OKB</b> <span class="muted">for <span class="num">${t.dir === 0 ? P(t.inn) : P(t.out)}</span> USDT0 at ${P(t.price)}</span></span>
     <span class="meta"><span class="kx">chip ${t.k}×</span><span>vault ${t.id} · day ${t.day}</span></span></li>`).join('')}</ul>
-    <p class="fine">1% Latch fee included. Real trades also pay Uniswap's 0.05% pool fee and get the pool's real fill.</p></section>` : ''}
+    <p class="fine">Real trades get the price Uniswap’s pool gives at that moment.</p></section>` : ''}
   <section class="wrap block"><p>Ready to do it for real? <a href="#/create">Create a vault</a> with your wallet, or see <a href="#/activity">real trades on X Layer</a>.</p></section>`;
 }
 function demoAct(a, el) {
@@ -1053,7 +1054,7 @@ function pageRoadmap() {
     ['live', 'Proven on mainnet', 'Real vaults, real trades, an audit whose bugs were fixed, two locks on every trade.'],
     ['prog', 'More markets', 'BTC, ETH and SOL. Today’s contracts already pass 80 tests for them.'],
     ['next', 'Deeper liquidity', 'Route trades across X Layer’s pools and split big orders over time.'],
-    ['plan', 'Trusted with more', 'A professional security audit, and lower fees for high volume.'],
+    ['plan', 'Trusted with more', 'A professional security audit.'],
     ['prog', 'Everywhere you are', 'Latch in Telegram (@okblatchbot) with a message when your vault trades. Next: an OKX Wallet Discover listing.'],
   ];
   const cols = [
@@ -1078,7 +1079,6 @@ function pageRoadmap() {
       ['live', 'The whole site also served from X Layer (DeWEB)'],
       ['live', 'Every contract open and verified'],
       ['plan', 'A professional security audit'],
-      ['plan', 'Lower fee tiers for high volume'],
       ['plan', 'Listed in OKX Wallet Discover'],
     ], ['#/activity', 'See the trades']],
   ];
@@ -1106,7 +1106,7 @@ function pageSafety() {
     ['Price inside your limit, market stable', 'The swap price under your ceiling (or above your floor), and the live price within about 1% of the 30-minute average.'],
     ['Size inside your per-trade limit', 'At least the minimum, never more than your most per trade.'],
     ['Inside today’s limit and your spacing', 'Under your daily total, and not sooner than you allowed.'],
-    ['Enough money for the trade and the fee', 'The vault holds the amount plus the 1% fee.'],
+    ['Enough money for the trade', 'The vault holds everything the trade needs.'],
   ];
   return `<section class="wrap block"><h1 class="pg">Safety</h1>
     <p class="lead-s">Latch is built so that nobody, Latch included, can move your money anywhere but your own wallet.</p>
@@ -1132,14 +1132,7 @@ function pageSafety() {
     <div><h2>Checked and open</h2>
       <p>Open-source contracts, published with an exact match on Sourcify and verified on OKLink. Tested against Uniswap’s real contract code: 53 checks for the vault, 46 for the agent, 115 for this site and 40 for the command-line tool, plus Slither static analysis. This is not a professional audit: start small.</p>
       <p><a href="${C.repo}" target="_blank" rel="noopener">Read the code, tests and reviews</a></p></div></section>
-  <section class="wrap block split">
-    <div><h2>Fees</h2><p>1% of each trade, falling to 0.75%, 0.5% and 0.25% as your vault’s volume passes 1,000, 5,000 and 20,000 USDT0. Uniswap’s pool keeps its own 0.05%. No sign-up, deposit or withdrawal fees. Latch’s agent pays the gas for trades; you pay a tiny network fee in OKB when you create, fund or withdraw.</p>
-      <p>Your ceiling and floor apply to the <b>swap price</b>, and the fee sits outside them. On a buy it is charged on top of the amount swapped; on a sell it comes out of the proceeds. So the all-in price you end up with can sit above your ceiling, or below your floor, by up to your vault’s current fee rate.</p>
-      <h3>Is 1% fair?</h3>
-      <p>It is at the top of the range, so here is the comparison rather than a claim. A swap in MetaMask costs about 0.875%, and in Phantom or Rainbow about 0.85% — but that is for one swap you press yourself, while you are awake, with the network fee on top of it. Latch watches the price for you, decides the size, trades at three in the morning if that is when the dip comes, and pays the network fee itself.</p>
-      <p>Recurring buys at an exchange are cheaper — Kraken is around 0.2% — but the coins sit in the exchange’s account until you move them, and the same amount is bought whether the price fell 2% or 20%. Here the coins stay in a vault you own, the destination is fixed when you create it and can never be changed, and the amount grows with the size of the dip.</p>
-      <p>The closest thing to Latch is DeFi Saver, at 0.25% for automated strategies. They are cheaper to start with, and Latch reaches the same 0.25% once a vault has traded 20,000 USDT0. What you get for the difference is the chip: every trade size is decided by a circuit on chain whose answer for all 65,536 possible inputs is published, and the vault refuses the trade if the chip and its own checks disagree.</p>
-      <p>Plainly: if you only want one swap, your wallet is cheaper. If you want a fixed amount every week and you are happy for an exchange to hold it, an exchange is cheaper. Latch is for people who want the buying decided by rules nobody can change behind their back, on coins nobody else can touch. Latch is also newer than any of them and has not had a professional audit yet.</p></div>
+  <section class="wrap block split" style="grid-template-columns:minmax(0,1fr)">
     <div><h2>Three ways people lose money that have nothing to do with the market</h2>
       <p>None of these happened to careless amateurs. They happened to competent teams with good reputations, which is rather the point: the answer cannot be “trust a better company”.</p>
       <h3>Somebody else is holding your coins</h3>

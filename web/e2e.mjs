@@ -172,6 +172,7 @@ await page.reload(); await page.waitForTimeout(2500); // phone browsers often re
 ok('create: typed values survive a page reload', (await page.inputValue('#c-ref')) === '70' && (await page.inputValue('#c-limit')) === '72', await page.inputValue('#c-ref'));
 await page.click('[data-a=cnext]'); await page.waitForTimeout(300);
 ok('take profit review: ladder sentence', /Latch sells at most once a day, only on a move: 0\.02 OKB when OKB is 5% or more above 70\.00/.test(await txt()), (await txt()).split('\n').find((l) => /Latch sells/.test(l)));
+ok('review: the full Latch fee is shown before anyone confirms', /Latch fee: 1% of each trade, added on top of it.*0\.75%, 0\.5% and 0\.25%.*floor applies to the price before the fee/.test(await txt()));
 { // a wallet with no OKB is told before it tries to sign (found in a fresh-wallet phone test)
   const node = async (method, params) => (await (await fetch(cfg.rpc[0], { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }) })).json()).result;
   const okbBal = await node('eth_getBalance', [cfg.user, 'latest']);
