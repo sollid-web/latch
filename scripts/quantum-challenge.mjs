@@ -1,9 +1,9 @@
 #!/usr/bin/env node
 // The steps behind scripts/golive-quantum.sh. Use that script: it runs these in order, rehearses them and asks before anything is sent.
 //   read only:   ready · proof [factory] · check-factory <address> · check-challenge · status · withdraw-plan <file>
-//   files only:  save-factory <address> · keys · note-challenge <address> <tx> · publish
+//   files only:  save-factory <address> · keys · note-challenge <address> <tx> · note-badge <address> <tx> · publish
 //   sends:       safe · withdraw-send <file>
-//   local copy:  rehearse-try · rehearse-recover
+//   local copy:  rehearse-try · rehearse-badge · rehearse-recover
 // Settings come from the environment: RPC, WEB_CONFIG, KEYS_DIR, ARTIFACTS (forge's output folder), OWNER_PRIVATE_KEY,
 // QUANTUM_PASSWORD, and LOCAL_COPY=1 on a local copy of mainnet, where a stand-in answers for the post-quantum verifiers.
 import { execFileSync } from 'node:child_process';
@@ -12,7 +12,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { concat, createPublicClient, createWalletClient, defineChain, encodeFunctionData, erc20Abi, formatEther, formatUnits, getAddress, http, keccak256, pad, parseAbi, parseEventLogs, toHex } from 'viem';
 import { generatePrivateKey, privateKeyToAccount } from 'viem/accounts';
-import { CHALLENGE, SAFE, SAFE_FACTORY, actDigest, backupKey, createDigest, openKey, quantumKey, recoverDigest, sealKey } from '../web/quantum.js';
+import { BADGE, CHALLENGE, SAFE, SAFE_FACTORY, actDigest, backupKey, createDigest, openKey, quantumKey, recoverDigest, sealKey } from '../web/quantum.js';
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..'), env = process.env;
 const RPC = env.RPC || 'https://rpc.xlayer.tech', CONFIG = env.WEB_CONFIG || path.join(root, 'deployments/web-config.json');
@@ -95,17 +95,19 @@ async function harmless(key) {
 
 // ---- the contracts: exact code, and a dry run against X Layer's own verifiers
 
-const artifact = (name) => readJson(path.join(env.ARTIFACTS || stop('ARTIFACTS is not set'), 'LatchQuantum.sol', name + '.json'));
-/** A contract's code as it will be on chain: the compiled code with its fixed addresses filled in. */
-function codeOf(name, fixed) {
+const artifact = (name) => readJson(path.join(env.ARTIFACTS || stop('ARTIFACTS is not set'), name === 'LatchQuantumBadge' ? 'LatchQuantumBadge.sol' : 'LatchQuantum.sol', name + '.json'));
+/** A contract's code as it will be on chain: the compiled code with its fixed values filled in, in the order they are declared. */
+function codeOf(name, ...fixed) {
   const { deployedBytecode: d } = artifact(name); let h = d.object.slice(2);
-  for (const refs of Object.values(d.immutableReferences || {})) for (const r of refs) h = h.slice(0, r.start * 2) + fixed.slice(2).toLowerCase().padStart(64, '0') + h.slice((r.start + r.length) * 2);
+  const all = Object.entries(d.immutableReferences || {}).sort(([x], [y]) => x - y);
+  if (all.length !== fixed.length) stop(`${name} does not have ${fixed.length} fixed value${fixed.length === 1 ? '' : 's'}`);
+  all.forEach(([, refs], i) => { for (const r of refs) h = h.slice(0, r.start * 2) + fixed[i].slice(2).toLowerCase().padStart(64, '0') + h.slice((r.start + r.length) * 2); });
   return '0x' + h;
 }
-async function exactCode(what, address, name, fixed) {
-  const want = codeOf(name, fixed), got = await settled(() => pub.getCode({ address }), Boolean);
-  if (!same(got, want)) stop(`${what} at ${address} is not exactly the code in contracts/LatchQuantum.sol. Do not use it`);
-  console.log(`OK    ${what}: exactly the code in contracts/LatchQuantum.sol · ${address}`);
+async function exactCode(what, address, name, ...fixed) {
+  const want = codeOf(name, ...fixed), file = name === 'LatchQuantumBadge' ? 'LatchQuantumBadge.sol' : 'LatchQuantum.sol', got = await settled(() => pub.getCode({ address }), Boolean);
+  if (!same(got, want)) stop(`${what} at ${address} is not exactly the code in contracts/${file}. Do not use it`);
+  console.log(`OK    ${what}: exactly the code in contracts/${file} · ${address}`);
 }
 const TEMPLATE = parseAbi(['function template() view returns (address)', 'function factory() view returns (address)', 'function start(address,bytes32,bytes32)']);
 async function checkFactory(factory) {
@@ -218,6 +220,21 @@ async function noteChallenge(contract, tx) {
   if (!r || !same(r.contractAddress, contract)) stop(`transaction ${tx} did not make ${contract}`);
   progress({ ...p, safe, contract: getAddress(contract), startBlock: Number(r.blockNumber) });
 }
+const BOUND = parseAbi(['function fingerprint() view returns (bytes32)', 'function locked(uint256) view returns (bool)', 'function approve(address,uint256)', 'function setApprovalForAll(address,bool)', 'function transferFrom(address,address,uint256)', 'function safeTransferFrom(address,address,uint256)', 'function safeTransferFrom(address,address,uint256,bytes)', 'error CannotBeMoved()']);
+/** The badge: its exact code, for this challenge and the key the safe was made with. */
+async function checkBadge(badge, challenge, keyHash) {
+  await exactCode('badge', badge, 'LatchQuantumBadge', challenge, keyHash);
+  const [of, fingerprint] = await Promise.all([read(badge, BADGE, 'challenge'), read(badge, BOUND, 'fingerprint')]);
+  if (!same(of, challenge) || fingerprint !== keyHash) stop(`the badge at ${badge} is not for this challenge and its key`);
+  console.log("OK    the badge belongs to this challenge and shows the fingerprint of the safe's quantum key");
+}
+async function noteBadge(badge, tx) {
+  const { p, keyHash } = await theSafe(), r = await settled(() => pub.getTransactionReceipt({ hash: tx }).catch(() => null), Boolean);
+  if (!r || !same(r.contractAddress, badge)) stop(`transaction ${tx} did not make ${badge}`);
+  if (!p.contract) stop('the challenge contract is not deployed yet');
+  await checkBadge(getAddress(badge), p.contract, keyHash);
+  progress({ badge: getAddress(badge) });
+}
 async function publish() {
   const { p, factory, wallet, keyHash, backup, safe } = await theSafe();
   if (!p.contract) stop('the challenge contract is not deployed yet');
@@ -226,11 +243,13 @@ async function publish() {
   await exactCode('challenge', p.contract, 'LatchQuantumChallenge', safe);
   const [of, opened] = await Promise.all([read(p.contract, CHALLENGE, 'safe'), read(p.contract, CHALLENGE, 'opened')]);
   if (!same(of, safe) || opened) stop('the challenge contract is not a fresh one for this safe');
+  if (!p.badge) stop('the badge is not deployed yet');
+  await checkBadge(p.badge, p.contract, keyHash);
   await walletAlone(safe, p.walletKey);
   const keyTx = await creationOf(factory, safe);
   await harmlessOnce(p); // again, right before the key becomes public
-  saveConfig({ quantumChallenge: { contract: p.contract, safe, walletKey: p.walletKey, startBlock: p.startBlock, keyTx } });
-  console.log(`saved in ${CONFIG}: the challenge contract, the safe and the wallet key to publish (${wallet}, a new wallet that holds nothing)`);
+  saveConfig({ quantumChallenge: { contract: p.contract, safe, walletKey: p.walletKey, startBlock: p.startBlock, keyTx, badge: p.badge } });
+  console.log(`saved in ${CONFIG}: the challenge contract, the badge, the safe and the wallet key to publish (${wallet}, a new wallet that holds nothing)`);
 }
 /** What anyone can check about the live challenge, without any key of ours. */
 async function checkChallenge() {
@@ -240,12 +259,15 @@ async function checkChallenge() {
   if (!(await read(factory, SAFE_FACTORY, 'isSafe', [c.safe]))) stop('the safe was not made by the factory');
   console.log(`OK    the safe was made by the factory · ${c.safe}`);
   await exactCode('challenge', c.contract, 'LatchQuantumChallenge', c.safe);
+  const made = parseEventLogs({ abi: SAFE_FACTORY, eventName: 'SafeCreated', logs: (await pub.getTransactionReceipt({ hash: c.keyTx })).logs }).find((l) => same(l.address, factory) && same(l.args.safe, c.safe));
+  if (!made) stop(`transaction ${c.keyTx} did not create the safe`);
+  await checkBadge(c.badge, c.contract, made.args.keyHash);
   const wallet = privateKeyToAccount(c.walletKey).address;
   if (!same(await read(c.safe, SAFE, 'owner'), wallet)) stop('the published key is not the wallet the safe answers to');
   console.log(`OK    the published key's wallet ${wallet} is the wallet the safe answers to`);
   await walletAlone(c.safe, c.walletKey);
-  const [tries, people, opened] = await Promise.all(['tries', 'people', 'opened'].map((f) => read(c.contract, CHALLENGE, f)));
-  console.log(`tries ${tries} · people ${people} · opened ${opened} · in the safe now: ${(await holds(c.safe)).map((x) => `${x.text} ${x.symbol}`).join(', ') || 'nothing'}`);
+  const [tries, people, opened, badges] = await Promise.all([...['tries', 'people', 'opened'].map((f) => read(c.contract, CHALLENGE, f)), read(c.badge, BADGE, 'claimed')]);
+  console.log(`tries ${tries} · people ${people} · opened ${opened} · badges ${badges} · in the safe now: ${(await holds(c.safe)).map((x) => `${x.text} ${x.symbol}`).join(', ') || 'nothing'}`);
 }
 /** The wallet key by itself, tried against the real safe in dry runs. */
 async function walletAlone(safe, walletKey) {
@@ -307,6 +329,27 @@ async function rehearseTry() {
   if (tries !== 1n || opened || after !== before) stop('rehearsal: a try with the wallet key alone was not refused');
   console.log('OK    a try with the public wallet key was recorded and refused');
 }
+async function rehearseBadge() {
+  LOCAL || stop('this step is only for the rehearsal');
+  const { badge } = config().quantumChallenge, me = owner().address, other = privateKeyToAccount(generatePrivateKey()).address;
+  const refused = async (what, error, abi, functionName, args, account = me) => {
+    let why = 'it was allowed'; try { await pub.simulateContract({ address: badge, abi, functionName, args, account }); } catch (e) { why = reason(e); }
+    if (why !== error) stop(`rehearsal: ${what} should be refused with ${error}, but: ${why}`);
+  };
+  await refused('a badge without a try', 'NoRefusedTry', BADGE, 'claim', [], other);
+  await send(badge, BADGE, 'claim', []);
+  await refused('a second badge', 'AlreadyClaimed', BADGE, 'claim', []);
+  const [who, count, locked, uri] = await Promise.all([read(badge, BADGE, 'ownerOf', [1n]), read(badge, BADGE, 'balanceOf', [me]), read(badge, BOUND, 'locked', [1n]), read(badge, BADGE, 'tokenURI', [1n])]);
+  const open = (x, kind) => { const start = `data:${kind};base64,`; if (!x?.startsWith(start)) stop('rehearsal: the badge has no readable picture'); return Buffer.from(x.slice(start.length), 'base64').toString(); };
+  const card = JSON.parse(open(uri, 'application/json')), picture = open(card.image, 'image/svg+xml');
+  if (!same(who, me) || count !== 1n || !locked || !card.name.endsWith('#1') || !picture.startsWith('<svg') || !picture.includes('Try #1<')) stop('rehearsal: the badge is not right');
+  await refused('sending the badge', 'CannotBeMoved', BOUND, 'transferFrom', [me, other, 1n]);
+  await refused('sending the badge', 'CannotBeMoved', BOUND, 'safeTransferFrom', [me, other, 1n]);
+  await refused('sending the badge', 'CannotBeMoved', BOUND, 'safeTransferFrom', [me, other, 1n, '0x']);
+  await refused('approving the badge', 'CannotBeMoved', BOUND, 'approve', [other, 1n]);
+  await refused('approving the badge', 'CannotBeMoved', BOUND, 'setApprovalForAll', [other, true]);
+  console.log('OK    the refused try earned badge #1, its picture is readable, and it cannot be sent or approved');
+}
 async function rehearseRecover() {
   LOCAL || stop('this step is only for the rehearsal');
   const { safe } = config().quantumChallenge, b = await openFile(BACKUP), left = await openFile(EVERYDAY), q = quantumKey(), next = privateKeyToAccount(generatePrivateKey()).address, deadline = (await chainTime()) + 3600n;
@@ -326,13 +369,13 @@ async function ready() {
 function status() { // for the shell script: what already exists
   const address = (x) => (x ? getAddress(x) : '');
   const c = config(), p = fs.existsSync(PROGRESS) ? progress() : {};
-  console.log(`HAS_FACTORY=${address(c.quantumFactory)} HAS_KEYS=${p.walletKey ? 1 : ''} HAS_SAFE=${address(p.safe)} HAS_CHALLENGE=${address(p.contract)} IS_PUBLIC=${c.quantumChallenge ? 1 : ''}`);
+  console.log(`HAS_FACTORY=${address(c.quantumFactory)} HAS_KEYS=${p.walletKey ? 1 : ''} HAS_SAFE=${address(p.safe)} HAS_CHALLENGE=${address(p.contract)} HAS_BADGE=${address(p.badge)} IS_PUBLIC=${c.quantumChallenge ? 1 : ''}`);
 }
 
 const [name, a, b] = process.argv.slice(2);
 const steps = {
   ready, status, publish, 'check-challenge': checkChallenge, keys: makeKeys, safe: makeSafe, proof: () => proof(a && getAddress(a)), 'check-factory': () => checkFactory(getAddress(a)),
-  'save-factory': () => saveConfig({ quantumFactory: getAddress(a) }), 'note-challenge': () => noteChallenge(a, b),
-  'withdraw-plan': () => withdrawPlan(a), 'withdraw-send': () => withdrawSend(a), 'rehearse-try': rehearseTry, 'rehearse-recover': rehearseRecover
+  'save-factory': () => saveConfig({ quantumFactory: getAddress(a) }), 'note-challenge': () => noteChallenge(a, b), 'note-badge': () => noteBadge(a, b),
+  'withdraw-plan': () => withdrawPlan(a), 'withdraw-send': () => withdrawSend(a), 'rehearse-try': rehearseTry, 'rehearse-badge': rehearseBadge, 'rehearse-recover': rehearseRecover
 };
 try { await (steps[name] || (() => stop('use ./scripts/golive-quantum.sh')))(); } catch (e) { console.error(`\nSTOP: ${e instanceof Stop ? e.message : e.shortMessage || e.stack}`); process.exit(1); }

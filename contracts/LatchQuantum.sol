@@ -279,7 +279,7 @@ contract LatchQuantumChallenge {
     uint256 public opened;
     uint256 public people;
     mapping(address => uint256) public triesBy;
-    /// @notice The number of a person's first try that the safe refused; 0 if none. contracts/LatchQuantumBadge.sol uses it.
+    /// @notice The number of a person's first refused try that was signed with the safe's wallet key; 0 if none. contracts/LatchQuantumBadge.sol uses it.
     mapping(address => uint256) public firstRefused;
 
     event Tried(uint256 indexed number, address indexed by, bool opened, bytes4 reason);
@@ -311,7 +311,16 @@ contract LatchQuantumChallenge {
         }
         if (triesBy[msg.sender]++ == 0) people++;
         uint256 number = ++tries;
-        if (!ok && firstRefused[msg.sender] == 0) firstRefused[msg.sender] = number;
+        if (!ok && firstRefused[msg.sender] == 0 && calls.length != 0 && _hadKey(safe.actDigest(calls, deadline), walletSig)) {
+            firstRefused[msg.sender] = number;
+        }
         emit Tried(number, msg.sender, ok, reason);
+    }
+
+    /// @dev Whether the try was signed with the safe's wallet key. A refused act() changes nothing, so its digest still holds.
+    function _hadKey(bytes32 digest, bytes calldata sig) private view returns (bool) {
+        if (sig.length != 65) return false;
+        bytes32 signed = keccak256(abi.encodePacked("\x19Ethereum Signed Message:\n32", digest));
+        return ecrecover(signed, uint8(sig[64]), bytes32(sig[0:32]), bytes32(sig[32:64])) == safe.owner();
     }
 }

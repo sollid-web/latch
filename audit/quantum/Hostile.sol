@@ -235,5 +235,35 @@ contract Runner {
         }
     }
 
+    /// Runs a constructor; the address follows from this contract and the code.
+    function make(bytes memory code) external returns (address made) {
+        assembly ("memory-safe") {
+            made := create2(0, add(code, 32), mload(code), 0)
+        }
+        require(made != address(0), "not made");
+    }
+
+    function codeOf(bytes calldata code) external returns (bytes memory) {
+        return this.make(code).code;
+    }
+
     receive() external payable {}
+}
+
+/// Stands in for a challenge and its safe, so a badge can be given any number and any fingerprint.
+contract AnyNumber {
+    bytes32 public keyHash;
+    mapping(address => uint256) public firstRefused;
+
+    constructor(bytes32 keyHash_) {
+        keyHash = keyHash_;
+    }
+
+    function safe() external view returns (address) {
+        return address(this);
+    }
+
+    function give(address who, uint256 number) external {
+        firstRefused[who] = number;
+    }
 }

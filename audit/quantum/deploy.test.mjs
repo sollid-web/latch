@@ -11,7 +11,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createPublicClient, createTestClient, createWalletClient, erc20Abi, getAddress, http as over, parseAbi, parseEther, parseTransaction, recoverTransactionAddress, slice } from 'viem';
 import { generatePrivateKey, privateKeyToAccount } from 'viem/accounts';
-import { CHALLENGE, SAFE, SAFE_FACTORY, actDigest, openKey, quantumKey } from '../../web/quantum.js';
+import { BADGE, CHALLENGE, SAFE, SAFE_FACTORY, actDigest, openKey, quantumKey } from '../../web/quantum.js';
 import { ML, SLH, verifiers } from './verifier.mjs';
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '../..'), PORT = 8840, RELAY = 8841, COPY = 8842;
@@ -21,7 +21,7 @@ const which = (t) => execFileSync('sh', ['-c', `command -v ${t}`]).toString().tr
 const ownerKey = generatePrivateKey(), keeperKey = generatePrivateKey(), me = privateKeyToAccount(ownerKey), PASS = 'correct horse battery';
 
 // ---- the copy
-for (const f of ['scripts/golive-quantum.sh', 'scripts/quantum-challenge.mjs', 'contracts/LatchQuantum.sol', 'web/quantum.js', 'audit/quantum/verifier.mjs', 'foundry.toml', 'package.json', 'deployments/web-config.json', 'deployments/pairs.json']) {
+for (const f of ['scripts/golive-quantum.sh', 'scripts/quantum-challenge.mjs', 'contracts/LatchQuantum.sol', 'contracts/LatchQuantumBadge.sol', 'web/quantum.js', 'audit/quantum/verifier.mjs', 'foundry.toml', 'package.json', 'deployments/web-config.json', 'deployments/pairs.json']) {
   fs.mkdirSync(path.dirname(at(f)), { recursive: true }); fs.copyFileSync(path.join(root, f), at(f));
 }
 fs.symlinkSync(path.join(root, 'node_modules'), at('node_modules'));
@@ -90,7 +90,7 @@ const began = configText(), real = () => fs.readFileSync(path.join(root, 'deploy
 r = await golive('challenge'); ok('the challenge needs the factory first', r.code && r.out.includes('deploy the factory first'), tail(r));
 r = await golive('prize'); ok('an unknown command is refused', r.code && r.out.includes('say nothing, challenge or withdraw'), tail(r));
 r = await golive('', [], { REHEARSE_ONLY: '1' });
-ok('rehearsal: the dry run and the whole story on a copy pass', r.code === 0 && r.out.includes('REHEARSAL OK') && r.out.includes('recorded and refused') && r.out.includes('backup key and the everyday key replaced'), tail(r));
+ok('rehearsal: the dry run and the whole story on a copy pass', r.code === 0 && r.out.includes('REHEARSAL OK') && r.out.includes('recorded and refused') && r.out.includes('earned badge #1') && r.out.includes('backup key and the everyday key replaced'), tail(r));
 ok('rehearsal: sends nothing and saves nothing', (await sent()) === 0 && configText() === began && !fs.existsSync(at('challenge-keys')));
 r = await golive('', ['yes']);
 ok('anything but YES stops before the factory', r.code && r.out.includes('stopped by you') && (await sent()) === 0 && configText() === began, tail(r));
@@ -135,13 +135,19 @@ setProgress({ walletKey: p.walletKey, salt: p.salt, keyFrom: p.keyFrom }); // as
 r = await tool(['safe'], { QUANTUM_PASSWORD: PASS }); ok('resume: a safe already on chain is found, not made twice', r.code === 0 && r.out.includes('already on chain') && progress().safe === p.safe && progress().keyTx === created && (await sent()) === 2, tail(r));
 r = await golive('challenge', ['YES', 'no']);
 p = progress();
-ok('resume: the contract is deployed; stop before publishing', r.code && (await sent()) === 3 && !!p.contract && p.startBlock > 0 && !config().quantumChallenge, tail(r));
+ok('resume: the contract is deployed; stop before the badge', r.code && (await sent()) === 3 && !!p.contract && p.startBlock > 0 && !p.badge && !config().quantumChallenge, tail(r));
+const build = at('home/out'), forge = (...a) => execFileSync(which('forge'), ['build', ...a, '--out', build, '--cache-path', at('home/cache')], { cwd: dir, stdio: 'ignore' });
+forge('contracts/LatchQuantum.sol', 'contracts/LatchQuantumBadge.sol', '--optimize', '--optimizer-runs', '200', '--evm-version', 'cancun');
+r = await tool(['publish'], { ARTIFACTS: build }); ok('nothing is published before the badge exists', r.code && r.out.includes('the badge is not deployed yet') && !config().quantumChallenge, tail(r));
+r = await golive('challenge', ['YES', 'no']);
+p = progress();
+ok('resume: the badge is deployed for this challenge; stop before publishing', r.code && (await sent()) === 4 && !!p.badge && r.out.includes('badge: exactly the code in contracts/LatchQuantumBadge.sol') && same(await read(p.badge, BADGE, 'challenge'), p.contract) && !config().quantumChallenge, tail(r));
+r = await tool(['note-badge', p.contract, created], { ARTIFACTS: build }); ok('a contract that is not the badge is never saved as one', r.code && progress().badge === p.badge, tail(r));
 
 // ---- 3. a key that matters can never be published
 const before = configText(), poor = generatePrivateKey(), used = generatePrivateKey();
 await test.setBalance({ address: privateKeyToAccount(poor).address, value: 1n });
 await test.setNonce({ address: privateKeyToAccount(used).address, nonce: 1 });
-const build = at('home/out'); execFileSync(which('forge'), ['build', 'contracts/LatchQuantum.sol', '--optimize', '--optimizer-runs', '200', '--evm-version', 'cancun', '--out', build, '--cache-path', at('home/cache')], { cwd: dir, stdio: 'ignore' });
 const refuses = async (what, walletKey, words, more = {}) => {
   setProgress({ ...p, walletKey }); const x = await tool(['publish'], { ARTIFACTS: build, ...more });
   ok(`never published: ${what}`, x.code && x.out.includes(words) && configText() === before, tail(x));
@@ -162,12 +168,12 @@ r = await tool(['publish'], { ARTIFACTS: build, OWNER_PRIVATE_KEY: '' }); ok("no
 
 r = await golive('challenge', ['YES']);
 const c = config().quantumChallenge, wallet = privateKeyToAccount(p.walletKey);
-ok('YES publishes exactly the contract, the safe, the new wallet key, the block and the creation', r.code === 0 && JSON.stringify(c) === JSON.stringify({ contract: p.contract, safe: p.safe, walletKey: p.walletKey, startBlock: p.startBlock, keyTx: created }) && (await sent()) === 3, tail(r));
+ok('YES publishes exactly the contract, the safe, the new wallet key, the block, the creation and the badge', r.code === 0 && JSON.stringify(c) === JSON.stringify({ contract: p.contract, safe: p.safe, walletKey: p.walletKey, startBlock: p.startBlock, keyTx: created, badge: p.badge }) && (await sent()) === 4, tail(r));
 ok('the published key is the one the safe answers to, and no other key is in the settings', (await read(c.safe, SAFE, 'owner')) === wallet.address && ![ownerKey, keeperKey].some((k) => configText().toLowerCase().includes(k.slice(2))) && (configText().match(/0x[0-9a-f]{64}(?![0-9a-f])/gi) || []).length === 3);
 ok('the instructions name the safe and a small test first', r.out.includes(c.safe) && r.out.includes('very small test amount') && r.out.includes('Only then send the real prize'));
-ok('the source of the challenge is published too', published().includes(`${c.contract} contracts/LatchQuantum.sol:LatchQuantumChallenge`));
-r = await tool(['check-challenge'], { ARTIFACTS: build, OWNER_PRIVATE_KEY: '' }); ok('anyone can check the live challenge, without a key', r.code === 0 && r.out.includes('is the wallet the safe answers to') && r.out.includes('refused: opening the safe'), tail(r));
-r = await golive('challenge'); ok('a second challenge is refused', r.code && r.out.includes('already live') && (await sent()) === 3, tail(r));
+ok('the source of the challenge and the badge is published too', published().includes(`${c.contract} contracts/LatchQuantum.sol:LatchQuantumChallenge`) && published().includes(`${c.badge} contracts/LatchQuantumBadge.sol:LatchQuantumBadge`));
+r = await tool(['check-challenge'], { ARTIFACTS: build, OWNER_PRIVATE_KEY: '' }); ok('anyone can check the live challenge, without a key', r.code === 0 && r.out.includes('is the wallet the safe answers to') && r.out.includes('refused: opening the safe') && r.out.includes('the badge belongs to this challenge') && r.out.includes('badges 0'), tail(r));
+r = await golive('challenge'); ok('a second challenge is refused', r.code && r.out.includes('already live') && (await sent()) === 4, tail(r));
 
 // ---- 4. the prize
 r = await golive('withdraw', [PASS]); ok('an empty safe has nothing to take back', r.code && r.out.includes('is empty'), tail(r));
@@ -190,6 +196,8 @@ const calls = [{ to: thief.address, value: parseEther('1'), data: '0x' }], deadl
 const d = actDigest({ chainId: 196, safe: c.safe, nonce: await read(c.safe, SAFE, 'nonce'), deadline, calls });
 await mined(await tw.writeContract({ address: c.contract, abi: CHALLENGE, functionName: 'tryToOpen', args: [calls, deadline, theirs.pub, theirs.sign(d), await privateKeyToAccount(c.walletKey).signMessage({ message: { raw: d } })] }));
 ok('a stranger with the published key is refused, and counted', (await pub.getBalance({ address: c.safe })) === parseEther('1') && (await read(c.contract, CHALLENGE, 'tries')) === 1n && (await read(c.contract, CHALLENGE, 'opened')) === 0n);
+await mined(await tw.writeContract({ address: c.badge, abi: BADGE, functionName: 'claim' }));
+ok('the stranger gets the badge of that try', (await read(c.badge, BADGE, 'ownerOf', [1n])) === thief.address && (await read(c.badge, BADGE, 'claimed')) === 1n);
 
 fs.renameSync(at('challenge-keys'), at('home/kept')); fs.mkdirSync(at('challenge-keys')); fs.copyFileSync(at('home/kept/everyday-key.json'), at('challenge-keys/everyday-key.json')); // another computer: only the key file was kept
 const hadOkb = await pub.getBalance({ address: me.address });

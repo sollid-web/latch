@@ -1,30 +1,32 @@
 # Latch Quantum: internal review, 30 Dec 2026
 
-This describes the current contract, after the fixes from the first round and the change to `recover`.
+This describes the current contract, after the fixes from the first round and the change to `recover`. The challenge badge was added and reviewed on 31 Dec 2026.
 
 **This is an internal review by the project itself. It is not an outside audit, and nobody independent has checked these contracts.**
 
 ## Scope
 
-`contracts/LatchQuantum.sol`: `QuantumCheck`, `LatchQuantumSafe`, `LatchQuantumFactory`, `LatchQuantumChallenge`. Also how a safe works with the existing `LatchVault` and `LatchFactory2`, which were reviewed separately (`audit/v2/INDEPENDENT_REVIEW_V2.md`).
+`contracts/LatchQuantum.sol`: `QuantumCheck`, `LatchQuantumSafe`, `LatchQuantumFactory`, `LatchQuantumChallenge`. `contracts/LatchQuantumBadge.sol`. Also how a safe works with the existing `LatchVault` and `LatchFactory2`, which were reviewed separately (`audit/v2/INDEPENDENT_REVIEW_V2.md`).
 
 ## Method
 
 - Every line read by hand, looking for a way to break each claim.
-- `node audit/quantum/contracts.test.mjs`: 238 checks on a throwaway local chain, about 30 seconds. Hostile contracts are in `Hostile.sol`. The local chain has no post-quantum verifiers, so a stand-in answers yes only to signatures the real library accepted, plus some backup signatures the test vouches for to save time.
-- `node audit/quantum/live.test.mjs`: 122 checks against real X Layer through both public nodes, read-only. The real verifiers, USDT0, WOKB and live vault factory answer. Nothing is deployed or sent.
-- `QUANTUM_SOL=<file>` runs both suites on a changed copy of the contract.
-- All checks pass. The checks marked F-1 and F-2 failed on the first version and pass since the fixes.
+- `node audit/quantum/contracts.test.mjs`: 239 checks on a throwaway local chain, about 30 seconds. Hostile contracts are in `Hostile.sol`. The local chain has no post-quantum verifiers, so a stand-in answers yes only to signatures the real library accepted, plus some backup signatures the test vouches for to save time.
+- `node audit/quantum/badge.test.mjs`: 42 checks on the badge and the record behind it, about 10 seconds.
+- `node audit/quantum/live.test.mjs`: 130 checks against real X Layer through both public nodes, read-only. The real verifiers, USDT0, WOKB and live vault factory answer. Nothing is deployed or sent.
+- `QUANTUM_SOL=<file>` runs the suites on a changed copy of the contract, and `BADGE_SOL=<file>` does the same for the badge.
+- All checks pass. The checks marked F-1, F-2 and B-1 failed on the first version and pass since the fixes.
 
 ## Result
 
-No way was found to move money out of a safe, or to replace its keys, with fewer than two of its three keys. The first round found two bugs around the safe and one weak point in the design. All three are fixed, and no bug is open.
+No way was found to move money out of a safe, or to replace its keys, with fewer than two of its three keys. The first round found two bugs around the safe and one weak point in the design. The badge review found one more, B-1, about what a badge claims and not about money. All are fixed.
 
 | ID | Severity | Title | Status |
 |---|---|---|---|
 | F-1 | High | A stranger can put a safe they control into your list of safes | Fixed |
 | F-2 | Low | The challenge can record "the safe refused" for a try that had both valid signatures | Fixed |
 | D-1 | High (design) | The backup key alone was enough to take a safe over | Fixed |
+| B-1 | Low | A badge can be had without ever using the published key | Fixed |
 | N-1 | Note | Two keys on one device are lost or stolen together | People must be told |
 | N-2 to N-9 | Notes | Limits that the pages and the people using them should know | Accepted |
 
@@ -62,6 +64,12 @@ What was tried against the new `recover`, in both forms:
 - A wallet thief racing the owner's recovery. The thief cannot use up the turn or change the new keys. The most they can do with the owner's backup signature is complete the owner's own recovery.
 - Smart accounts as the wallet, wallets turned into code that says yes to everything, odd answers from each verifier, and every step of gas from 30,000 to 400,000: recovered whole or not at all.
 
+### B-1 (Low, fixed): a badge could be had without ever using the published key
+
+The badge says "This wallet had the published key of a safe on X Layer and tried to open it". The challenge gave a refused number to any refused try, also one with no calls, no signatures or junk signatures. The safe checks the quantum signature before the wallet's, so its refusal says nothing about the wallet key. No money is at risk, but the badge would have said something untrue.
+
+Fixed in `LatchQuantumChallenge`: only a try that asks for something and is signed with the safe's wallet key gets the number. A refused `act` changes nothing, so its digest is still the one that was signed. Tries and people are counted as before.
+
 ### Notes
 
 - **N-1. Two keys on one device are lost or stolen together.** With the wallet and the everyday key file on one laptop, a thief who can open both can take the money, and losing the laptop without copies is final, as the backup key alone no longer helps. The page should say to keep a copy of the everyday key file away from that device, and apart from the backup.
@@ -83,6 +91,7 @@ What was tried against the new `recover`, in both forms:
 - **Calls back in.** The same instruction, `replaceKeys` and `start` are refused from inside `act`. The owner's next instruction or a recovery, if already signed, can run inside the one before it; each runs once. After `replaceKeys` in a batch, the rest of that batch still finishes, as signed.
 - **Creation.** Addresses match CREATE2 and the proxy code matches ERC-1167. A safe cannot be made twice or started twice, and neither the template nor a look-alike proxy can be taken over. OKB sent before creation is kept.
 - **Vaults.** On Uniswap's official V3 code: the safe creates a vault, adds money, receives what the bot buys, changes rules, pauses, withdraws, accepts an existing vault in two steps and hands one on after a recovery. The old wallet can do nothing to a vault the safe owns. Creation was also run on the live factory.
+- **Badge.** Only the wallet with a refused number can claim it, once, and only that number. An opened try, an undone try and a try with too little gas give none. With tries made from inside a try, numbers follow the order in which the tries end, nobody is counted twice, and an undone outer try undoes the inner one. Nobody can move or approve a badge, and claiming changes nothing in the challenge, the safe or the prize. Interface ids and unowned numbers follow ERC-165, ERC-721 and ERC-5192. Text and picture are valid for numbers of 1 to 78 digits, for every base64 ending and for fingerprints of all zeros and all ones. Reading a badge takes about 7.3 million gas, and both public nodes return it in an ordinary read. A badge cannot be made for an address with no contract, for the safe itself, or for a challenge whose safe does not exist. Anyone can make a look-alike badge contract, so pages should use the one published address.
 - **Size.** 100,000 bytes of data, a megabyte returned and 60 payments in one instruction work.
 
 ## Not covered

@@ -1,14 +1,15 @@
 // Latch Quantum: the challenge page (#/challenge). app.js draws view() inside <main>, calls enter() when the page opens, and passes
 // clicks on [data-a="challenge:…"] to act(name, element). Everything else stays in this file.
 // The wallet key shown here is published on purpose. Nothing on this page ever sends anything to that wallet.
-import { encodeFunctionData, formatUnits, getAddress, isAddress, keccak256, parseAbi, parseAbiItem, parseEventLogs, recoverMessageAddress, toFunctionSelector } from 'viem';
+import { encodeFunctionData, formatUnits, getAddress, isAddress, keccak256, parseAbi, parseAbiItem, parseEventLogs, recoverMessageAddress, stringToBytes, toFunctionSelector } from 'viem';
 import { generatePrivateKey, privateKeyToAccount } from 'viem/accounts';
-import { C, ERC20, S, ZERO, connect, declined, esc, link, pub, send, short } from './core.js';
-import { CHALLENGE, SAFE, SAFE_FACTORY, actDigest, quantumKey } from './quantum.js';
+import { C, ERC20, S, ZERO, connect, declined, esc, isMobile, link, pub, send, short } from './core.js';
+import { BADGE, CHALLENGE, SAFE, SAFE_FACTORY, actDigest, quantumKey } from './quantum.js';
 
 const Q = C.quantumChallenge || null;
 const WALLET = Q && privateKeyToAccount(Q.walletKey);
 const PRIZE = Q && getAddress(Q.prizeToken || C.usdt);
+const BADGES = Q && isAddress(Q.badge || '') ? getAddress(Q.badge) : null; // no badge contract: the page says nothing about badges
 const MORE = parseAbi(['function factory() view returns (address)', 'function symbol() view returns (string)', 'function decimals() view returns (uint8)']);
 const TRIED = parseAbiItem('event Tried(uint256 indexed number, address indexed by, bool opened, bytes4 reason)');
 const CREATED = SAFE_FACTORY.find((x) => x.name === 'SafeCreated');
@@ -17,7 +18,7 @@ const same = (a, b) => String(a).toLowerCase() === String(b).toLowerCase();
 
 /* what this page knows: d is the last good reading of the chain, r the free check, sent the recorded try */
 const X = { d: null, down: false, reading: false, mode: 'own', to: '', toErr: '', r: null, busy: '', err: '', sent: null, wants: false, normalFee: false,
-  key: null, keyState: '', rows: new Map(), want: PAGE, rowsState: '', copied: false, since: 0, account: null, late: false };
+  key: null, keyState: '', rows: new Map(), want: PAGE, rowsState: '', copied: false, badge: null, badgeErr: '', since: 0, account: null, late: false };
 
 /* ---------------------------------------------------------------- reading the chain */
 const read = (address, abi, functionName, args = [], more = {}) => pub.readContract({ address, abi, functionName, args, ...more });
@@ -48,8 +49,9 @@ async function readAll() {
     X.down = false;
   } catch { X.down = true; }
   X.reading = false;
+  if (X.account !== S.account) return readAll(); // another wallet was connected meanwhile
   draw();
-  if (!X.down) loadRows();
+  if (!X.down) { loadRows(); readBadge(); }
 }
 
 /* Recent tries. The public X Layer nodes give event logs for 100 blocks at a time, so instead of scanning, ask the contract
@@ -99,6 +101,78 @@ async function realKey(keyHash) {
     for (const l of logs) { const k = await find(l.transactionHash); if (k) return (X.key = k); }
   }
   return null;
+}
+
+/* ---------------------------------------------------------------- the badge */
+let genuine = null; // whether the badge contract belongs to this challenge; null: not known yet
+const data64 = (svg) => 'data:image/svg+xml;base64,' + btoa(Array.from(stringToBytes(svg), (b) => String.fromCharCode(b)).join(''));
+/** The badge of the connected wallet: { who, number: of its first refused try signed with the published key, or 0, owned, src: the picture, once owned }. */
+const badge = () => (genuine && X.badge && same(X.badge.who, S.account) ? X.badge : null);
+async function readBadge() {
+  if (!BADGES) return;
+  const who = S.account;
+  try {
+    if (genuine === null) { genuine = same(await read(BADGES, BADGE, 'challenge'), Q.contract); draw(); }
+    if (!genuine || !who) return;
+    // a badge can never move and a first refusal never changes, so a node that lags behind cannot take back what is known
+    if (!X.badge || !same(X.badge.who, who)) X.badge = { who, number: 0n, owned: false, src: '' };
+    const b = X.badge;
+    if (!b.number) b.number = await read(Q.contract, CHALLENGE, 'firstRefused', [who]);
+    if (b.number && !b.owned) b.owned = (await read(BADGES, BADGE, 'balanceOf', [who])) === 1n;
+    if (b.owned && !b.src) {
+      const svg = await read(BADGES, BADGE, 'image', [b.number]);
+      if (svg.startsWith('<svg ') && svg.length < 100_000) b.src = data64(svg);
+    }
+  } catch { /* asked again with the next reading */ }
+  draw();
+}
+/** What contracts/LatchQuantumBadge.sol draws, for showing a badge before it exists. Without a wallet no square is red. */
+function sketch(keyHash, who, number) {
+  const own = BigInt(keyHash), seed = who && keccak256(who), red = who ? (own ^ BigInt(seed)) & BigInt(keccak256(seed)) : 0n, d = { on: '', off: '', diff: '' };
+  for (let i = 0; i < 256; i++) { const bit = 255n - BigInt(i); d[(red >> bit) & 1n ? 'diff' : (own >> bit) & 1n ? 'on' : 'off'] += `M${(i % 16) * 10 + 1} ${(i >> 4) * 10 + 1}h8v8h-8z`; }
+  return data64('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 600" font-family="IBM Plex Sans,Segoe UI,Arial,sans-serif">'
+    + '<rect width="600" height="600" fill="#0c1714"/><rect x="14" y="14" width="572" height="572" rx="18" fill="none" stroke="#e3b04b" stroke-width="2"/>'
+    + '<text x="44" y="76" fill="#e9f1ec" font-size="33" font-weight="700">I had the key.</text>'
+    + '<text x="44" y="116" fill="#e3b04b" font-size="33" font-weight="700">The safe still said no.</text>'
+    + `<svg x="124" y="146" width="352" height="352" viewBox="0 0 160 160"><path fill="#e3b04b" d="${d.on}"/><path fill="#1d332d" d="${d.off}"/><path fill="#ff7a66" d="${d.diff}"/></svg>`
+    + `<text x="44" y="551" fill="#e9f1ec" font-size="30" font-weight="700">Try #${number || '?'}</text><text x="556" y="551" text-anchor="end" fill="#93a89f" font-size="19">Latch Quantum on X Layer</text></svg>`);
+}
+const PUBLISHED = 'You are connected with the published wallet. Anything sent there to pay for a transaction can be taken by anyone. Connect your own wallet instead.';
+async function claim() {
+  const b = badge();
+  if (X.busy || S.busy || !b?.number || b.owned) return;
+  X.badgeErr = '';
+  if (same(S.account, WALLET.address)) { X.badgeErr = PUBLISHED; return draw(true); }
+  X.busy = 'claim'; draw(true);
+  try {
+    const got = await send('Your badge', { address: BADGES, abi: BADGE, functionName: 'claim' }, { normalFee: X.normalFee });
+    const mine = got && parseEventLogs({ abi: BADGE, eventName: 'Transfer', logs: got.logs }).find((l) => same(l.address, BADGES) && same(l.args.to, b.who));
+    if (mine) { b.number = mine.args.tokenId; b.owned = true; b.hash = got.transactionHash; X.normalFee = false; }
+    else if (!got && errorOf(S.sendErr) !== 'AlreadyClaimed') { // already claimed: the reading below shows it
+      X.badgeErr = S.error || 'Your badge was not claimed.';
+      if (S.sendErr && !declined(S.sendErr)) X.normalFee = true;
+    }
+    S.error = '';
+  } catch (e) { X.badgeErr = said(e); }
+  X.busy = ''; draw(true);
+  await readBadge();
+}
+/** The badge as a 1200 × 1200 PNG: to the share sheet on a phone (wallet browsers cannot download), else as a download. */
+async function savePicture() {
+  const b = badge(); if (!b?.src) return;
+  X.badgeErr = '';
+  try {
+    // Firefox only draws an SVG on a canvas when it says how large it is
+    const img = new Image(), svg = atob(b.src.split(',')[1]);
+    img.src = 'data:image/svg+xml;base64,' + btoa(/^<svg [^>]*\bwidth=/.test(svg) ? svg : svg.replace('<svg ', '<svg width="1200" height="1200" '));
+    await img.decode();
+    const canvas = Object.assign(document.createElement('canvas'), { width: 1200, height: 1200 }); canvas.getContext('2d').drawImage(img, 0, 0, 1200, 1200);
+    const png = await new Promise((ok, no) => canvas.toBlob((x) => (x ? ok(x) : no(new Error('empty'))), 'image/png')), name = `latch-quantum-try-${b.number}.png`;
+    const file = new File([png], name, { type: 'image/png' });
+    if (isMobile() && navigator.canShare?.({ files: [file] })) { try { return await navigator.share({ files: [file] }); } catch (e) { if (e?.name === 'AbortError') return; } }
+    const url = URL.createObjectURL(png), a = Object.assign(document.createElement('a'), { href: url, download: name });
+    document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 60_000);
+  } catch { X.badgeErr = 'The picture could not be saved here. Take a screenshot of it instead.'; draw(true); }
 }
 
 /* ---------------------------------------------------------------- one try */
@@ -162,7 +236,7 @@ async function record() {
   X.toErr = ''; X.err = '';
   if (!S.account) { X.wants = true; await connect(); if (!S.account) return; }
   X.wants = false;
-  if (same(S.account, WALLET.address)) { X.err = 'You are connected with the published wallet. Anything sent there to pay for a try can be taken by anyone. Connect your own wallet instead.'; return draw(true); }
+  if (same(S.account, WALLET.address)) { X.err = PUBLISHED; return draw(true); }
   try { recipient(); } catch (e) { X.toErr = e.message; draw(true); return document.getElementById('qc-to')?.focus(); }
   X.busy = 'send'; X.r = null; X.sent = null; draw(true);
   try {
@@ -178,6 +252,8 @@ async function record() {
       X.sent = { number: l.args.number, opened: l.args.opened, reason: l.args.reason, hash: got.transactionHash, asked: t.asked, empty: t.empty };
       X.normalFee = false;
       addRow(l, Math.floor(Date.now() / 1000));
+      // the contract alone decides whether this try earns a badge; asked at the try's own block, because another node may lag behind
+      const b = badge(); if (b && !b.number) b.number = await read(Q.contract, CHALLENGE, 'firstRefused', [b.who], { blockNumber: got.blockNumber }).catch(() => 0n);
     }
   } catch (e) { X.err = said(e); }
   X.busy = ''; draw(true);
@@ -274,7 +350,28 @@ function tryPanel() {
         <p>Your wallet pays a tiny network cost. Your try gets a number and stays on record for good, with your address.${X.d?.mine && same(X.d.mine.who, S.account) && X.d.mine.n > 0n ? ` You have tried ${times(X.d.mine.n)}.` : ''}</p></div></div>
     ${X.wants && S.account ? '<p class="note" role="status">Wallet connected. Press “Put my try on the blockchain” again to send it.</p>' : ''}
     ${X.err ? `<p class="err" role="alert">${esc(X.err)}${X.normalFee ? ' Press the button again to send it as a normal paid transaction.' : ''}</p>` : ''}
-    <div id="qc-result">${sentCard()}${checkCard()}</div></section>`;
+    <div id="qc-result">${sentCard()}${checkCard()}</div>${badgeCard()}</section>`;
+}
+const shareLink = (text) => esc('https://x.com/intent/post?text=' + encodeURIComponent(text));
+/** What a try can earn, the badge waiting to be claimed, or the badge itself. */
+function badgeCard() {
+  if (!genuine || !X.d) return '';
+  const b = badge(), n = b?.number ? String(b.number) : '', off = X.busy || S.busy ? 'aria-disabled="true"' : '';
+  const picture = (src, alt) => `<img class="qc-pic" src="${esc(src)}" width="600" height="600" alt="${esc(alt)}">`, err = X.badgeErr ? `<p class="err" role="alert">${esc(X.badgeErr)}${X.normalFee ? ' Press the button again to send it as a normal paid transaction.' : ''}</p>` : '';
+  if (b?.owned) {
+    const text = `I had the private key to this wallet. The safe still said no.\n\nTry #${n} in the Latch Quantum challenge on X Layer.\n\nYour turn: ${SHARE}`;
+    return `<div class="qc-badge own" id="qc-badge">${b.src ? picture(b.src, `Your badge: I had the key. The safe still said no. Try number ${n}.`) : '<div class="qc-pic none" role="status">Reading the picture from the chain…</div>'}
+      <div><h3>Your badge, try #${n}</h3><p>The badge contract on X Layer draws this picture. The red squares come from your wallet address, and the badge stays with that wallet for good.</p>
+        <div class="cta-row"><a class="btn primary" id="qc-badge-share" href="${shareLink(text)}" target="_blank" rel="noopener">Share on X</a>${b.src ? '<button class="btn quiet" id="qc-badge-save" data-a="challenge:save">Save the picture</button>' : ''}</div>
+        <p class="qc-fine">${(b.hash && txLink(b.hash, 'See it on OKLink')) || link(BADGES, 'address', 'See the badge contract on OKLink')}</p>${err}</div></div>`;
+  }
+  const waiting = X.busy === 'claim' ? (S.txs[0]?.label === 'Your badge' && S.txs[0].state === 'sent' ? 'Waiting for X Layer…' : 'Confirm in your wallet…') : 'Get your badge';
+  if (n) return `<div class="qc-badge own" id="qc-badge">${picture(sketch(X.d.keyHash, b.who, n), `How your badge will look, with try number ${n}`)}
+      <div><h3>You earned a badge</h3><p>The safe refused you, and try #${n} is on record. Your badge carries that number, with red squares drawn from your wallet address. It is free apart from the tiny network cost, and it can never be moved or sold.</p>
+        <div class="cta-row"><button class="btn primary lg" id="qc-claim" data-a="challenge:claim" ${off}>${waiting}</button></div>${err}</div></div>`;
+  if (!same(X.d.owner, WALLET.address)) return ''; // the published key no longer signs for the safe, so a try earns nothing
+  return `<div class="qc-badge" id="qc-badge">${picture(sketch(X.d.keyHash, S.account), 'How a badge looks. The number is yours once you try.')}
+      <div><h3>Try with the key and get a badge</h3><p>Put a try on the blockchain, signed with the published key as this page does. When the safe refuses it, you can claim a badge with its number, one per wallet. It is free apart from the tiny network cost, and it can never be moved or sold.</p></div></div>`;
 }
 const stepRow = (state, title, text, more = '') => `<li class="${state}"><div><b>${title}</b><p>${text}</p></div>${more}</li>`;
 function checkCard() {
@@ -313,7 +410,7 @@ function sentCard() {
   return `<div class="qc-out ${s.opened ? 'yes' : 'no'}" role="status"><p class="qc-word">${s.opened ? 'It opened' : 'Refused'}</p>
     <p class="qc-num">You are try number <b class="num">${count(s.number)}</b></p>
     <p>${s.opened ? `Both signatures were right and the safe paid out ${esc(s.asked)}.` : esc(reasonText(s.reason)) + '. The money did not move.'} It is on record: ${txLink(s.hash, 'see your transaction')}.</p>
-    <div class="cta-row"><a class="btn primary" id="qc-share" href="${esc('https://x.com/intent/post?text=' + encodeURIComponent(text))}" target="_blank" rel="noopener">Share on X</a></div></div>`;
+    <div class="cta-row"><a class="btn ${badge()?.number && !badge().owned ? 'quiet' : 'primary'}" id="qc-share" href="${shareLink(text)}" target="_blank" rel="noopener">Share on X</a></div></div>`;
 }
 function onRecord() {
   const d = X.d, cell = (n, one, many) => `<div><dd class="num">${d ? count(n) : '–'}</dd><dt>${d && n === 1n ? one : many}</dt></div>`;
@@ -342,8 +439,9 @@ const devs = () => `<section class="wrap block"><details data-k="qc:dev" ${S.ope
   bytes quantumSig,  // 3309 bytes
   bytes walletSig    // 65 bytes
 )</code></pre>
+    <p>The quantum keys on this page are made and used with <a href="https://github.com/okx/xlayer-sdk" target="_blank" rel="noopener">X Layer’s official SDK</a>, <code>xlayer-pqc</code>. You can use it too.</p>
     <p>You can also call <code>act</code> on the safe directly, with the same five values. That is not counted here.</p>
-    <ul class="qc-links"><li>Challenge contract ${link(Q.contract, 'address', Q.contract)}</li><li>Safe ${link(Q.safe, 'address', Q.safe)}</li><li><a href="${esc(C.repo)}/blob/main/contracts/LatchQuantum.sol" target="_blank" rel="noopener">Source code</a></li></ul></div></details></section>`;
+    <ul class="qc-links"><li>Challenge contract ${link(Q.contract, 'address', Q.contract)}</li><li>Safe ${link(Q.safe, 'address', Q.safe)}</li>${genuine ? `<li>Badge ${link(BADGES, 'address', BADGES)}</li>` : ''}<li><a href="${esc(C.repo)}/blob/main/contracts/LatchQuantum.sol" target="_blank" rel="noopener">Source code</a></li></ul></div></details></section>`;
 
 const CSS = `<style>
 .qc-hero{padding-top:52px;padding-bottom:20px}
@@ -388,6 +486,10 @@ const CSS = `<style>
 .qc-steps .ok::before{left:5px;top:21px;width:7px;height:12px;border:solid var(--pass);border-width:0 2.5px 2.5px 0;transform:rotate(45deg)}
 .qc-steps .no::before,.qc-steps .no::after{left:0;top:27px;width:16px;height:2.5px;background:var(--deny);transform:rotate(45deg)}.qc-steps .no::after{transform:rotate(-45deg)}
 .qc-two{display:flex;gap:16px;flex:none}.qc-two .qc-print{width:112px}.qc-two figcaption{font-size:.82rem;color:var(--muted);margin-top:6px}
+.qc-badge{display:grid;grid-template-columns:132px minmax(0,1fr);gap:24px;align-items:center;margin-top:28px}
+.qc-badge.own{grid-template-columns:minmax(0,340px) minmax(0,1fr);gap:36px}
+.qc-pic{display:block;width:100%;height:auto;aspect-ratio:1;border-radius:3%}.qc-pic.none{display:grid;place-items:center;padding:20px;text-align:center;background:var(--mask-2);color:var(--muted)}
+.qc-badge p{color:#c9d8d1;margin-top:6px}.qc-badge.own h3{font-size:1.6rem;letter-spacing:-.015em}.qc-badge.own p{margin-top:10px}.qc-badge .cta-row{margin-top:20px}.qc-badge .qc-fine{font-size:.92rem;margin-top:16px}.qc-badge .err{color:#ffc2b3}
 .qc-counts{display:flex;flex-wrap:wrap;gap:10px 44px;margin-bottom:20px}.qc-counts div{display:flex;align-items:baseline;gap:10px}.qc-counts dd{font-size:2rem;font-weight:600;letter-spacing:-.02em}.qc-counts dt{color:var(--muted)}
 .qc-feed>li{grid-template-columns:3.2em 1fr auto}.qc-no{color:var(--gold-hi);font-weight:600}.qc-more{margin-top:14px}
 .qc-why{gap:16px}.qc-why b{color:var(--paper)}
@@ -399,6 +501,7 @@ const CSS = `<style>
   .qc-ask>div:first-child{order:0}.qc-pot{padding-left:16px}
   .qc-door,.qc-ways{grid-template-columns:1fr}.qc-ways{gap:20px}.qc-ways .btn{padding:0 12px}.qc .modes{grid-template-columns:1fr}
   .qc-lock{padding:18px}.qc-lock.shut{flex-direction:column;gap:18px}.qc-lock .qc-print{width:100%;max-width:220px}
+  .qc-badge{grid-template-columns:104px minmax(0,1fr);gap:16px;align-items:start}.qc-badge.own{grid-template-columns:1fr;gap:20px}.qc-badge.own .btn{width:100%}
   .qc-out{padding:18px 16px}.qc-steps li{flex-direction:column;gap:14px;padding-left:30px}
   .qc-feed>li{grid-template-columns:2.6em 1fr}.qc-counts{gap:4px 28px}
 }
@@ -454,6 +557,8 @@ export async function act(name, el) {
   if (name === 'again') { X.reading || (X.down = false); draw(); return readAll(); }
   if (name === 'more') { X.want += PAGE; return loadRows(); }
   if (name === 'mode') { if (X.busy) return; X.mode = el.dataset.m === 'forged' ? 'forged' : 'own'; X.r = null; X.err = ''; return draw(true); }
+  if (name === 'claim') return claim();
+  if (name === 'save') return savePicture();
   if (name === 'copy') {
     try { await navigator.clipboard.writeText(Q.walletKey); X.copied = true; setTimeout(() => { X.copied = false; draw(); }, 2500); } catch { window.prompt('Copy the key:', Q.walletKey); }
     return draw(true);

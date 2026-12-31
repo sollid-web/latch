@@ -2,14 +2,14 @@
 # Latch Quantum on X Layer MAINNET, in three commands. Each checks and rehearses first and asks before every transaction.
 #
 #   ./scripts/golive-quantum.sh              1. the factory that makes quantum safes
-#   ./scripts/golive-quantum.sh challenge    2. the public challenge: its keys, its safe and the contract that counts tries
+#   ./scripts/golive-quantum.sh challenge    2. the public challenge: its keys, its safe, the contract that counts tries and the badge
 #   ./scripts/golive-quantum.sh withdraw     3. take the prize back to your own wallet, whenever you want
 #
 # Needs OWNER_PRIVATE_KEY in keeper/.env (never committed), and `npm install` done once in this folder.
 #
 # 1. Dry run against X Layer's real post-quantum verifiers (reads only): create, use and recover a safe; forgeries refused.
-# 2. Rehearsal on a local copy of mainnet (free): deploys, makes a challenge, tries it with the public wallet key, withdraws,
-#    recovers. A copy has no post-quantum verifiers, so there a stand-in gives the cryptography library's answer.
+# 2. Rehearsal on a local copy of mainnet (free): deploys, makes a challenge, tries it with the public wallet key, claims the
+#    badge, withdraws, recovers. A copy has no post-quantum verifiers, so there a stand-in gives the cryptography library's answer.
 # 3. Type YES before each real transaction. What is deployed is compared with the source, byte for byte, before it is saved.
 # 4. Saves the addresses in deployments/web-config.json and publishes the source (Sourcify + OKLink).
 #
@@ -25,7 +25,7 @@ if [ -f keeper/.env ]; then set -a; . ./keeper/.env; set +a; fi
 MODE="${1:-factory}"
 export RPC="${RPC:-https://rpc.xlayer.tech}"
 FORK_PORT="${FORK_PORT:-8659}"; FORK="http://127.0.0.1:$FORK_PORT"
-SRC=contracts/LatchQuantum.sol; KEYS="challenge-keys"
+SRC=contracts/LatchQuantum.sol; BADGE_SRC=contracts/LatchQuantumBadge.sol; KEYS="challenge-keys"
 BUILD=(--optimize --optimizer-runs 200 --evm-version cancun)
 unset WEB_CONFIG KEYS_DIR LOCAL_COPY QUANTUM_PASSWORD
 step(){ printf '\n== %s\n' "$*"; }
@@ -68,10 +68,11 @@ else
   [ -z "$IS_PUBLIC" ] || fail "the challenge is already live (deployments/web-config.json). To take the prize back: ./scripts/golive-quantum.sh withdraw"
 fi
 
+src(){ [ "$1" = LatchQuantumBadge ] && echo "$BADGE_SRC" || echo "$SRC"; } # the file a contract is in
 deploy(){ # deploy <rpc> <contract> [constructor args...]  → prints the address; the transaction goes to $TMP/tx
   local r="$1" c="$2" out; shift 2
   local args=(); [ $# = 0 ] || args=(--constructor-args "$@")
-  out=$(forge create "$SRC:$c" "${BUILD[@]}" --rpc-url "$r" --chain 196 --private-key "$OWNER_PRIVATE_KEY" --broadcast ${args[@]+"${args[@]}"} 2>&1 </dev/null) || { echo "$out" >&2; return 1; }
+  out=$(forge create "$(src "$c"):$c" "${BUILD[@]}" --rpc-url "$r" --chain 196 --private-key "$OWNER_PRIVATE_KEY" --broadcast ${args[@]+"${args[@]}"} 2>&1 </dev/null) || { echo "$out" >&2; return 1; }
   [ "$r" = "$FORK" ] || echo "$out" | grep -E "Transaction hash" >&2 || true
   echo "$out" | awk '/Transaction hash/{print $3}' > "$TMP/tx"
   echo "$out" | awk '/Deployed to/{print $3}'
@@ -82,14 +83,14 @@ publish_source(){ # publish_source <address> <contract> [abi-encoded constructor
     extra=(--verifier sourcify); [ "$v" = sourcify ] || extra=(--verifier oklink --verifier-url "https://www.oklink.com/api/v5/explorer/contract/verify-source-code-plugin/XLAYER")
     [ "$v" = sourcify ] || [ -z "${OKLINK_API_KEY:-}" ] || extra+=(--verifier-api-key "$OKLINK_API_KEY")
     echo "-- $2 → $v"
-    forge verify-contract "$1" "$SRC:$2" --chain 196 --compiler-version 0.8.24 --optimizer-runs 200 --evm-version cancun \
+    forge verify-contract "$1" "$(src "$2"):$2" --chain 196 --compiler-version 0.8.24 --optimizer-runs 200 --evm-version cancun \
       ${args[@]+"${args[@]}"} --rpc-url "$RPC" "${extra[@]}" --watch 2>&1 </dev/null | tail -n 4 || true
   done
 }
 
 step "1. Checking against X Layer's real verifiers (reads only)"
 tool ready || exit 1
-forge build "$SRC" "${BUILD[@]}" --out "$TMP/out" --cache-path "$TMP/cache" >"$TMP/build.log" 2>&1 </dev/null || { cat "$TMP/build.log" >&2; fail "the contracts did not build; nothing was sent"; }
+forge build "$SRC" "$BADGE_SRC" "${BUILD[@]}" --out "$TMP/out" --cache-path "$TMP/cache" >"$TMP/build.log" 2>&1 </dev/null || { cat "$TMP/build.log" >&2; fail "the contracts did not build; nothing was sent"; }
 export ARTIFACTS="$TMP/out"
 echo "Making throwaway keys and signatures: about half a minute…"
 if [ "$MODE" = challenge ]; then tool check-factory "$HAS_FACTORY" || exit 1; tool proof "$HAS_FACTORY" || exit 1; else tool proof || exit 1; fi
@@ -111,13 +112,15 @@ if [ -z "${NEW_FACTORY:-}" ]; then
   copy keys >/dev/null; copy safe
   S=$(RPC="$FORK" WEB_CONFIG="$TMP/web-config.json" KEYS_DIR="$TMP/keys" tool status | sed -n 's/.*HAS_SAFE=\(0x[0-9a-fA-F]*\).*/\1/p')
   C=$(deploy "$FORK" LatchQuantumChallenge "$S") && [ -n "$C" ] || fail "rehearsal: challenge deployment failed"
-  copy note-challenge "$C" "$(cat "$TMP/tx")"; copy publish
+  copy note-challenge "$C" "$(cat "$TMP/tx")"
+  B=$(deploy "$FORK" LatchQuantumBadge "$C") && [ -n "$B" ] || fail "rehearsal: badge deployment failed"
+  copy note-badge "$B" "$(cat "$TMP/tx")"; copy publish
   cast send "$S" --value 1ether --private-key "$OWNER_PRIVATE_KEY" --rpc-url "$FORK" >/dev/null </dev/null || fail "rehearsal: the safe did not accept OKB"
-  copy rehearse-try; copy withdraw-plan "$TMP/rehearsal.json"; copy withdraw-send "$TMP/rehearsal.json"
+  copy rehearse-try; copy rehearse-badge; copy withdraw-plan "$TMP/rehearsal.json"; copy withdraw-send "$TMP/rehearsal.json"
   [ "$(cast balance "$S" --rpc-url "$FORK")" = 0 ] || fail "rehearsal: the prize did not leave the safe"
   copy rehearse-recover
   kill "$APID" 2>/dev/null || true; APID=""
-  echo "REHEARSAL OK: safe made, prize added, a try with the public wallet key refused, prize withdrawn with both keys, wallet replaced with the backup and everyday keys"
+  echo "REHEARSAL OK: safe made, prize added, a try with the public wallet key refused, its badge claimed, prize withdrawn with both keys, wallet replaced with the backup and everyday keys"
 fi
 [ "${REHEARSE_ONLY:-}" != 1 ] || exit 0
 
@@ -159,11 +162,18 @@ if [ -z "$HAS_CHALLENGE" ]; then
   echo "challenge: $HAS_CHALLENGE"
   tool note-challenge "$HAS_CHALLENGE" "$(cat "$TMP/tx")" || fail "run the same command again: ./scripts/golive-quantum.sh challenge"
 fi
+if [ -z "$HAS_BADGE" ]; then
+  yes_or_stop "Next: deploy the badge for people whose try was refused, for challenge $HAS_CHALLENGE (gas only)."
+  HAS_BADGE=$(deploy "$RPC" LatchQuantumBadge "$HAS_CHALLENGE") && [ -n "$HAS_BADGE" ] || fail "deployment failed; run the same command again: ./scripts/golive-quantum.sh challenge"
+  echo "badge: $HAS_BADGE"
+  tool note-badge "$HAS_BADGE" "$(cat "$TMP/tx")" || fail "the badge is not saved. Run the same command again: ./scripts/golive-quantum.sh challenge"
+fi
 
 step "4. Making the wallet key public"
 yes_or_stop "Next: check everything once more, then write the challenge into the website's settings. This makes the key of its new, empty wallet public when you deploy the site."
 tool publish || fail "nothing was published. Run the same command again: ./scripts/golive-quantum.sh challenge"
 publish_source "$HAS_CHALLENGE" LatchQuantumChallenge "$(cast abi-encode 'c(address)' "$HAS_SAFE")"
+publish_source "$HAS_BADGE" LatchQuantumBadge "$(cast abi-encode 'c(address)' "$HAS_CHALLENGE")"
 cat <<TEXT
 
 DONE: the challenge is on chain. The prize goes to this safe, on X Layer:

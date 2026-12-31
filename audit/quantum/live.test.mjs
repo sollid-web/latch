@@ -6,18 +6,18 @@ import { createRequire } from 'node:module';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { concat, createPublicClient, decodeAbiParameters, decodeErrorResult, encodeAbiParameters, encodeFunctionData, getAddress, getContractAddress, http, keccak256, pad, parseAbi, parseUnits, toHex } from 'viem';
+import { concat, createPublicClient, decodeAbiParameters, decodeErrorResult, decodeFunctionResult, encodeAbiParameters, encodeFunctionData, getAddress, getContractAddress, http, keccak256, pad, parseAbi, parseUnits, toHex } from 'viem';
 import { generatePrivateKey, privateKeyToAccount } from 'viem/accounts';
-import { actDigest, backupKey, createDigest, quantumKey, recoverDigest } from '../../web/quantum.js';
+import { BADGE, actDigest, backupKey, createDigest, quantumKey, recoverDigest } from '../../web/quantum.js';
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '../..'), solc = createRequire(path.join(root, 'audit/swap/x.js'))('solc');
 const text = (f) => fs.readFileSync(path.join(root, f), 'utf8'), site = JSON.parse(text('deployments/web-config.json'));
 const out = JSON.parse(solc.compile(JSON.stringify({
-  language: 'Solidity', sources: { 'LatchQuantum.sol': { content: process.env.QUANTUM_SOL ? fs.readFileSync(process.env.QUANTUM_SOL, 'utf8') : text('contracts/LatchQuantum.sol') }, 'Hostile.sol': { content: text('audit/quantum/Hostile.sol') } },
-  settings: { optimizer: { enabled: true, runs: 200 }, evmVersion: 'cancun', outputSelection: { '*': { '*': ['abi', 'evm.deployedBytecode'] } } }
+  language: 'Solidity', sources: { 'LatchQuantum.sol': { content: process.env.QUANTUM_SOL ? fs.readFileSync(process.env.QUANTUM_SOL, 'utf8') : text('contracts/LatchQuantum.sol') }, 'LatchQuantumBadge.sol': { content: process.env.BADGE_SOL ? fs.readFileSync(process.env.BADGE_SOL, 'utf8') : text('contracts/LatchQuantumBadge.sol') }, 'Hostile.sol': { content: text('audit/quantum/Hostile.sol') } },
+  settings: { optimizer: { enabled: true, runs: 200 }, evmVersion: 'cancun', outputSelection: { '*': { '*': ['abi', 'evm.bytecode.object', 'evm.deployedBytecode'] } } }
 })));
 for (const e of out.errors || []) if (e.severity === 'error') { console.error(e.formattedMessage); process.exit(1); }
-const Q = out.contracts['LatchQuantum.sol'], Safe = Q.LatchQuantumSafe, Fac = Q.LatchQuantumFactory, Chal = Q.LatchQuantumChallenge, Runner = out.contracts['Hostile.sol'].Runner;
+const Q = out.contracts['LatchQuantum.sol'], Safe = Q.LatchQuantumSafe, Fac = Q.LatchQuantumFactory, Chal = Q.LatchQuantumChallenge, Runner = out.contracts['Hostile.sol'].Runner, Badge = out.contracts['LatchQuantumBadge.sol'].LatchQuantumBadge;
 /** Deployed code with its immutable address filled in, as the constructor would. */
 const code = (c, address) => { const d = c.evm.deployedBytecode; let h = d.object; for (const refs of Object.values(d.immutableReferences || {})) for (const r of refs) h = h.slice(0, r.start * 2) + pad(address).slice(2) + h.slice((r.start + r.length) * 2); return '0x' + h; };
 
@@ -28,7 +28,7 @@ const ML = '0x786c617965720000000000000000000000000100', SLH = '0x786c6179657200
 const TOKEN = parseAbi(['function balanceOf(address) view returns (uint256)', 'function transfer(address,uint256) returns (bool)', 'function deposit() payable', 'function withdraw(uint256)']);
 const VAULTS = parseAbi(['function createVault(uint8,uint8,address,uint256,uint256,uint256,uint256,uint256,uint256,address) returns (address)', 'function vaultsOf(address) view returns (address[])']);
 const usdt = getAddress(site.usdt), wokb = getAddress(site.wokb), vaults = getAddress(site.factory2);
-const ALL = [Safe, Fac, Chal].flatMap((c) => c.abi).filter((x) => x.type === 'error');
+const ALL = [Safe, Fac, Chal, Badge].flatMap((c) => c.abi).filter((x) => x.type === 'error');
 const name = (d) => { if (!d || d === '0x') return 'empty'; try { const e = decodeErrorResult({ abi: ALL, data: d }); return e.errorName === 'CallFailed' ? `CallFailed(${e.args[0]}) ${name(e.args[1])}` : e.errorName; } catch { return d.slice(0, 10); } };
 
 // ---- made once, used on both nodes
@@ -118,5 +118,15 @@ for (const url of site.rpc) {
   r = await story([create(), attempt(forged), attempt(refused[0][1]), ask1('tries'), ask1('people'), ask1('opened'), usd(safe), see('nonce'), attempt(good), ask1('opened'), usd(shop)]);
   ok('challenge: the wallet key alone is refused and written down, the prize stays', r[1].ok && num(r[1]) === 0n && r[2].ok && num(r[2]) === 0n && num(r[3]) === 2n && num(r[4]) === 1n && num(r[5]) === 0n && num(r[6]) === 50n * U && num(r[7]) === 0n, r.map((x) => x.why).join());
   ok('and if both signatures ever come, it opens and that is written down', num(r[8]) === 1n && num(r[9]) === 1n && num(r[10]) === 30n * U, r[8].why);
+
+  // the badge, made by its own constructor, then claimed and read
+  const init = concat(['0x' + Badge.evm.bytecode.object, pad(challenge)]), badge = getContractAddress({ opcode: 'CREATE2', from: me.address, salt: pad('0x0'), bytecode: init }), on = (f, a) => call(badge, Badge, f, a), make1 = [create(), call(me.address, Runner, 'make', [init])];
+  r = await story([...make1, on('claim'), attempt(refused[0][1]), attempt(forged), on('claim'), on('claim'), on('ownerOf', [1n]), on('balanceOf', [me.address]), on('fingerprint'), on('transferFrom', [me.address, shop, 1n]), on('ownerOf', [2n]), usd(safe), see('nonce')]);
+  is('badge: none before a try, one after a refused try, not two', `${r[2].why} ${r[5].why} ${r[6].why}`, 'NoRefusedTry OK AlreadyClaimed'); ok('number 1, bound to the wallet that tried', num(r[5]) === 1n && at(r[7]) === me.address && num(r[8]) === 1n && r[9].out === q.hash && r[10].why === 'CannotBeMoved' && r[11].why === 'NoSuchBadge'); ok('the safe and the prize are as before', num(r[12]) === 50n * U && num(r[13]) === 0n);
+  // the wallet's page asks for the picture in a plain eth_call, without saying how much gas it may use
+  const slot = keccak256(encodeAbiParameters([{ type: 'uint256' }, { type: 'uint256' }], [1n, 1n]));
+  const runtime = decodeAbiParameters([{ type: 'bytes' }], (await ask(() => pub.call({ account: sender, to: me.address, stateOverride: [...world, { address: safe, code: code(Safe, factory), stateDiff: [{ slot: pad('0x1'), value: q.hash }] }], data: enc(Runner, 'codeOf', [init]) }))).data)[0];
+  const got = await ask(() => pub.call({ to: badge, data: enc(Badge, 'tokenURI', [1n]), stateOverride: [{ address: badge, code: runtime, stateDiff: [{ slot, value: pad(me.address) }] }] })), uri = decodeFunctionResult({ abi: BADGE, functionName: 'tokenURI', data: got.data }), json = JSON.parse(Buffer.from(uri.split(',')[1], 'base64').toString()), svg = Buffer.from(json.image.split(',')[1], 'base64').toString();
+  ok('this node returns the whole badge in one ordinary read', json.name === 'Latch Quantum Challenge #1' && svg.startsWith('<svg ') && svg.endsWith('</svg>') && svg.split('h8v8h-8z').length === 257);
 }
 console.log(bad ? `\n${bad} of ${count} checks FAILED` : `\nall ${count} checks passed`); process.exit(bad ? 1 : 0);

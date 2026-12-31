@@ -453,6 +453,7 @@ title('The public challenge');
   ok('the published wallet key is not enough: the prize stays and the refusal is written down', e.opened === false && e.by === thief && e.number === 1n && name(e.reason) === 'BadQuantumSignature' && await balance(s) === 5n * OKB && await nonceOf(s) === 0n);
   for (const [what, args, want] of [['another quantum key', await sign(p, s, take, { q: person().q }), 'WrongKey'], ['an old deadline', with_(forged, 1, 1n), 'Expired'], ['nothing', with_(forged, 0, []), 'NothingToDo']]) is(`${what}: refused as ${want}`, name(events(await run(thief, ch, Chal, 'tryToOpen', args), Chal, 'Tried')[0].reason), want);
   await run(anyone, ch, Chal, 'tryToOpen', forged); is('tries and people are counted', await stats(), '5,2,0'); is('tries of one person', await read(ch, Chal, 'triesBy', [thief]), 4n);
+  is('the first refused try of each person is kept, for the badge', [await read(ch, Chal, 'firstRefused', [thief]), await read(ch, Chal, 'firstRefused', [anyone]), await read(ch, Chal, 'firstRefused', [ann.owner])].join(), '1,5,0');
   is('the challenge contract has no power over the safe', await why(ch, s, Safe, 'act', forged), 'BadQuantumSignature');
 
   // a good try, sent with too little gas, must not be written down as "the safe said no"
@@ -468,7 +469,7 @@ title('The public challenge');
   const guess = BigInt(await rpc('eth_estimateGas', [{ from: thief, to: ch, data }])), est = await pub.simulateContract({ account: thief, address: ch, abi: Chal.abi, functionName: 'tryToOpen', args: good, gas: guess }).then((x) => x.result, () => 'reverts');
   is('[F-2] a good try sent with the gas a wallet suggests opens the safe', est, true);
   is('[F-2] both signatures right but the payment impossible: not recorded as a refusal', await why(thief, ch, Chal, 'tryToOpen', await sign(p, s, [pay(shop, 100n * OKB)])) === 'OK' ? 'recorded' : 'undone', 'undone');
-  is('none of that changed the record', await stats(), t0);
+  is('none of that changed the record', `${await stats()} ${await read(ch, Chal, 'firstRefused', [thief])}`, `${t0} 1`);
   const h0 = await balance(shop), w = await run(thief, ch, Chal, 'tryToOpen', good), we = events(w, Chal, 'Tried')[0];
   ok('with both keys the safe opens, and that is recorded too', we.opened === true && we.reason === '0x00000000' && await balance(shop) === h0 + 1n && await read(ch, Chal, 'opened') === 1n);
   await act(p, s, [pay(shop, 1n)]); is('known limit: opening the safe directly is not counted by the challenge', await read(ch, Chal, 'opened'), 1n);

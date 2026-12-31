@@ -5,7 +5,7 @@ import {LatchQuantumChallenge} from "./LatchQuantum.sol";
 
 /// @title LatchQuantumBadge
 /// @notice A badge for people who tried to open the challenge's safe with its published wallet key and were refused.
-///         One each, free, numbered by their first refused try, and bound to the wallet that tried: it can never be sent,
+///         One each, free, numbered by their first refused try with that key, and bound to the wallet that tried: it can never be sent,
 ///         sold or approved (ERC-721 with ERC-5192). The picture and its words are made by this contract.
 /// @dev Reads the challenge and nothing else. It has no owner and no power over the challenge, the safe or the prize.
 contract LatchQuantumBadge {
@@ -31,7 +31,7 @@ contract LatchQuantumBadge {
         fingerprint = challenge_.safe().keyHash();
     }
 
-    /// @notice Get your badge. Its number is that of your first refused try.
+    /// @notice Get your badge. Its number is that of your first refused try with the published key.
     function claim() external returns (uint256 number) {
         number = challenge.firstRefused(msg.sender);
         if (number == 0) revert NoRefusedTry();

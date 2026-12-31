@@ -12,11 +12,11 @@ A public challenge shows it working: a real safe whose wallet key is published f
 
 | Part | Address |
 |---|---|
-| Factory, safe template and challenge | Not deployed yet. `scripts/golive-quantum.sh` writes them to `deployments/web-config.json` as `quantumFactory` and `quantumChallenge` |
+| Factory, safe template, challenge and badge | Not deployed yet. `scripts/golive-quantum.sh` writes them to `deployments/web-config.json` as `quantumFactory` and `quantumChallenge` |
 | ML-DSA-65 verifier (part of X Layer) | `0x786C617965720000000000000000000000000100` |
 | SLH-DSA-SHA2-128s verifier (part of X Layer) | `0x786C617965720000000000000000000000000101` |
 
-Network: X Layer mainnet, chain 196. Contracts: [`contracts/LatchQuantum.sol`](../contracts/LatchQuantum.sol). Browser library: [`web/quantum.js`](../web/quantum.js), built on X Layer's official SDK, [`xlayer-pqc`](../vendor/xlayer-pqc/SOURCE.md).
+Network: X Layer mainnet, chain 196. Contracts: [`contracts/LatchQuantum.sol`](../contracts/LatchQuantum.sol) and [`contracts/LatchQuantumBadge.sol`](../contracts/LatchQuantumBadge.sol). Browser library: [`web/quantum.js`](../web/quantum.js), built on X Layer's official SDK, [`xlayer-pqc`](../vendor/xlayer-pqc/SOURCE.md).
 
 ## The three keys
 
@@ -123,7 +123,16 @@ Refusals have names: `Expired`, `WrongKey`, `BadQuantumSignature`, `BadBackupSig
 
 ### LatchQuantumChallenge
 
-`tryToOpen(...)` takes the same values as `act`, passes them to one safe and records the answer: `tries()`, `people()`, `opened()`, `triesBy(address)` and the event `Tried(number, by, opened, reason)`. It has no power over the safe. A valid instruction works through it exactly as it would directly. If both signatures were right but a payment inside failed, it reverts with `NotARefusal(reason)` and records nothing, because that was not the safe saying no.
+`tryToOpen(...)` takes the same values as `act`, passes them to one safe and records the answer: `tries()`, `people()`, `opened()`, `triesBy(address)`, `firstRefused(address)` (the number of an address's first refused try that was signed with the safe's wallet key) and the event `Tried(number, by, opened, reason)`. It has no power over the safe. A valid instruction works through it exactly as it would directly. If both signatures were right but a payment inside failed, it reverts with `NotARefusal(reason)` and records nothing, because that was not the safe saying no.
+
+### LatchQuantumBadge
+
+| Function | Purpose |
+|---|---|
+| `claim()` | Gives the caller their badge, numbered by their first refused try that was signed with the safe's wallet key. `NoRefusedTry` without one, `AlreadyClaimed` the second time |
+| `tokenURI(number)`, `image(number)` | The badge's words and picture, made by the contract |
+| `ownerOf(number)`, `balanceOf(address)`, `locked(number)`, `claimed()`, `challenge()`, `fingerprint()` | Reads |
+| `transferFrom`, `safeTransferFrom`, `approve`, `setApprovalForAll` | Always refused with `CannotBeMoved` |
 
 ## Signature formats
 
@@ -161,6 +170,14 @@ A refused try shows one thing: the wallet key alone is not enough to take the mo
 
 Latch holds the challenge's other two keys and can take the prize back with `scripts/golive-quantum.sh withdraw`. That is an ordinary `act` with both signatures and shows on chain as `Acted`.
 
+### The badge
+
+Anyone who recorded a try with the published wallet key and was refused can claim one badge. A try without that key's signature earns none. It is free apart from the network's gas. It is a soulbound token (SBT): an ERC-721 token with ERC-5192, bound to the wallet that tried. It cannot be sent, sold or approved.
+
+- **The picture is made on chain.** Its 256 squares are the fingerprint of the safe's quantum key, which is the `keccak256` of its public key when the badge contract was made. The red squares depend on the badge's own wallet. No outside server or file is involved.
+- **It has no power.** The badge contract reads the challenge and nothing else. It has no owner, and cannot touch the safe or the prize.
+- **What it shows.** That address recorded a try signed with the published key, and the safe refused it. One person can use many addresses, so badges count addresses, not people.
+
 ## Limits
 
 - **X Layer's verifiers must keep working.** If they stopped, the safe would refuse every instruction, including recovery, until they worked again. If one began to accept false signatures, its protection would be gone. The contracts cannot be changed to use another verifier.
@@ -176,13 +193,14 @@ Needs Node 20 or newer and [Foundry](https://getfoundry.sh). None of these sends
 
 ```bash
 git clone https://github.com/sollid-web/latch && cd latch && npm install
-forge build contracts/LatchQuantum.sol --optimize --optimizer-runs 200 --evm-version cancun --out /tmp/latch-out
+forge build contracts/LatchQuantum.sol contracts/LatchQuantumBadge.sol --optimize --optimizer-runs 200 --evm-version cancun --out /tmp/latch-out
 export ARTIFACTS=/tmp/latch-out
 
 # Create, use and recover a throwaway safe against X Layer's real verifiers, and watch forgeries being refused
 node scripts/quantum-challenge.mjs proof
 
-# After deployment: is the code on chain exactly this source? Does the published key belong to the safe, and is it refused?
+# After deployment: is the code on chain exactly this source? Does the badge belong to the challenge?
+# Does the published key belong to the safe, and is it refused?
 node scripts/quantum-challenge.mjs check-challenge
 ```
 
@@ -190,12 +208,13 @@ node scripts/quantum-challenge.mjs check-challenge
 
 | Test | What it covers |
 |---|---|
-| `node audit/quantum/contracts.test.mjs` | The three contracts on a local chain |
+| `node audit/quantum/contracts.test.mjs` | The safe, the factory and the challenge on a local chain |
+| `node audit/quantum/badge.test.mjs` | The badge |
 | `node audit/quantum/sdk.test.mjs` | The SDK copy is X Layer's, unchanged, and X Layer's real verifiers accept its signatures |
 | `node audit/quantum/live.test.mjs` | The same contracts against X Layer's real verifiers, USDT0, WOKB and vault factory, read-only |
-| `node audit/quantum/deploy.test.mjs` | The deployment script from start to finish: every stop, resuming, refusing to publish a key that matters, and taking the prize back |
+| `node audit/quantum/deploy.test.mjs` | The deployment script from start to finish: every stop, resuming, refusing to publish a key that matters, claiming the badge, and taking the prize back |
 
-A local chain has no post-quantum verifiers. The tests put a stand-in at the same two addresses, which says yes only to signatures that the cryptography library has accepted ([`audit/quantum/verifier.mjs`](../audit/quantum/verifier.mjs)). `proof` and the live test cover the real ones.
+A local chain has no post-quantum verifiers. The tests put a stand-in at the same two addresses, which says yes only to signatures that X Layer's SDK has accepted ([`audit/quantum/verifier.mjs`](../audit/quantum/verifier.mjs)). `proof` and the live test cover the real ones.
 
 ## Deploying
 
@@ -203,7 +222,7 @@ Run by the owner, with `OWNER_PRIVATE_KEY` in `keeper/.env`:
 
 ```bash
 ./scripts/golive-quantum.sh             # the factory
-./scripts/golive-quantum.sh challenge   # the challenge: keys, safe, contract, settings
+./scripts/golive-quantum.sh challenge   # the challenge: keys, safe, contract, badge, settings
 npm run build && npm run deploy         # the website
 ./scripts/golive-quantum.sh withdraw    # take the prize back, at any time
 ```

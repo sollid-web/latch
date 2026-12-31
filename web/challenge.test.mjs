@@ -8,10 +8,10 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { createPublicClient, createWalletClient, encodeErrorResult, encodeFunctionData, http, parseAbi, toFunctionSelector } from 'viem';
+import { createPublicClient, createWalletClient, encodeErrorResult, encodeFunctionData, encodeFunctionResult, http, parseAbi, toFunctionSelector } from 'viem';
 import { privateKeyToAccount } from 'viem/accounts';
 import { verifiers } from '../audit/quantum/verifier.mjs';
-import { CHALLENGE, SAFE, SAFE_FACTORY, actDigest, backupKey, createDigest, quantumKey } from './quantum.js';
+import { BADGE, CHALLENGE, SAFE, SAFE_FACTORY, actDigest, backupKey, createDigest, quantumKey } from './quantum.js';
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..'), dir = fs.mkdtempSync(path.join(os.tmpdir(), 'latch-challenge-'));
 const solc = createRequire(path.join(root, 'audit/swap/x.js'))('solc'), { chromium } = createRequire(import.meta.url)('playwright');
@@ -26,9 +26,9 @@ const pub = createPublicClient({ transport: http(RPC), pollingInterval: 50 }), m
 for (let i = 0; i < 50; i++) { try { await pub.getChainId(); break; } catch { await new Promise((r) => setTimeout(r, 200)); } }
 const chain = { id: 196, name: 'a', nativeCurrency: { name: 'OKB', symbol: 'OKB', decimals: 18 }, rpcUrls: { default: { http: [RPC] } } };
 const [admin, other] = ['0xac0974bec39a17e36ba4a6b4d238ff944bacb478cbed5efcae784d7bf4f2ff80', '0x59c6995e998f97a5a0044966f0945389dc9e86dae88c7a8412f4603b6b78690d'].map((k) => createWalletClient({ account: privateKeyToAccount(k), chain, transport: http(RPC), pollingInterval: 50 }));
-const user = '0x90F79bf6EB2c4f870365E785982E1f101E93b906', user2 = '0x15d34AAf54267DB7D7c367839AAf71A00a2C6A65';
+const user = '0x90F79bf6EB2c4f870365E785982E1f101E93b906', user2 = '0x15d34AAf54267DB7D7c367839AAf71A00a2C6A65', forger = '0x9965507D1a55bcC2695C58ba16FB37d819B0A4dc';
 const src = (f) => ({ content: fs.readFileSync(path.join(root, f), 'utf8') });
-const out = JSON.parse(solc.compile(JSON.stringify({ language: 'Solidity', sources: { 'Q.sol': src('contracts/LatchQuantum.sol'), 'H.sol': src('audit/swap/Helpers.sol') }, settings: { optimizer: { enabled: true, runs: 200 }, evmVersion: 'cancun', outputSelection: { '*': { '*': ['abi', 'evm.bytecode.object'] } } } })));
+const out = JSON.parse(solc.compile(JSON.stringify({ language: 'Solidity', sources: { 'LatchQuantum.sol': src('contracts/LatchQuantum.sol'), 'B.sol': src('contracts/LatchQuantumBadge.sol'), 'H.sol': src('audit/swap/Helpers.sol') }, settings: { optimizer: { enabled: true, runs: 200 }, evmVersion: 'cancun', outputSelection: { '*': { '*': ['abi', 'evm.bytecode.object'] } } } })));
 for (const e of out.errors || []) if (e.severity === 'error') throw new Error(e.formattedMessage);
 const receipt = async (hash) => { const r = await pub.waitForTransactionReceipt({ hash }); if (r.status !== 'success') throw new Error('transaction failed'); return r; };
 const deploy = async (f, c, args = []) => receipt(await admin.deployContract({ abi: out.contracts[f][c].abi, bytecode: '0x' + out.contracts[f][c].evm.bytecode.object, args }));
@@ -38,15 +38,16 @@ const TRY = toFunctionSelector(CHALLENGE.find((x) => x.name === 'tryToOpen'));
 const TOKEN = parseAbi(['function mint(address,uint256)', 'function balanceOf(address) view returns (uint256)']);
 const usdt = (await deploy('H.sol', 'TestERC20', ['USDT0', 6])).contractAddress, wokb = (await deploy('H.sol', 'TestERC20', ['WOKB', 18])).contractAddress;
 const evil = (await deploy('H.sol', 'TestERC20', ['<img src=x onerror=window.__pwned=1>', 0])).contractAddress;
-const factory = (await deploy('Q.sol', 'LatchQuantumFactory')).contractAddress;
+const factory = (await deploy('LatchQuantum.sol', 'LatchQuantumFactory')).contractAddress;
 const walletKey = '0x7d4a1f0c93be52a86de1370fb4c8952e6a0bd71c3f58e29407acb6d15e8f2390', wallet = privateKeyToAccount(walletKey), quantum = quantumKey(), backup = backupKey();
 async function newSafe(salt) {
   const digest = createDigest({ chainId: 196, factory, owner: wallet.address, keyHash: quantum.hash, backup: backup.pub, salt });
   await call(admin, factory, SAFE_FACTORY, 'createSafe', [wallet.address, quantum.pub, backup.pub, salt, quantum.sign(digest), backup.sign(digest)]);
   const safe = await pub.readContract({ address: factory, abi: SAFE_FACTORY, functionName: 'safes', args: [salt] });
   await mine(150); // the safe is made some time before its challenge
-  const r = await deploy('Q.sol', 'LatchQuantumChallenge', [safe]);
-  return { contract: r.contractAddress, safe, walletKey, startBlock: Number(r.blockNumber) };
+  const r = await deploy('LatchQuantum.sol', 'LatchQuantumChallenge', [safe]);
+  const badge = (await deploy('B.sol', 'LatchQuantumBadge', [r.contractAddress])).contractAddress;
+  return { contract: r.contractAddress, safe, walletKey, startBlock: Number(r.blockNumber), badge };
 }
 const main = await newSafe(0n), empty = await newSafe(1n);
 
@@ -62,8 +63,8 @@ const url = site('main', {});
 browser = await chromium.launch();
 const errors = [], asked = { logs: 0, widest: 0 };
 /** A page whose X Layer is the local chain. page.down cuts the chain off; page.lie rewrites answers. */
-async function open(address, { width = 1280, account = null, scale = 1 } = {}) {
-  const ctx = await browser.newContext({ viewport: { width, height: width < 700 ? 812 : 900 }, deviceScaleFactor: scale, permissions: ['clipboard-read', 'clipboard-write'] });
+async function open(address, { width = 1280, account = null, lie = null } = {}) {
+  const ctx = await browser.newContext({ viewport: { width, height: width < 700 ? 812 : 900 }, acceptDownloads: true, permissions: ['clipboard-read', 'clipboard-write'] });
   if (account) await ctx.addInitScript((who) => {
     window.okxwallet = { isOkxWallet: true, on() {}, request: async ({ method, params }) => {
       if (method === 'eth_requestAccounts' || method === 'eth_accounts') return [who];
@@ -74,11 +75,11 @@ async function open(address, { width = 1280, account = null, scale = 1 } = {}) {
       if (j.error) throw Object.assign(new Error(j.error.message), j.error); return j.result;
     } };
   }, account);
-  const page = await ctx.newPage(); page.on('pageerror', (e) => errors.push(e.message));
+  const page = await ctx.newPage(); page.lie = lie; page.outside = []; page.on('pageerror', (e) => errors.push(e.message));
   const headers = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' };
   await ctx.route((u) => u.protocol.startsWith('http'), async (route) => {
     const req = route.request();
-    if (!req.url().startsWith('http://rpc.test/')) return route.abort();
+    if (!req.url().startsWith('http://rpc.test/')) { if (/evil/.test(req.url())) page.outside.push(req.url()); return route.abort(); }
     if (req.method() === 'OPTIONS') return route.fulfill({ status: 204, headers });
     if (page.down) return route.abort();
     const q = JSON.parse(req.postData()), [p] = q.params || [];
@@ -98,6 +99,10 @@ async function open(address, { width = 1280, account = null, scale = 1 } = {}) {
 }
 const tidy = async (page) => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth);
 const both = async (address, name, wait) => { if (SHOTS) for (const width of [375, 1280]) { const q = await open(address, { width }); await q.see(wait); await q.shot(name); await q.context().close(); } };
+
+/** The badge picture on the page, as SVG text. */
+const picture = async (page) => Buffer.from((await page.locator('#qc-badge img').getAttribute('src')).replace('data:image/svg+xml;base64,', ''), 'base64').toString();
+const badgeShots = async (account, name, wait) => { if (SHOTS) for (const width of [375, 1280]) { const q = await open(url, { width, account }); await q.see(wait, '#qc-badge'); await q.evaluate(() => { document.querySelector('.hdr').style.position = 'static'; document.querySelector('.nav-m').style.display = 'none'; }); await q.waitForTimeout(900); await q.locator('#qc-badge').screenshot({ path: path.join(SHOTS, `${name}-${width}.png`) }); await q.context().close(); } };
 
 try {
   /* ---- before the prize is in ---- */
@@ -136,6 +141,7 @@ try {
 
   /* ---- tries on record ---- */
   p = await open(url, { account: user }); await p.see(/25\.5 USDT0/); await p.see(/connected wallet, 0x90F7…b906/);
+  ok('before a try: a small mention of the badge, with no number', await p.see(/^Try with the key and get a badge/, '#qc-badge') && /Try #\?</.test(await picture(p)) && !(await p.locator('#qc-claim').count()), p.last);
   await p.evaluate(() => { window.__decline = true; }); await p.click('#qc-send');
   ok('declined in the wallet: said so, nothing recorded', await p.see(/You cancelled it in your wallet/, '.err'), p.last);
   await p.evaluate(() => { window.__decline = false; });
@@ -147,15 +153,36 @@ try {
   ok('Share on X: true words, the number and the link', /^https:\/\/x\.com\/intent\/post\?text=/.test(share) && /take 25\.5 USDT0, 0\.25 OKB and 0\.1 WOKB[\s\S]*refused[\s\S]*number 1\.[\s\S]*okblatch\.xyz\/#\/challenge/.test(share) && share.length < 330, share);
   ok('1 try, 1 person, 0 times opened', await p.see(/^1\s+try\s+1\s+person\s+0\s+times opened/, '.qc-counts'), p.last);
   ok('the order went to the challenge contract, with no money attached', await p.evaluate((c) => window.__sent.to.toLowerCase() === c.toLowerCase() && !Number(window.__sent.value || 0), main.contract));
+
+  /* ---- its badge ---- */
+  ok('a refused try offers the badge', await p.see(/^You earned a badge[\s\S]*try #1 is on record[\s\S]*Get your badge/, '#qc-badge'), p.last);
+  const drawn = await picture(p); await badgeShots(user, 'badge-ready', /Get your badge/);
+  await p.evaluate(() => { window.__decline = true; }); await p.click('#qc-claim');
+  ok('badge declined in the wallet: said so, still on offer', await p.see(/Get your badge[\s\S]*You cancelled it in your wallet/, '#qc-badge'), p.last);
+  await p.evaluate(() => { window.__decline = false; }); await p.click('#qc-claim');
+  ok('claimed: the badge with its number, a link and a share button', await p.see(/^Your badge, try #1\b[\s\S]*Save the picture[\s\S]*See it on OKLink/, '#qc-badge') && (await p.locator('#qc-badge a[href*="/tx/0x"]').count()) === 1, p.last);
+  const chainPicture = await pub.readContract({ address: main.badge, abi: BADGE, functionName: 'image', args: [1n] });
+  ok('the picture is the one on the chain, and the preview was exactly it', (await picture(p)) === chainPicture && drawn === chainPicture);
+  ok('the chain agrees: badge 1 belongs to that wallet', (await pub.readContract({ address: main.badge, abi: BADGE, functionName: 'ownerOf', args: [1n] })) === user);
+  const boast = decodeURIComponent(await p.locator('#qc-badge-share').getAttribute('href'));
+  ok('sharing the badge: true words, the number and the link', /I had the private key to this wallet\. The safe still said no\.[\s\S]*Try #1 [\s\S]*okblatch\.xyz\/#\/challenge$/.test(boast) && boast.length < 330, boast);
+  const [file] = await Promise.all([p.waitForEvent('download'), p.click('#qc-badge-save')]), png = fs.readFileSync(await file.path());
+  ok('Save the picture gives a 1200 × 1200 PNG', file.suggestedFilename() === 'latch-quantum-try-1.png' && png.toString('latin1', 1, 4) === 'PNG' && png.readUInt32BE(16) === 1200 && png.readUInt32BE(20) === 1200 && png.length > 20_000, png.length);
+  if (SHOTS) fs.copyFileSync(await file.path(), path.join(SHOTS, 'badge.png'));
+  await p.reload(); ok('after a reload the badge is there, and cannot be claimed twice', await p.see(/^Your badge, try #1\b[\s\S]*Save the picture/, '#qc-badge') && !(await p.locator('#qc-claim').count()) && (await picture(p)) === chainPicture, p.last);
+  for (const width of [320, 375, 768, 1280]) { await p.setViewportSize({ width, height: 900 }); ok(`${width} wide with a badge: nothing slides sideways`, await tidy(p)); }
+  await badgeShots(user, 'badge', /Save the picture/);
   await mine(1500);
   await p.click('#qc-m-forged'); await p.click('#qc-send');
-  ok('the same person again: 2 tries, still 1 person', await p.see(/^2\s+tries\s+1\s+person\s+0\s+times opened/, '.qc-counts') && await p.see(/number 2\s+The quantum signature was not valid/, '#qc-result') && await p.see(/You have tried twice/), p.last);
+  ok('the same person again: 2 tries, still 1 person, the same badge', await p.see(/^2\s+tries\s+1\s+person\s+0\s+times opened/, '.qc-counts') && await p.see(/number 2\s+The quantum signature was not valid/, '#qc-result') && await p.see(/You have tried twice/) && /^Your badge, try #1\b/.test(await p.text('#qc-badge')), p.last);
   if (SHOTS) await p.shot('sent');
   await p.context().close();
   for (let i = 0; i < 6; i++) { // tries from other code, far apart
     await mine(400);
     const now = (await pub.getBlock()).timestamp, late = i === 0, calls = i === 1 ? [] : [{ to: user2, value: 1n, data: '0x' }];
-    await call(i % 2 ? admin : other, main.contract, CHALLENGE, 'tryToOpen', [calls, late ? now - 9n : now + 999n, quantum.pub, '0x00', '0x00']);
+    const deadline = late ? now - 9n : now + 999n, digest = actDigest({ chainId: 196, safe: main.safe, nonce: 0n, deadline, calls });
+    // one wallet signs with the published key, the other only sends junk
+    await call(i % 2 ? admin : other, main.contract, CHALLENGE, 'tryToOpen', [calls, deadline, quantum.pub, '0x00', i % 2 ? '0x00' : await wallet.signMessage({ message: { raw: digest } })]);
   }
   asked.logs = asked.widest = 0;
   p = await open(url);
@@ -190,7 +217,7 @@ try {
   p.lie = (q, a) => { if (q.method === 'eth_getLogs' && a.result) for (const l of a.result) l.transactionHash = '"><img src=x onerror=window.__pwned=1>'; return a; };
   ok('a token name full of HTML is shown as text', await p.see(/7 <img src=x o/, '.qc-prize'), p.last);
   await p.see(/8\s+Refused/, '.qc-feed'); await p.click('#qc-check'); await p.see(/did not move/, '#qc-result'); await p.waitForTimeout(300);
-  ok('nothing from the chain runs or becomes markup', (await p.evaluate(() => !window.__pwned && !document.querySelector('#qc img'))) && (await p.locator('.qc-feed a[href*="/tx/"]').count()) === 0);
+  ok('nothing from the chain runs or becomes markup', (await p.evaluate(() => !window.__pwned && !document.querySelector('#qc img:not([src^="data:image/svg+xml;base64,"])'))) && (await p.locator('.qc-feed a[href*="/tx/"]').count()) === 0);
   await p.context().close();
   p = await open(site('mismatch', { quantumChallenge: { ...main, safe: empty.safe } }));
   ok('a challenge that points at another safe is called out', await p.see(/points at a different safe/), p.last);
@@ -199,15 +226,48 @@ try {
   ok('connected with the published wallet: told to use another, nothing sent', await p.see(/connected with the published wallet/, '.err') && !(await p.evaluate(() => window.__sent)), p.last);
   await p.context().close();
 
+  p = await open(url, { account: forger }); await p.see(/connected wallet, 0x/); await p.click('#qc-m-forged');
+  const snapshot = await pub.request({ method: 'evm_snapshot', params: [] }); await p.click('#qc-send');
+  ok('a try with the forged quantum signature is signed with the key too, and earns a badge', await p.see(/try #9 is on record[\s\S]*Get your badge/, '#qc-badge'), p.last);
+  await pub.request({ method: 'evm_revert', params: [snapshot] }); await p.context().close();
+
+  /* ---- badges: claimed elsewhere, missing, someone else's, hostile ---- */
+  p = await open(url, { account: other.account.address });
+  ok('a wallet that tried from other code is offered its badge on opening the page', await p.see(/try #3 is on record[\s\S]*Get your badge/, '#qc-badge'), p.last);
+  await call(other, main.badge, BADGE, 'claim', []); await p.click('#qc-claim');
+  ok('already claimed elsewhere: the badge is shown, not an error', await p.see(/^Your badge, try #3\b[\s\S]*Save the picture/, '#qc-badge') && !(await p.locator('#qc-badge .err').count()) && !(await p.evaluate(() => window.__sent)), p.last);
+  await p.context().close();
+  p = await open(url, { account: admin.account.address }); await p.see(/You have tried 3 times/);
+  ok('refused tries that were not signed with the published key earn no badge, and none is promised', await p.see(/^Try with the key/, '#qc-badge') && !(await p.locator('#qc-claim').count()) && (await pub.readContract({ address: main.contract, abi: CHALLENGE, functionName: 'firstRefused', args: [admin.account.address] })) === 0n, p.last);
+  // the page signs its own tries with the key; if the chain still gives a try no badge number, the page must not offer one
+  const FIRST = toFunctionSelector(CHALLENGE.find((x) => x.name === 'firstRefused'));
+  p.lie = (q, a) => (q.method === 'eth_call' && String(q.params[0].data).startsWith(FIRST) ? { jsonrpc: '2.0', id: q.id, result: '0x' + '0'.repeat(64) } : a);
+  await p.click('#qc-send'); await p.see(/You are try number 9/, '#qc-result'); await p.see(/You have tried 4 times/);
+  ok('a refusal the contract gives no badge for: refused, and no badge offered', /^Refused/.test(await p.text('#qc-result')) && /^Try with the key/.test(await p.text('#qc-badge')) && !(await p.locator('#qc-claim').count()));
+  ok('yet that try was signed with the key: the contract did give it number 9', (await pub.readContract({ address: main.contract, abi: CHALLENGE, functionName: 'firstRefused', args: [admin.account.address] })) === 9n);
+  await p.context().close();
+  for (const [name, badge] of [['none', undefined], ['wrong', empty.badge], ['no-contract', user]]) {
+    p = await open(site('badge-' + name, { quantumChallenge: { ...main, badge } }), { account: user }); await p.see(/^9\s+Refused/, '.qc-feed'); await p.waitForTimeout(500);
+    ok(`badge ${name === 'none' ? 'not set up' : name === 'wrong' ? 'of another challenge' : 'address without a contract'}: no word about badges, the rest works`, !/badge/i.test(await p.text()) && /25\.5 USDT0/.test(await p.text())); await p.context().close();
+  }
+  const IMAGE = toFunctionSelector(BADGE.find((x) => x.name === 'image')), nasty = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 9 9" onload="top.__pwned=1"><script>top.__pwned=1</script><image href="http://evil.test/x.png"/></svg>';
+  p = await open(url, { account: user, lie: (q, a) => (q.method === 'eth_call' && String(q.params[0].data).startsWith(IMAGE) ? { ...a, result: encodeFunctionResult({ abi: BADGE, functionName: 'image', result: nasty }) } : a) });
+  await p.see(/Save the picture/, '#qc-badge'); await p.waitForTimeout(300);
+  ok('a hostile badge picture stays inside an image: no script, no outside request', (await picture(p)) === nasty && await p.evaluate(() => !window.__pwned && !document.querySelector('#qc script, #qc-badge svg')) && !p.outside.length, p.outside.join());
+  await p.context().close();
+
   /* ---- opened, with the real quantum key ---- */
   const calls = [{ to: usdt, value: 0n, data: encodeFunctionData({ abi: parseAbi(['function transfer(address,uint256)']), functionName: 'transfer', args: [user2, 25_500_000n] }) }], deadline = (await pub.getBlock()).timestamp + 999n;
   const digest = actDigest({ chainId: 196, safe: main.safe, nonce: await pub.readContract({ address: main.safe, abi: SAFE, functionName: 'nonce' }), deadline, calls });
-  await call(other, main.contract, CHALLENGE, 'tryToOpen', [calls, deadline, quantum.pub, quantum.sign(digest), await wallet.signMessage({ message: { raw: digest } })]);
+  await call(createWalletClient({ account: user2, chain, transport: http(RPC) }), main.contract, CHALLENGE, 'tryToOpen', [calls, deadline, quantum.pub, quantum.sign(digest), await wallet.signMessage({ message: { raw: digest } })]);
   ok('the real keys do open the safe', (await pub.readContract({ address: usdt, abi: TOKEN, functionName: 'balanceOf', args: [user2] })) === 25_500_000n);
   p = await open(url);
-  ok('opened: said plainly at the top, with who and which try', await p.see(/The safe has been opened\.[\s\S]*opened once through this challenge[\s\S]*try number 9, by 0x7099…79C8/), p.last);
-  ok('opened: the counts and the list show it, and the claim is gone', await p.see(/^9\s+tries\s+3\s+people\s+1\s+time opened/, '.qc-counts') && await p.see(/^9\s+Opened/, '.qc-feed') && !/Why nobody can take it/.test(await p.text()), p.last);
-  await p.context().close(); await both(url, 'opened', /try number 9/);
+  ok('opened: said plainly at the top, with who and which try', await p.see(/The safe has been opened\.[\s\S]*opened once through this challenge[\s\S]*try number 10, by 0x15d3…6A65/), p.last);
+  ok('opened: the counts and the list show it, and the claim is gone', await p.see(/^10\s+tries\s+4\s+people\s+1\s+time opened/, '.qc-counts') && await p.see(/^10\s+Opened/, '.qc-feed') && !/Why nobody can take it/.test(await p.text()), p.last);
+  await p.context().close();
+  p = await open(url, { account: user2 }); await p.see(/You have tried once/);
+  ok('a wallet whose only try opened the safe has no badge to claim', await p.see(/^Try with the key/, '#qc-badge') && !(await p.locator('#qc-claim').count()), p.last);
+  await p.context().close(); await both(url, 'opened', /try number 10/);
 } catch (e) { ok('the test ran to its end', false, e.stack); }
 ok('no errors in any page', !errors.length, errors.join(' | '));
 await browser.close(); node.kill(); process.exit();
