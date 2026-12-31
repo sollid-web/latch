@@ -36,7 +36,7 @@ case "$MODE" in factory|challenge|withdraw) ;; *) fail "say nothing, challenge o
 : "${OWNER_PRIVATE_KEY:?put OWNER_PRIVATE_KEY in keeper/.env}"
 command -v node >/dev/null || fail "node is not installed (https://nodejs.org)"
 node -e 'process.exit(Number(process.versions.node.split(".")[0]) >= 20 ? 0 : 1)' || fail "this needs Node 20 or newer; you have $(node -v)"
-[ -d node_modules/@noble/post-quantum ] && [ -d node_modules/viem ] || fail "run this once first: npm install"
+[ -d node_modules/xlayer-pqc/ml-dsa ] && [ -d node_modules/viem ] || fail "run this once first: npm install"
 TMP=$(mktemp -d); APID=""; PASSWORD=""
 cleanup(){ [ -z "$APID" ] || kill "$APID" 2>/dev/null || true; rm -rf "$TMP"; }
 trap cleanup EXIT

@@ -2,8 +2,8 @@
 // The everyday key is ML-DSA-65; the backup key is SLH-DSA-SHA2-128s. X Layer checks both itself.
 // Contracts: contracts/LatchQuantum.sol. Digests are computed here, never taken from a server.
 import { encodeAbiParameters, keccak256, parseAbi, stringToHex, toBytes, toHex } from 'viem';
-import { ml_dsa65 } from '@noble/post-quantum/ml-dsa.js';
-import { slh_dsa_sha2_128s as slh } from '@noble/post-quantum/slh-dsa.js';
+import * as mlDsa from 'xlayer-pqc/ml-dsa'; // X Layer's own SDK (vendor/xlayer-pqc)
+import * as slhDsa from 'xlayer-pqc/slh-dsa';
 
 const ERRORS = ['error Expired()', 'error WrongKey()', 'error BadQuantumSignature()', 'error BadBackupSignature()', 'error BadWalletSignature()', 'error CallFailed(uint256 index, bytes reason)', 'error NothingToDo()', 'error OnlySafe()', 'error OnlyFactory()', 'error AlreadyStarted()', 'error BadKeys()'];
 const ACT_ARGS = '(address to, uint256 value, bytes data)[] calls, uint256 deadline, bytes key, bytes quantumSig, bytes walletSig';
@@ -32,14 +32,14 @@ const random = (n) => crypto.getRandomValues(new Uint8Array(n));
 /** Everyday key from a 32-byte seed. pub is 1952 bytes; hash is what the safe stores. */
 export function quantumKey(seed = random(32)) {
   if (seed.length !== 32) throw new Error('the quantum key seed must be 32 bytes');
-  const k = ml_dsa65.keygen(seed), pub = toHex(k.publicKey);
-  return { seed, pub, hash: keccak256(pub), sign: (digest) => toHex(ml_dsa65.sign(toBytes(digest), k.secretKey)) };
+  const k = mlDsa.keygenFromSeed(seed), pub = toHex(k.publicKey);
+  return { seed, pub, hash: keccak256(pub), sign: (digest) => toHex(mlDsa.sign(k.secretKey, toBytes(digest))) };
 }
 /** Backup key from a 48-byte seed. Making it takes about half a second and signing several. */
 export function backupKey(seed = random(48)) {
   if (seed.length !== 48) throw new Error('the backup key seed must be 48 bytes');
-  const k = slh.keygen(seed);
-  return { seed, pub: toHex(k.publicKey), sign: (digest) => toHex(slh.sign(toBytes(digest), k.secretKey)) };
+  const k = slhDsa.keygenFromSeed(seed);
+  return { seed, pub: toHex(k.publicKey), sign: (digest) => toHex(slhDsa.sign(k.secretKey, toBytes(digest))) };
 }
 
 const word = (text) => keccak256(stringToHex(text));

@@ -16,7 +16,7 @@ A public challenge shows it working: a real safe whose wallet key is published f
 | ML-DSA-65 verifier (part of X Layer) | `0x786C617965720000000000000000000000000100` |
 | SLH-DSA-SHA2-128s verifier (part of X Layer) | `0x786C617965720000000000000000000000000101` |
 
-Network: X Layer mainnet, chain 196. Contracts: [`contracts/LatchQuantum.sol`](../contracts/LatchQuantum.sol). Browser library: [`web/quantum.js`](../web/quantum.js).
+Network: X Layer mainnet, chain 196. Contracts: [`contracts/LatchQuantum.sol`](../contracts/LatchQuantum.sol). Browser library: [`web/quantum.js`](../web/quantum.js), built on X Layer's official SDK, [`xlayer-pqc`](../vendor/xlayer-pqc/SOURCE.md).
 
 ## The three keys
 
@@ -191,6 +191,7 @@ node scripts/quantum-challenge.mjs check-challenge
 | Test | What it covers |
 |---|---|
 | `node audit/quantum/contracts.test.mjs` | The three contracts on a local chain |
+| `node audit/quantum/sdk.test.mjs` | The SDK copy is X Layer's, unchanged, and X Layer's real verifiers accept its signatures |
 | `node audit/quantum/live.test.mjs` | The same contracts against X Layer's real verifiers, USDT0, WOKB and vault factory, read-only |
 | `node audit/quantum/deploy.test.mjs` | The deployment script from start to finish: every stop, resuming, refusing to publish a key that matters, and taking the prize back |
 

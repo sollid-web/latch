@@ -2,8 +2,8 @@
 // inputs that the real cryptography library has checked and accepted here first, and 0 for everything else.
 // audit/quantum/live.test.mjs runs the same contracts against X Layer's real verifiers.
 import { concat, createPublicClient, decodeFunctionData, hexToBytes, http, keccak256, toHex } from 'viem';
-import { ml_dsa65 } from '@noble/post-quantum/ml-dsa.js';
-import { slh_dsa_sha2_128s as slh } from '@noble/post-quantum/slh-dsa.js';
+import * as mlDsa from 'xlayer-pqc/ml-dsa';
+import * as slhDsa from 'xlayer-pqc/slh-dsa';
 import { SAFE, SAFE_FACTORY, CHALLENGE, actDigest, createDigest, recoverDigest } from '../../web/quantum.js';
 
 export const ML = '0x786c617965720000000000000000000000000100', SLH = '0x786c617965720000000000000000000000000101';
@@ -16,8 +16,8 @@ export async function verifiers(rpcUrl) {
   for (const a of [ML, SLH]) await ask('anvil_setCode', [a, STAND_IN]);
   const say = (at, input, yes) => ask('anvil_setStorageAt', [at, keccak256(input), toHex(yes ? 1 : 0, { size: 32 })]);
   /** Checks a signature for real, then lets the stand-in give that answer. Returns the answer. */
-  const ml = async (key, sig, digest) => { let yes = false; try { yes = ml_dsa65.verify(hexToBytes(sig), hexToBytes(digest), hexToBytes(key)); } catch { /* wrong sizes: no */ } await say(ML, concat([key, sig, digest]), yes); return yes; };
-  const sl = async (key, sig, digest) => { let yes = false; try { yes = slh.verify(hexToBytes(sig), hexToBytes(digest), hexToBytes(key)); } catch { /* wrong sizes: no */ } await say(SLH, concat([key, digest, sig]), yes); return yes; };
+  const ml = async (key, sig, digest) => { let yes = false; try { yes = mlDsa.verify(hexToBytes(key), hexToBytes(digest), hexToBytes(sig)); } catch { /* wrong sizes: no */ } await say(ML, concat([key, sig, digest]), yes); return yes; };
+  const sl = async (key, sig, digest) => { let yes = false; try { yes = slhDsa.verify(hexToBytes(key), hexToBytes(digest), hexToBytes(sig)); } catch { /* wrong sizes: no */ } await say(SLH, concat([key, digest, sig]), yes); return yes; };
   const read = (address, abi, functionName) => pub.readContract({ address, abi, functionName });
   async function teach(to, data) {
     let d; try { d = decodeFunctionData({ abi: [...SAFE, ...SAFE_FACTORY, ...CHALLENGE].filter((x) => x.type === 'function'), data }); } catch { return; }

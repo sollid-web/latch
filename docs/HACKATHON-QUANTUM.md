@@ -79,6 +79,8 @@ Latch Quantum uses both of X Layer's post-quantum signature verifiers, inside it
 | Every instruction that moves money, together with the wallet | ML-DSA-65 (FIPS 204) | `0x786C617965720000000000000000000000000100` |
 | Recovery, together with the wallet or the ML-DSA key | SLH-DSA-SHA2-128s (FIPS 205) | `0x786C617965720000000000000000000000000101` |
 
+- **Built with X Layer's own post-quantum SDK.** Every key and signature is made with [`xlayer-pqc`](https://github.com/okx/xlayer-sdk/tree/main/pqc/js), used unchanged from `vendor/xlayer-pqc`.
+- **Ready for smart accounts.** A safe's owner can be an ordinary wallet or a smart account that supports ERC-1271, so a wallet that becomes one keeps working.
 - **The contract enforces it, not the website.** Every way to move money or replace keys needs at least one post-quantum signature that X Layer has checked.
 - **Two different kinds of mathematics.** ML-DSA rests on lattices and SLH-DSA on hash functions, so a weakness in one does not carry over to the other. Even then, a second key is always needed.
 - **Added to the wallet, not in place of it.** An old kind of signature and a new kind guard the same instruction.
@@ -115,7 +117,7 @@ What it does not claim: the challenge shows that a stolen wallet key is not enou
 **New, made during the event.** First commit: 30 December 2026, 23:16 UTC.
 
 - `contracts/LatchQuantum.sol`: the safe, the factory and the challenge
-- `web/quantum.js`: post-quantum keys, signatures and password-locked key files in the browser
+- `web/quantum.js`: post-quantum keys, signatures and password-locked key files in the browser, on top of X Layer's SDK
 - The Quantum safe page and the challenge page
 - `scripts/golive-quantum.sh` and `scripts/quantum-challenge.mjs`: rehearsed deployment, the challenge, and independent checks
 - Tests and an internal review in `audit/quantum/`, and this documentation
