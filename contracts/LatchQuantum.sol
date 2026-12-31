@@ -279,6 +279,8 @@ contract LatchQuantumChallenge {
     uint256 public opened;
     uint256 public people;
     mapping(address => uint256) public triesBy;
+    /// @notice The number of a person's first try that the safe refused; 0 if none. contracts/LatchQuantumBadge.sol uses it.
+    mapping(address => uint256) public firstRefused;
 
     event Tried(uint256 indexed number, address indexed by, bool opened, bytes4 reason);
 
@@ -308,6 +310,8 @@ contract LatchQuantumChallenge {
             if (reason == LatchQuantumSafe.CallFailed.selector) revert NotARefusal(why);
         }
         if (triesBy[msg.sender]++ == 0) people++;
-        emit Tried(++tries, msg.sender, ok, reason);
+        uint256 number = ++tries;
+        if (!ok && firstRefused[msg.sender] == 0) firstRefused[msg.sender] = number;
+        emit Tried(number, msg.sender, ok, reason);
     }
 }

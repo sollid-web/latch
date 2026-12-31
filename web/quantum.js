@@ -23,9 +23,15 @@ export const SAFE_FACTORY = parseAbi([
   'error BadQuantumSignature()', 'error BadBackupSignature()', 'error CloneFailed()', 'error BadKeys()'
 ]);
 export const CHALLENGE = parseAbi([
-  'function safe() view returns (address)', 'function tries() view returns (uint256)', 'function opened() view returns (uint256)', 'function people() view returns (uint256)', 'function triesBy(address) view returns (uint256)',
+  'function safe() view returns (address)', 'function tries() view returns (uint256)', 'function opened() view returns (uint256)', 'function people() view returns (uint256)', 'function triesBy(address) view returns (uint256)', 'function firstRefused(address) view returns (uint256)',
   `function tryToOpen(${ACT_ARGS}) returns (bool ok)`,
   'event Tried(uint256 indexed number, address indexed by, bool opened, bytes4 reason)', 'error TooLittleGas()', 'error NotARefusal(bytes reason)'
+]);
+
+export const BADGE = parseAbi([
+  'function challenge() view returns (address)', 'function claim() returns (uint256 number)', 'function claimed() view returns (uint256)',
+  'function ownerOf(uint256 number) view returns (address)', 'function balanceOf(address who) view returns (uint256)', 'function tokenURI(uint256 number) view returns (string)', 'function image(uint256 number) view returns (string)',
+  'event Transfer(address indexed from, address indexed to, uint256 indexed tokenId)', 'error NoRefusedTry()', 'error AlreadyClaimed()', 'error NoSuchBadge()', 'error CannotBeMoved()'
 ]);
 
 const random = (n) => crypto.getRandomValues(new Uint8Array(n));
