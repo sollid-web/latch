@@ -3,7 +3,8 @@
 //   node scripts/build-web.mjs              → public/index.html (Cloudflare site; config deployments/web-config.json or WEB_CONFIG)
 //                                              and public/docs.html, the user guide served at /docs,
 //                                              and public/simulator.html, the "what if" page served at /simulator,
-//                                              and public/journey.html, Latch's story with every trade, served at /journey
+//                                              and public/journey.html, Latch's story with every trade, served at /journey,
+//                                              and public/check.html, the quantum check served at /check
 //   ONCHAIN=1 node scripts/build-web.mjs    → public-onchain/index.html for DeWEB: TapeKit's default X Layer nodes only,
 //                                              no OKX Connect (its relay is off-chain), icon inlined, checked against
 //                                              TapeKit's "100% on-chain" static rule.
@@ -15,6 +16,7 @@ import { checkOnchain } from './check-onchain.mjs';
 import { renderDocs } from '../web/docs.mjs';
 import { renderSimulator } from '../web/simulator.mjs';
 import { renderJourney } from '../web/journey.mjs';
+import { renderCheck } from '../web/check.mjs';
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const ONCHAIN = process.env.ONCHAIN === '1';
@@ -95,6 +97,7 @@ if (ONCHAIN) {
 } else {
   fs.copyFileSync(path.join(root, 'web/icon.png'), path.join(outDir, 'icon.png'));
   fs.copyFileSync(path.join(root, 'web/og.png'), path.join(outDir, 'og.png'));
+  fs.copyFileSync(path.join(root, 'web/og-check.png'), path.join(outDir, 'og-check.png'));
   fs.rmSync(path.join(outDir, 'v1.html'), { force: true });
   const bundle = async (file, format) => (await build({ entryPoints: [path.join(root, file)], bundle: true, minify: true, format, target: ['es2022'], write: false, legalComments: 'none' })).outputFiles[0].text;
   const chip = await import('data:text/javascript;base64,' + Buffer.from(await bundle('web/strategy.js', 'esm')).toString('base64'));
@@ -106,5 +109,8 @@ if (ONCHAIN) {
   const site = JSON.parse(fs.readFileSync(path.join(root, 'deployments/web-config.json'), 'utf8')), trades = JSON.parse(fs.readFileSync(path.join(root, 'web/trades.json'), 'utf8'));
   fs.writeFileSync(path.join(outDir, 'journey.html'), renderJourney({ fonts, site, trades, script: (await bundle('web/journey-page.js', 'iife')).replace(/<\/script/gi, '<\\/script') }));
   console.log('public/journey.html written (served at /journey)');
+  const live = { safe: !!config.quantumFactory, challenge: !!config.quantumChallenge };
+  fs.writeFileSync(path.join(outDir, 'check.html'), renderCheck({ fonts, live, script: (await bundle('web/check-page.js', 'iife')).replace(/<\/script/gi, '<\\/script') }));
+  console.log('public/check.html written (served at /check)');
   console.log(`public/index.html written (${(html.length / 1024).toFixed(0)} KiB) for vault factory ${config.factory2}`);
 }

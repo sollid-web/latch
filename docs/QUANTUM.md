@@ -12,7 +12,11 @@ A public challenge shows it working: a real safe whose wallet key is published f
 
 | Part | Address |
 |---|---|
-| Factory, safe template, challenge and badge | Not deployed yet. `scripts/golive-quantum.sh` writes them to `deployments/web-config.json` as `quantumFactory` and `quantumChallenge` |
+| LatchQuantumFactory | `0x29079C14fB3B357af16209D4FCc8855D49E41991` |
+| LatchQuantumSafe template | `0xE854767Fd44f33006D3455Bbd36C5b582c062fdC` |
+| The challenge's safe | `0x35123e0D229F02b34b160F09050c9cd24040d354` |
+| LatchQuantumChallenge | `0x8A55EC79859dc23376015DCF63712CdB660d04A5` |
+| LatchQuantumBadge | `0x333c4D0d29De5702e0D68b5Ea2326a23Ea501DD9` |
 | ML-DSA-65 verifier (part of X Layer) | `0x786C617965720000000000000000000000000100` |
 | SLH-DSA-SHA2-128s verifier (part of X Layer) | `0x786C617965720000000000000000000000000101` |
 

@@ -312,18 +312,19 @@ function header() {
 /** The user guide is its own page (web/docs.mjs). The on-chain copy has no such page, so it links to the one on okblatch.xyz. */
 const DOCS = C.onchain ? 'https://okblatch.xyz/docs' : '/docs';
 const docsLink = (text, at = '') => `<a href="${DOCS + at}"${C.onchain ? ' target="_blank" rel="noopener"' : ''}>${text}</a>`;
-/** The simulator and the journey are their own pages too (web/simulator.mjs, web/journey.mjs). */
+/** The simulator, the journey and the quantum check are their own pages too (web/simulator.mjs, web/journey.mjs, web/check.mjs). */
 const ownPage = (path, text) => `<a href="${C.onchain ? 'https://okblatch.xyz' : ''}${path}"${C.onchain ? ' target="_blank" rel="noopener"' : ''}>${text}</a>`;
 const simLink = (text) => ownPage('/simulator', text);
 const journeyLink = (text) => ownPage('/journey', text);
+const checkLink = (text) => ownPage('/check', text);
 const pageLink = ([id, label]) => `<a href="#/${id === 'home' ? '' : id}" class="${S.page === id ? 'on' : ''}" ${S.page === id ? 'aria-current="page"' : ''}>${label}</a>`;
-const navLinks = () => PAGES.map(pageLink).join('') + simLink('Simulator') + journeyLink('Journey') + docsLink('Docs');
+const navLinks = () => PAGES.map(pageLink).join('') + simLink('Simulator') + checkLink('Quantum check') + journeyLink('Journey') + docsLink('Docs');
 /** The top menu: the everyday pages, and the rest under "More", so it always fits on one line. */
 const FRONT = new Set(['home', 'create', 'vaults', 'activity']);
 function topLinks() {
   const rest = PAGES.filter(([id]) => !FRONT.has(id)), here = rest.some(([id]) => id === S.page);
   return PAGES.filter(([id]) => FRONT.has(id)).map(pageLink).join('') + docsLink('Docs')
-    + `<details class="more" data-k="menu:more" ${S.open['menu:more'] ? 'open' : ''}><summary id="nav-more" class="${here ? 'on' : ''}">More</summary><div class="more-l">${simLink('Simulator')}${rest.map(pageLink).join('')}${journeyLink('Journey')}</div></details>`;
+    + `<details class="more" data-k="menu:more" ${S.open['menu:more'] ? 'open' : ''}><summary id="nav-more" class="${here ? 'on' : ''}">More</summary><div class="more-l">${simLink('Simulator')}${checkLink('Quantum check')}${rest.map(pageLink).join('')}${journeyLink('Journey')}</div></details>`;
 }
 const moreOpen = () => !!document.querySelector('.nav .more[open]');
 function closeMore() { S.open['menu:more'] = false; document.querySelector('.nav .more')?.removeAttribute('open'); }

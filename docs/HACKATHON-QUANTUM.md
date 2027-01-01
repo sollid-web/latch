@@ -36,7 +36,7 @@ Latch Quantum is a safe on X Layer for OKB and tokens. Anything leaving it needs
 
 The safe can also own Latch's trading vaults, which buy OKB on dips and take profit on rises. The vault keeps trading by its rules, and withdrawing from it needs both signatures.
 
-To let anyone check the claim, there is a public challenge. We made a real safe, put a prize in it, and published its wallet's private key. Anyone can use that key to try to take the prize. Every recorded try is on X Layer, and anyone who recorded a try with that key and was refused can claim a badge for it.
+To let anyone check the claim, there is a public challenge. We made a real safe and published its wallet's private key. Anyone can use that key to try to open it. Every recorded try is on X Layer, and anyone who recorded a try with that key and was refused can claim a badge for it.
 
 ## Team
 
@@ -93,17 +93,15 @@ What it does not claim: the challenge shows that a stolen wallet key is not enou
 
 ## Contracts and transactions
 
-**FILL IN after deployment.** The addresses are in `deployments/web-config.json`; the transaction links are on each address's OKLink page.
-
 | What | Address or transaction |
 |---|---|
-| LatchQuantumFactory | **FILL IN** `https://www.oklink.com/xlayer/address/…` |
-| LatchQuantumSafe template | **FILL IN** (printed by the script) |
-| Challenge safe | **FILL IN** |
-| LatchQuantumChallenge | **FILL IN** |
-| LatchQuantumBadge | **FILL IN** (`badge` in `quantumChallenge`) |
-| A safe being created | **FILL IN** `https://www.oklink.com/xlayer/tx/…` (`keyTx` in `quantumChallenge`) |
-| Money leaving with both signatures (the test withdrawal) | **FILL IN** |
+| LatchQuantumFactory | [`0x29079C14fB3B357af16209D4FCc8855D49E41991`](https://www.oklink.com/xlayer/address/0x29079C14fB3B357af16209D4FCc8855D49E41991) |
+| LatchQuantumSafe template | [`0xE854767Fd44f33006D3455Bbd36C5b582c062fdC`](https://www.oklink.com/xlayer/address/0xE854767Fd44f33006D3455Bbd36C5b582c062fdC) |
+| Challenge safe | [`0x35123e0D229F02b34b160F09050c9cd24040d354`](https://www.oklink.com/xlayer/address/0x35123e0D229F02b34b160F09050c9cd24040d354) |
+| LatchQuantumChallenge | [`0x8A55EC79859dc23376015DCF63712CdB660d04A5`](https://www.oklink.com/xlayer/address/0x8A55EC79859dc23376015DCF63712CdB660d04A5) |
+| LatchQuantumBadge | [`0x333c4D0d29De5702e0D68b5Ea2326a23Ea501DD9`](https://www.oklink.com/xlayer/address/0x333c4D0d29De5702e0D68b5Ea2326a23Ea501DD9) |
+| A safe being created | [`0x614c385f…53312f`](https://www.oklink.com/xlayer/tx/0x614c385fe0d8c9c18a5b6afd4d7afedbc6c7d0aa2aaaafdc3beeccbe7e53312f) |
+| Money leaving with both signatures (our test withdrawal) | [`0x56c58ddc…81b18c`](https://www.oklink.com/xlayer/tx/0x56c58ddc28c531860d4f5bc9956075b2ece71d9ac839cb0819291bf85e81b18c) |
 | A try with the public wallet key, refused | **FILL IN** |
 | A badge being claimed | **FILL IN** |
 | Recovery with the backup key and one other key | **FILL IN**, or remove this row if none was made |
@@ -111,9 +109,10 @@ What it does not claim: the challenge shows that a stolen wallet key is not enou
 
 ## How to verify
 
-1. Open https://okblatch.xyz/#/challenge, read the published key, and try to take the prize. Checking a try costs nothing.
-2. Read the verified source of the five contracts on OKLink or Sourcify.
-3. Repeat the proof against X Layer's real verifiers. It needs no key and sends nothing: see [Check it yourself](QUANTUM.md#check-it-yourself).
+1. Open https://okblatch.xyz/check and paste any wallet address. If it has sent a transaction on X Layer, the page works out its public key from that transaction.
+2. Open https://okblatch.xyz/#/challenge, read the published key, and try to open the safe. Checking a try costs nothing.
+3. Read the verified source of the five contracts on Sourcify.
+4. Repeat the proof against X Layer's real verifiers. It needs no key and sends nothing: see [Check it yourself](QUANTUM.md#check-it-yourself).
 
 ## What is new
 
@@ -123,6 +122,7 @@ What it does not claim: the challenge shows that a stolen wallet key is not enou
 - `contracts/LatchQuantumBadge.sol`: the soulbound badge, with its picture made on chain
 - `web/quantum.js`: post-quantum keys, signatures and password-locked key files in the browser, on top of X Layer's SDK
 - The Quantum safe page and the challenge page
+- The quantum check at `/check`: shows whether a wallet's public key is already on a blockchain, and works it out from one of its own transactions
 - `scripts/golive-quantum.sh` and `scripts/quantum-challenge.mjs`: rehearsed deployment, the challenge, and independent checks
 - Tests and an internal review in `audit/quantum/`, and this documentation
 
@@ -143,8 +143,8 @@ Two minutes, one person, recording the screen. Speak slowly. Record each part on
 
 | Time | On screen | Say |
 |---|---|---|
-| 0:00–0:12 | The challenge page, with the prize | "This is a real safe on X Layer with real money in it. And this is its wallet's private key. We published it. Go on, take the money." |
-| 0:12–0:35 | Press the button that checks a try for free, and wait for the answer | "I have the wallet key, so I can sign as the owner. The safe says no. It also wants a post-quantum signature, and the wallet key cannot make one." |
+| 0:00–0:12 | The check page: paste your address and wait until the squares appear | "Your wallet's public key is already on the blockchain. Here is mine, worked out from my first transaction. It is what a future quantum computer would need." |
+| 0:12–0:35 | The challenge page. Press the button that checks a try for free, and wait for the answer | "This safe on X Layer is different. We published its wallet's private key. I have the wallet key, so I can sign as the owner. The safe says no. It also wants a post-quantum signature, and the wallet key cannot make one." |
 | 0:35–0:50 | The list of tries, one try opened on OKLink, then a badge | "People's tries are recorded on X Layer. You can open each one and read the refusal. If your recorded try was refused, you can claim this badge. It is bound to your wallet." |
 | 0:50–1:15 | Your own safe. Send a small amount out: choose the everyday key file, sign with the wallet, wait until it is done | "This is how the owner uses it. My wallet signs, my key file signs, and X Layer checks both in one transaction. It is done." |
 | 1:15–1:32 | The part of the safe page about replacing keys, without finishing it | "There are three keys and any two control the safe. So no single stolen key can take the money. If my wallet is stolen, the other two move the safe to a new one." |
@@ -157,22 +157,31 @@ Cut out the waiting. If you cut inside a transaction, keep the OKLink page in vi
 
 ## X posts
 
-Post these after the site and the challenge are live, each with its picture. The link goes in the comment, not the post. Replace **[PRIZE]** with what is really in the safe at that moment.
+Post these after the site and the challenge are live, each with its picture. The link goes in the comment, not the post.
 
-**1. The challenge**
+**1. The check**
 
-> We put [PRIZE] in a safe on X Layer.
+> Has your wallet ever sent a transaction?
 >
-> Then we published the private key of the wallet that owns it.
+> Then its public key is already on the blockchain. That is what a future quantum computer would need to work out your private key.
 >
-> Take the money if you can.
->
-> Put your try on chain. If the safe says no, you can claim a numbered badge.
+> Paste your address and see yours in seconds. Free, nothing to connect.
 
-Picture: the challenge page with the prize and the published key.
+Picture: the check page with a public key drawn as squares.
+Comment: Check yours: https://okblatch.xyz/check
+
+**2. The challenge**
+
+> We published the private key to a wallet on X Layer.
+>
+> Its safe still won't open.
+>
+> Use the key. Put your try on chain. If the safe says no, you get a badge with your number on it. It starts at #1.
+
+Picture: the challenge page with the published key and a badge.
 Comment: The key and the safe are here: https://okblatch.xyz/#/challenge
 
-**2. The benefit**
+**3. The benefit**
 
 > Your wallet gets stolen. The money in your safe stays.
 >
@@ -183,7 +192,7 @@ Comment: The key and the safe are here: https://okblatch.xyz/#/challenge
 Picture: the safe page showing the keys.
 Comment: Make yours: https://okblatch.xyz/#/safe
 
-**3. How it works**
+**4. How it works**
 
 > 3,309 bytes stand between a stolen wallet and your OKB.
 >
@@ -199,10 +208,9 @@ Comment: How it works, and how to check it yourself: https://github.com/sollid-w
 ## Last checks before sending the form
 
 - [ ] Every **FILL IN** on this page is replaced
-- [ ] The challenge page works in a private window and shows the prize
+- [ ] The challenge page works in a private window and shows the key
 - [ ] A badge was claimed once on the site after a refused try
-- [ ] The test amount was withdrawn once before the real prize was added
-- [ ] The challenge's key files are copied to a second place, and both are secret: either one is enough to take the prize
+- [ ] The challenge's key files are copied to a second place, and both are secret: either one is enough to open the safe
 - [ ] The repository is public, with this version on `main`
 - [ ] The video opens without signing in
 - [ ] The form is sent before 6 January 2027, 23:59 UTC
