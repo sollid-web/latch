@@ -73,8 +73,8 @@
       "poolFee": 500,
       "minBuy": "1000000",
       "minSell": "2000",
-      "factory": null,
-      "depositor": null
+      "factory": "0x6De129C3ceF4E152f8912e24f604C03d703615b1",
+      "depositor": "0x6db686064b63Af916AaCaa79d4648FA476CfEb1A"
     },
     {
       "id": "eth-usdg",
@@ -95,8 +95,8 @@
       "poolFee": 500,
       "minBuy": "1000000",
       "minSell": "700000000000000",
-      "factory": null,
-      "depositor": null
+      "factory": "0x12ffd2aa1Ba157955dd85158E4e28598BB408e1A",
+      "depositor": "0x026Fa942Aa07bddeE5DEE3297dB11E9152308136"
     },
     {
       "id": "sol-usdg",
@@ -117,8 +117,8 @@
       "poolFee": 500,
       "minBuy": "1000000",
       "minSell": "20000000",
-      "factory": null,
-      "depositor": null
+      "factory": "0x27FF5a5287C88ea75E87c69193C3BD9129Fb7a61",
+      "depositor": "0x218c64CA06BFb667347791808B4b8b30bAF316bF"
     }
   ]
 }

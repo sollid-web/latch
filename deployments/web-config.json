@@ -26,5 +26,14 @@
   "npm": "https://www.npmjs.com/package/latch-xlayer",
   "iconUrl": "https://raw.githubusercontent.com/sollid-web/latch/main/web/icon.png",
   "factory2Old": "0x9C647a631fe59813c430D03330C3A4Da21df6428",
-  "depositorOld": "0x948ea5060786167f1d9f7fdfbF3301c59893E3D4"
+  "depositorOld": "0x948ea5060786167f1d9f7fdfbF3301c59893E3D4",
+  "quantumFactory": "0x29079C14fB3B357af16209D4FCc8855D49E41991",
+  "quantumChallenge": {
+    "contract": "0x8A55EC79859dc23376015DCF63712CdB660d04A5",
+    "safe": "0x35123e0D229F02b34b160F09050c9cd24040d354",
+    "walletKey": "0xd8d70bb5b85527889fee2cee718e7423175b19728d27ced106ec3f80663a9967",
+    "startBlock": 80032792,
+    "keyTx": "0x614c385fe0d8c9c18a5b6afd4d7afedbc6c7d0aa2aaaafdc3beeccbe7e53312f",
+    "badge": "0x333c4D0d29De5702e0D68b5Ea2326a23Ea501DD9"
+  }
 }
