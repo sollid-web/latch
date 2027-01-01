@@ -4,8 +4,9 @@
 #
 #   ./scripts/golive-pair.sh okb-usdc        (then okb-usdg, btc-usdg, eth-usdg, sol-usdg)
 #
-# Needs in keeper/.env (never committed): OWNER_PRIVATE_KEY, and PAIRS_KEEPER_PRIVATE_KEY, a new wallet used only by
-# the pairs' agent. It must differ from the owner and from the USDT0/OKB agent (KEEPER_PRIVATE_KEY).
+# Needs in keeper/.env (never committed): OWNER_PRIVATE_KEY, and for the first pair PAIRS_KEEPER_PRIVATE_KEY, a new wallet
+# used only by the pairs' agent. Later pairs take that wallet's address from deployments/pairs.json, without its key.
+# It must differ from the owner and from the USDT0/OKB agent (KEEPER_PRIVATE_KEY).
 #
 # 1. Checks the pair's tokens, pool and settings against mainnet and today's live factory.
 # 2. Rehearsal on a local copy of mainnet (free): deploys both, checks every setting, then creates a vault, adds money
@@ -27,9 +28,12 @@ first(){ awk '{print $1}'; }
 lc(){ printf '%s' "$1" | tr A-F a-f; }
 yes_or_stop(){ printf '\n%s\nType YES to continue: ' "$1"; read -r ans; [ "$ans" = "YES" ] || fail "stopped by you; nothing more was sent"; }
 [ -n "$ID" ] || fail "say which pair, for example: ./scripts/golive-pair.sh okb-usdc"
-: "${OWNER_PRIVATE_KEY:?put OWNER_PRIVATE_KEY in keeper/.env}" "${PAIRS_KEEPER_PRIVATE_KEY:?put PAIRS_KEEPER_PRIVATE_KEY in keeper/.env}"
+: "${OWNER_PRIVATE_KEY:?put OWNER_PRIVATE_KEY in keeper/.env}"
 for tool in forge cast anvil node python3; do command -v "$tool" >/dev/null || fail "$tool is not installed (Foundry: https://getfoundry.sh)"; done
-OWNER=$(cast wallet address --private-key "$OWNER_PRIVATE_KEY"); AGENT=$(cast wallet address --private-key "$PAIRS_KEEPER_PRIVATE_KEY")
+OWNER=$(cast wallet address --private-key "$OWNER_PRIVATE_KEY"); SAVED_AGENT=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1])).get("hostedKeeper") or "")' "$PAIRS")
+if [ -n "${PAIRS_KEEPER_PRIVATE_KEY:-}" ]; then AGENT=$(cast wallet address --private-key "$PAIRS_KEEPER_PRIVATE_KEY"); AS_AGENT=(--private-key "$PAIRS_KEEPER_PRIVATE_KEY")
+else AGENT="$SAVED_AGENT"; AS_AGENT=(--from "$AGENT" --unlocked); fi # --unlocked works only on the rehearsal's local copy
+[ -n "$AGENT" ] || fail "put PAIRS_KEEPER_PRIVATE_KEY in keeper/.env: this is the first pair, so its agent wallet is not in $PAIRS yet"
 [ "$(lc "$AGENT")" != "$(lc "$OWNER")" ] || fail "the pairs agent must not be the owner wallet"
 if [ -n "${KEEPER_PRIVATE_KEY:-}" ]; then
   [ "$(lc "$AGENT")" != "$(lc "$(cast wallet address --private-key "$KEEPER_PRIVATE_KEY")")" ] || fail "the pairs agent must be a new wallet, not the USDT0/OKB agent: two agents on one wallet block each other's transactions"
@@ -56,7 +60,6 @@ PY
 }
 POOL=$(pin pool) || fail "no pair \"$ID\" in $PAIRS"
 [ -z "$(pin factory)" ] || fail "$ID is already deployed (factory $(pin factory))"
-SAVED_AGENT=$(pin hostedKeeper)
 [ -z "$SAVED_AGENT" ] || [ "$(lc "$SAVED_AGENT")" = "$(lc "$AGENT")" ] || fail "the other pairs use agent $SAVED_AGENT, but PAIRS_KEEPER_PRIVATE_KEY is $AGENT"
 QUOTE=$(pin quote.address); BASE=$(pin base.address); QSYM=$(pin quote.symbol)
 PINS="($(pin processor),$(pin circuitId),$(pin router),$POOL,$QUOTE,$BASE,$(pin treasury),$AGENT,$(pin twapWindow),$(pin slippageBps),$(pin minBuy),$(pin minSell))"
@@ -92,7 +95,7 @@ if [ -z "${NEW_FACTORY:-}" ]; then
   bal(){ cast call "$1" 'balanceOf(address)(uint256)' "$2" --rpc-url "$FORK" | first; }
   tx(){ cast send "$@" --rpc-url "$FORK" >/dev/null; }
   cast rpc anvil_setBalance "$T" 0x56BC75E2D63100000 --rpc-url "$FORK" >/dev/null
-  cast rpc anvil_impersonateAccount "$POOL" --rpc-url "$FORK" >/dev/null
+  for a in "$POOL" "$AGENT"; do cast rpc anvil_impersonateAccount "$a" --rpc-url "$FORK" >/dev/null; done
   START=$(bal "$QUOTE" "$T")
   tx "$QUOTE" 'transfer(address,uint256)' "$T" 5000000 --from "$POOL" --unlocked || fail "rehearsal: could not get test $QSYM on the copy"
   tx "$F" 'createVault(uint8,uint8,address,uint256,uint256,uint256,uint256,uint256,uint256,address)' 0 0 "$SAVINGS" 1000000 1000000 3000000 1000000000000 1000000000000 0 "$ZERO" --private-key "$TK" || fail "rehearsal: createVault failed"
@@ -101,7 +104,7 @@ if [ -z "${NEW_FACTORY:-}" ]; then
   tx "$D" 'deposit(address,address,uint256)' "$QUOTE" "$V" 5000000 --private-key "$TK" || fail "rehearsal: adding money through the helper failed"
   [ "$(bal "$QUOTE" "$V")" = 5000000 ] || fail "rehearsal: the vault did not receive exactly 5 $QSYM"
   WAS=$(bal "$BASE" "$SAVINGS")
-  tx "$V" 'tick()' --private-key "$PAIRS_KEEPER_PRIVATE_KEY" --gas-limit 3000000 || fail "rehearsal: the agent's trade failed. If the market is moving fast right now, that is the vault's guard at work: try again in 30 minutes"
+  tx "$V" 'tick()' "${AS_AGENT[@]}" --gas-limit 3000000 || fail "rehearsal: the agent's trade failed. If the market is moving fast right now, that is the vault's guard at work: try again in 30 minutes"
   [ "$(bal "$QUOTE" "$V")" = 3990000 ] || fail "rehearsal: the vault should hold 3.99 $QSYM after a 1 $QSYM trade and its 1% fee"
   [ "$(bal "$BASE" "$SAVINGS")" != "$WAS" ] || fail "rehearsal: nothing arrived in the savings wallet"
   if cast call "$V" 'withdraw(address,address,uint256)' "$QUOTE" "$AGENT" 1 --from "$AGENT" --rpc-url "$FORK" >/dev/null 2>&1; then fail "rehearsal: the agent could withdraw"; fi

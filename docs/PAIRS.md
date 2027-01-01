@@ -86,6 +86,7 @@ PAIRS_KEEPER_PRIVATE_KEY=0x…
 ```
 
 Send its address a little OKB for gas, for example 0.05 OKB. It must be a new wallet, not the owner's or the current agent's.
+Only the first pair needs the key here. Later pairs take the wallet's address from `deployments/pairs.json`.
 
 **2. Rehearse.** Free, on a local copy of mainnet:
 
