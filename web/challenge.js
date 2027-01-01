@@ -181,12 +181,15 @@ const list = (a) => (a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + ' a
 const inside = (held) => held.filter((h) => h.amount > 0n);
 const contents = (held) => list((inside(held).length ? inside(held) : held.slice(0, 1)).map(amount));
 
+/** What the page is about: 'prize' while the safe holds money, 'lock' while it holds nothing, 'opened' once a try got in; '' before the first reading. */
+const story = () => (!X.d ? '' : X.d.opened > 0n ? 'opened' : inside(X.d.held).length ? 'prize' : 'lock');
+
 function recipient() {
   const t = X.to.trim();
   if (!t) return S.account || null;
   if (!isAddress(t)) throw new Error('That is not a wallet address. It starts with 0x and has 42 characters.');
   if (same(t, WALLET.address)) throw new Error('That is the wallet with the published key: anyone can empty it. Use your own address.');
-  if (same(t, Q.safe) || same(t, ZERO)) throw new Error('Money sent there would not reach you. Use your own address.');
+  if (same(t, Q.safe) || same(t, ZERO)) throw new Error('Anything sent there would not reach you. Use your own address.');
   return getAddress(t);
 }
 /** Builds and really signs an order to pay out everything in the safe. Returns what is needed to show and to send it. */
@@ -227,7 +230,7 @@ async function check() {
   try {
     const { t, args } = await makeTry((x) => { r.t = x; draw(); });
     r.t = t; r.answer = await ask(args); draw();
-    r.after = await holdings();
+    [r.after, r.now] = await Promise.all([holdings(), safeState()]);
   } catch (e) { r.err = said(e); }
   X.busy = ''; draw();
 }
@@ -291,31 +294,45 @@ function keyBlock() {
   const k = Q.walletKey.toLowerCase(), age = Date.now() - X.since, fresh = X.since && age < 1100;
   return `<div class="qc-key ${fresh ? 'fresh' : ''}" ${fresh ? `style="--t:-${age}ms"` : ''}><code id="qc-k">${esc(k)}</code>${fresh ? `<div class="qc-mask" aria-hidden="true">${'•'.repeat(66)}</div>` : ''}</div>`;
 }
+const TITLE = { '': 'Its safe asks for a second key.', prize: 'Take the money if you can.', lock: 'Its safe still will not open.', opened: 'The safe has been opened.' };
 function hero() {
-  const d = X.d, open = d && d.opened > 0n, has = d && inside(d.held).length;
-  const prize = !d ? `<p class="qc-prize wait" role="status">${X.down ? 'X Layer is not answering' : 'Reading the safe…'}</p>`
-    : `<p class="qc-prize num ${has ? '' : 'none'}">${has ? inside(d.held).map((h) => `<span>${esc(amount(h))}</span>`).join('') : d.nonce > 0n ? 'The safe is empty' : 'The prize is not in yet'}</p>`;
-  const under = !d ? (X.down ? 'What is in the safe cannot be shown until the chain answers. This page keeps trying.' : '')
-    : has ? 'In the safe right now, read from X Layer.' : open ? 'Read from X Layer just now.' : 'The safe holds nothing right now. You can still try both locks: the safe checks a try the same way.';
+  const d = X.d, now = story();
   return `<section class="wrap qc-hero">
     <h1><span>Here is the key to this wallet.</span></h1>
     ${keyBlock()}
     <div class="qc-under"><button class="btn quiet sm" id="qc-copy" data-a="challenge:copy">${X.copied ? 'Copied' : 'Copy the key'}</button>
       <p>It is the real private key of wallet ${link(WALLET.address)}, published on purpose. <b>Do not send anything to that wallet:</b> anyone can take it.</p></div>
-    <div class="qc-ask"><div><h2 class="qc-h">${open ? 'The safe has been opened.' : 'Take the money if you can.'}</h2>
-      <p class="lead">${open ? 'A try got through, so its money went where that try said.' : 'That wallet owns a safe on X Layer. For a normal wallet, the key is all it takes to empty it. This safe asks for one more signature.'}</p>
-      ${open ? '' : `<div class="cta-row qc-cta"><button class="btn primary lg" id="qc-check-top" data-a="challenge:check" ${X.busy || S.busy ? 'aria-disabled="true"' : ''}>${X.busy === 'check' ? 'Checking…' : 'Check for free'}</button><span class="muted">No wallet needed</span></div>`}</div>
-      <div class="qc-pot">${prize}<p class="muted">${under}</p><p class="qc-safe">Safe ${link(Q.safe)}</p>
+    <div class="qc-ask"><div><h2 class="qc-h">${TITLE[now]}</h2>
+      <p class="lead">${now === 'opened' ? 'A try got through, so its money went where that try said.' : 'That wallet owns a safe on X Layer. The key above is enough to empty any normal wallet. This safe asks for one more signature.'}</p>
+      ${now === 'opened' ? '' : `<div class="cta-row qc-cta"><button class="btn primary lg" id="qc-check-top" data-a="challenge:check" ${X.busy || S.busy ? 'aria-disabled="true"' : ''}>${X.busy === 'check' ? 'Checking…' : 'Check for free'}</button><span class="muted">No wallet needed</span></div>`}</div>
+      <div class="qc-pot">${now === 'lock' ? nextTry(d) : pot(d, now)}<p class="qc-safe">Safe ${link(Q.safe)}${d && now !== 'opened' && d.nonce > 0n ? `. ${outside(d.nonce)}` : ''}</p>
         ${X.down ? '<button class="btn quiet sm" id="qc-again" data-a="challenge:again">Read again</button>' : ''}</div></div>
     ${X.down && d ? `<p class="err" role="status">X Layer is not answering. These numbers were read ${ago(d.at / 1000)}.</p>` : ''}
     ${d ? notes(d) : ''}</section>`;
+}
+/** Orders the safe carried out that did not come through the challenge contract. Each needed two of the three keys. */
+const outside = (n) => `Outside this challenge it has accepted ${n === 1n ? 'one order' : count(n) + ' orders'}, signed with two of its keys. ${link(Q.safe, 'address', 'See its history')}`;
+function pot(d, now) {
+  if (!d) return `<p class="qc-prize wait" role="status">${X.down ? 'X Layer is not answering' : 'Reading the safe…'}</p>${X.down ? '<p class="muted">The challenge cannot be shown until the chain answers. This page keeps trying.</p>' : ''}`;
+  const has = inside(d.held);
+  return has.length ? `<p class="qc-prize num">${has.map((h) => `<span>${esc(amount(h))}</span>`).join('')}</p><p class="muted">In the safe right now, read from X Layer.</p>`
+    : '<p class="qc-prize num none">The safe is empty</p><p class="muted">Read from X Layer just now.</p>';
+}
+/** While the safe holds nothing: the number the next try will get, and the badge that comes with it. */
+function nextTry(d) {
+  const b = badge(), mine = b?.number ? b : null, earns = genuine && same(d.owner, WALLET.address);
+  const src = mine ? mine.src || sketch(d.keyHash, mine.who, String(mine.number)) : earns ? sketch(d.keyHash, S.account) : '';
+  const so = d.tries === 0n ? '' : ` So far: ${count(d.tries)} ${d.tries === 1n ? 'try' : 'tries'} by ${count(d.people)} ${d.people === 1n ? 'person' : 'people'}, and none opened it.`;
+  return `<div class="qc-next ${src ? '' : 'plain'}">${src ? `<img class="qc-pic" src="${esc(src)}" width="600" height="600" alt="${mine ? `Your badge, try number ${String(mine.number)}` : 'How a badge looks'}">` : ''}
+    <div><p class="qc-prize num">${mine ? `You are try #${count(mine.number)}` : `Be try #${count(d.tries + 1n)}`}</p>
+      <p class="muted">${mine ? (mine.owned ? 'Your badge is further down this page.' : 'Your badge is waiting further down this page.')
+        : `The next try on the blockchain gets this number. If someone is faster, yours will be higher.${earns ? ' A refused try made with the key earns a badge that carries your number.' : ''}`}${so}</p></div></div>`;
 }
 /** Things that must be said plainly when the chain shows them. */
 function notes(d) {
   const out = [], first = [...X.rows.values()].filter((r) => r.opened).sort((a, b) => (a.number < b.number ? -1 : 1))[0];
   if (d.opened > 0n) out.push(`The safe was opened ${times(d.opened)} through this challenge. Both signatures on that order were right, so whoever sent it had a valid signature from the quantum key too.${first ? ` It was try number ${count(first.number)}, by ${link(first.by)}: ${txLink(first.hash, 'see the transaction')}.` : ''}`);
-  const direct = d.nonce - d.opened;
-  if (direct > 0n) out.push(`The safe has also accepted ${direct === 1n ? 'one instruction' : count(direct) + ' instructions'} sent to it outside this challenge. ${link(Q.safe, 'address', 'See its history')}.`);
+  if (d.opened > 0n && d.nonce > d.opened) out.push(outside(d.nonce - d.opened) + '.');
   if (!same(d.owner, WALLET.address)) out.push(`This safe now belongs to another wallet, ${link(d.owner)}. The key above no longer signs for it.`);
   if (!same(d.safe, Q.safe)) out.push('The challenge contract points at a different safe than the one shown here. Do not rely on this page until that is fixed.');
   return out.map((t) => `<p class="note qc-note" role="status">${t}</p>`).join('');
@@ -336,13 +353,13 @@ function locks() {
 function tryPanel() {
   const busy = X.busy || S.busy, off = busy ? 'aria-disabled="true"' : '', sent = X.busy === 'send' && S.txs[0]?.label === 'Your try' && S.txs[0].state === 'sent';
   const mode = (id, title, text) => `<button role="radio" id="qc-m-${id}" aria-checked="${X.mode === id}" class="mode ${X.mode === id ? 'sel' : ''}" data-a="challenge:mode" data-m="${id}"><b>${title}</b><span>${text}</span></button>`;
-  const what = X.d && inside(X.d.held).length ? `everything in the safe (${esc(contents(X.d.held))})` : 'whatever is in the safe';
+  const empty = X.d && !inside(X.d.held).length, what = X.d && !empty ? `an order that pays out everything in the safe (${esc(contents(X.d.held))})` : 'an order to the safe';
   return `<section class="wrap block"><h2>Try it yourself</h2>
-    <p class="qc-in">Your browser writes an order that pays out ${what}. It signs the order with the published key, then with a quantum key. Choose which:</p>
+    <p class="qc-in">Your browser writes ${what}. It signs the order with the published key, then with a quantum key.${empty ? ` The safe holds nothing right now, so the order asks for ${esc(contents(X.d.held))}. Both signatures are checked just the same.` : ''} Choose the quantum key:</p>
     <div class="modes" role="radiogroup" aria-label="Which quantum key to use">
       ${mode('own', 'A new key of my own', 'Your browser makes a fresh quantum key and signs with it properly.')}
       ${mode('forged', 'Pretend to be the real key', 'Show the safe its own public key, taken from the chain, with a signature made by another key.')}</div>
-    <div class="form qc-form"><label for="qc-to">Where should the money go?<input id="qc-to" data-keep inputmode="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="0x…" value="${esc(X.to)}" aria-describedby="qc-to-h" ${X.toErr ? 'aria-invalid="true"' : ''}>
+    <div class="form qc-form"><label for="qc-to">${empty || !X.d ? 'Which address should the order name?' : 'Where should the money go?'}<input id="qc-to" data-keep inputmode="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="0x…" value="${esc(X.to)}" aria-describedby="qc-to-h" ${X.toErr ? 'aria-invalid="true"' : ''}>
       <small id="qc-to-h" class="${X.toErr ? 'bad' : ''}">${X.toErr ? esc(X.toErr) : S.account ? `Leave it empty to use your connected wallet, ${esc(short(S.account))}.` : 'Your own X Layer address. Leave it empty and the free check uses a made-up one.'}</small></label></div>
     <div class="qc-ways"><div><button class="btn primary lg" id="qc-check" data-a="challenge:check" ${off}>${X.busy === 'check' ? 'Checking…' : 'Check for free'}</button>
         <p>No wallet needed. The real safe gives its real answer, and nothing is saved.</p></div>
@@ -379,7 +396,7 @@ function checkCard() {
   const { t, answer: a, after } = r, q = t?.quantum, rows = [];
   if (t) {
     rows.push(stepRow(t.wallet.ok ? 'ok' : 'no', t.wallet.ok ? 'The wallet signature is right' : 'The wallet signature does not fit',
-      `${t.empty ? `The safe is empty, so the order asks for ${esc(t.asked)}` : `The order pays ${esc(t.asked)}`} to ${link(t.to)}${t.made ? ' (a made-up address)' : ''}. Your browser signed it with the published key and checked the result: it was signed by ${link(t.wallet.signer)}, ${t.wallet.ok ? 'the owner of the safe' : 'which does not own the safe any more'}.`));
+      `The order ${t.empty ? 'asks for' : 'pays'} ${esc(t.asked)} to ${link(t.to)}${t.made ? ' (a made-up address)' : ''}. Your browser signed it with the published key and checked the result: it was signed by ${link(t.wallet.signer)}, ${t.wallet.ok ? 'the owner of the safe' : 'which does not own the safe any more'}.`));
   }
   if (q) {
     rows.push(t.mode === 'own'
@@ -394,10 +411,14 @@ function checkCard() {
     const early = a.refused === 'WrongKey' || a.refused === 'BadQuantumSignature';
     rows.push(stepRow('no', 'The safe refused', `${REASONS[a.refused] || 'It gave the reason ' + esc(a.refused)}. This is the real safe’s own answer (<code>${esc(a.refused)}</code>).${early ? ' It checks the quantum key first, so it stopped there. The right wallet signature did not help.' : ''}`));
   }
-  if (after) {
+  if (after && t.empty) {
+    const as = r.now.nonce === t.state.nonce && same(r.now.owner, t.state.owner) && same(r.now.keyHash, t.state.keyHash);
+    rows.push(as ? stepRow('ok', 'Nothing in the safe changed', 'It was read again after the check: the same owner, the same quantum key, and no new order accepted.')
+      : stepRow('no', 'The safe changed a moment ago', `This check sends nothing, so something else changed it: ${link(Q.safe, 'address', 'see its history')}.`));
+  } else if (after) {
     const less = after.some((h, i) => h.amount < t.held[i].amount);
     rows.push(less ? stepRow('no', 'The safe holds less than a moment ago', `It now holds ${esc(contents(after))}. This check sends nothing, so something else moved it: ${link(Q.safe, 'address', 'see its history')}.`)
-      : stepRow('ok', t.empty ? 'There was nothing to move' : 'The money did not move', `The safe was read again after the check: ${esc(contents(after))}.`));
+      : stepRow('ok', 'The money did not move', `The safe was read again after the check: ${esc(contents(after))}.`));
   }
   const word = r.err ? 'No answer' : !a ? 'Checking…' : a.accepted ? 'It would open' : a.refused === 'CallFailed' ? 'Payment failed' : 'Refused';
   return `<div class="qc-out ${a?.accepted ? 'yes' : a ? 'no' : ''}" role="status"><p class="qc-word">${word}</p><ol class="qc-steps">${rows.join('')}</ol>${r.err ? `<p class="err">${esc(r.err)}</p>` : ''}</div>`;
@@ -406,10 +427,10 @@ const SHARE = 'https://okblatch.xyz/#/challenge';
 function sentCard() {
   const s = X.sent; if (!s) return '';
   const text = s.opened ? `I opened the safe in the Latch challenge on X Layer. Try number ${count(s.number)}.\n\n${SHARE}`
-    : `The private key to this wallet is public, and the safe it owns still will not open.\n\nI tried to take ${s.empty ? 'what is inside' : s.asked} on X Layer. The safe refused. I am try number ${count(s.number)}.\n\nYour turn: ${SHARE}`;
+    : `The private key to this wallet is public, and the safe it owns still will not open.\n\nI tried to ${s.empty ? 'open it' : 'take ' + s.asked} on X Layer. The safe refused. I am try number ${count(s.number)}.\n\nYour turn: ${SHARE}`;
   return `<div class="qc-out ${s.opened ? 'yes' : 'no'}" role="status"><p class="qc-word">${s.opened ? 'It opened' : 'Refused'}</p>
     <p class="qc-num">You are try number <b class="num">${count(s.number)}</b></p>
-    <p>${s.opened ? `Both signatures were right and the safe paid out ${esc(s.asked)}.` : esc(reasonText(s.reason)) + '. The money did not move.'} It is on record: ${txLink(s.hash, 'see your transaction')}.</p>
+    <p>${s.opened ? `Both signatures were right and the safe ${s.empty ? 'carried out your order' : 'paid out ' + esc(s.asked)}.` : esc(reasonText(s.reason)) + (s.empty ? '. The safe stayed shut.' : '. The money did not move.')} It is on record: ${txLink(s.hash, 'see your transaction')}.</p>
     <div class="cta-row"><a class="btn ${badge()?.number && !badge().owned ? 'quiet' : 'primary'}" id="qc-share" href="${shareLink(text)}" target="_blank" rel="noopener">Share on X</a></div></div>`;
 }
 function onRecord() {
@@ -422,13 +443,14 @@ function onRecord() {
   return `<section class="wrap block"><h2>On record so far</h2><dl class="qc-counts">${cell(d?.tries, 'try', 'tries')}${cell(d?.people, 'person', 'people')}${cell(d?.opened, 'time opened', 'times opened')}</dl>${body}</section>`;
 }
 function why() {
-  const open = X.d?.opened > 0n;
-  return `<section class="wrap block split"><div><h2>${open ? 'How the safe decides' : 'Why nobody can take it'}</h2><ul class="plain qc-why">
+  const now = story(), open = now === 'opened';
+  return `<section class="wrap block split"><div><h2>${open ? 'How the safe decides' : now === 'prize' ? 'Why nobody can take it' : 'Why one key does not open it'}</h2><ul class="plain qc-why">
       <li><b>One key is never enough.</b> This safe has three: the wallet key, the quantum key and a backup key. It takes two of them to do anything. Only the wallet key is published.</li>
       <li><b>The blockchain does the checking.</b> X Layer itself verifies the quantum signature, a type called ML-DSA-65. This website has no say in it.</li>
       <li><b>There is no way around.</b> The safe has no admin, no pause and no upgrade. Whoever made it needs two of the keys as well.</li></ul></div>
-    <div><h2>What this proves, and what it does not</h2><p>${open ? 'The refusals show that a stolen wallet key alone does not move money out of this safe. The opening shows that a valid quantum signature does.' : 'It shows that a stolen wallet key alone does not move money out of this safe.'} It does not show that a quantum computer would fail: no known machine is strong enough to test that. The second key uses a US government standard designed for that day, and this challenge does not put that design to the test.</p>
-      ${C.quantumFactory ? '<p><a class="btn quiet" href="#/safe">Make a safe of your own</a></p>' : ''}</div></section>`;
+    <div><h2>What this proves, and what it does not</h2><p>${open ? 'The refusals show that a stolen wallet key alone does not move money out of this safe. The opening shows that a valid quantum signature does.' : `It shows that a stolen wallet key alone does not ${now === 'prize' ? 'move money out of' : 'open'} this safe.`} It does not show that a quantum computer would fail: no known machine is strong enough to test that. The second key uses a US government standard designed for that day, and this challenge does not put that design to the test.</p>
+      ${C.quantumFactory ? '<p><a class="btn quiet" href="#/safe">Make a safe of your own</a></p>' : ''}
+      <p><a href="/check">Is your own wallet exposed to quantum computers?</a></p></div></section>`;
 }
 const devs = () => `<section class="wrap block"><details data-k="qc:dev" ${S.open['qc:dev'] ? 'open' : ''}><summary>For developers: try without this page</summary><div class="qc-dev">
     <p>Nothing here depends on this website, and tries from your own code are welcome. Ask the safe for <code>actDigest(calls, deadline)</code>, sign it with the published key (<code>personal_sign</code> over the 32 bytes) and with ML-DSA-65, then call the challenge. It passes your try to the safe and records the answer:</p>
@@ -459,6 +481,7 @@ const CSS = `<style>
 .qc-prize{display:grid;font-size:clamp(1.75rem,4.4vw,3rem);font-weight:600;line-height:1.1;letter-spacing:-.025em;overflow-wrap:anywhere}
 .qc-prize span+span{font-size:.5em;letter-spacing:-.01em;margin-top:6px;color:#c9d8d1}.qc-prize:is(.wait,.none){font-size:1.6rem;line-height:1.25}.qc-prize.wait{color:var(--muted)}.qc-pot .btn{margin-top:14px}
 .qc-pot .muted{margin-top:8px;font-size:.92rem}.qc-safe{font-size:.92rem;color:var(--muted)}
+.qc-next{display:grid;grid-template-columns:120px minmax(0,1fr);gap:20px;align-items:start;margin-bottom:12px}.qc-next.plain{grid-template-columns:1fr}.qc-next .qc-prize{font-size:clamp(1.75rem,3vw,2.25rem)}
 .qc-note{max-width:none;margin-top:16px}
 .qc-door{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.55fr);gap:16px}
 .qc-lock{border:1px solid var(--line-2);border-radius:var(--r-l);padding:22px 24px;background:rgba(17,33,29,.7)}
@@ -499,6 +522,7 @@ const CSS = `<style>
   .qc-hero{padding-top:32px}.qc-key{margin:16px 0 14px}.qc-key code,.qc-mask{font-size:7.53cqw;line-height:1.22}
   .qc-under{flex-direction:column;align-items:flex-start;gap:12px}.qc-ask{grid-template-columns:1fr;gap:24px;margin-top:36px}
   .qc-ask>div:first-child{order:0}.qc-pot{padding-left:16px}
+  .qc-next{grid-template-columns:96px minmax(0,1fr);gap:16px}
   .qc-door,.qc-ways{grid-template-columns:1fr}.qc-ways{gap:20px}.qc-ways .btn{padding:0 12px}.qc .modes{grid-template-columns:1fr}
   .qc-lock{padding:18px}.qc-lock.shut{flex-direction:column;gap:18px}.qc-lock .qc-print{width:100%;max-width:220px}
   .qc-badge{grid-template-columns:104px minmax(0,1fr);gap:16px;align-items:start}.qc-badge.own{grid-template-columns:1fr;gap:20px}.qc-badge.own .btn{width:100%}

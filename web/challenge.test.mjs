@@ -97,24 +97,55 @@ async function open(address, { width = 1280, account = null, lie = null } = {}) 
   page.shot = async (name) => { if (SHOTS) { await page.waitForTimeout(1200); await page.screenshot({ path: path.join(SHOTS, `${name}-${width}.png`), fullPage: true }); } };
   return page;
 }
+/** An order signed with the two real keys, sent to the safe (act) or through the challenge (tryToOpen). */
+async function openWith(w, to, abi, name, calls) {
+  const deadline = (await pub.getBlock()).timestamp + 999n, digest = actDigest({ chainId: 196, safe: main.safe, nonce: await pub.readContract({ address: main.safe, abi: SAFE, functionName: 'nonce' }), deadline, calls });
+  await call(w, to, abi, name, [calls, deadline, quantum.pub, quantum.sign(digest), await wallet.signMessage({ message: { raw: digest } })]);
+}
 const tidy = async (page) => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth);
 const both = async (address, name, wait) => { if (SHOTS) for (const width of [375, 1280]) { const q = await open(address, { width }); await q.see(wait); await q.shot(name); await q.context().close(); } };
 
 /** The badge picture on the page, as SVG text. */
-const picture = async (page) => Buffer.from((await page.locator('#qc-badge img').getAttribute('src')).replace('data:image/svg+xml;base64,', ''), 'base64').toString();
+const picture = async (page, where = '#qc-badge') => Buffer.from((await page.locator(where + ' img').getAttribute('src')).replace('data:image/svg+xml;base64,', ''), 'base64').toString();
 const badgeShots = async (account, name, wait) => { if (SHOTS) for (const width of [375, 1280]) { const q = await open(url, { width, account }); await q.see(wait, '#qc-badge'); await q.evaluate(() => { document.querySelector('.hdr').style.position = 'static'; document.querySelector('.nav-m').style.display = 'none'; }); await q.waitForTimeout(900); await q.locator('#qc-badge').screenshot({ path: path.join(SHOTS, `${name}-${width}.png`) }); await q.context().close(); } };
 
 try {
-  /* ---- before the prize is in ---- */
+  /* ---- an empty safe, as at launch: the makers have used it once, with both keys ---- */
+  await receipt(await admin.sendTransaction({ to: main.safe, value: 5n })); await openWith(admin, main.safe, SAFE, 'act', [{ to: user2, value: 5n, data: '0x' }]);
+  const NO_MONEY = /prize|money|is empty|audit|unbreakable/i, number1 = /Be try #1\b/;
   let p = await open(url);
-  ok('empty safe: the page says the prize is not in yet', await p.see(/The prize is not in yet/), p.last);
-  ok('nobody tried: 0 tries, and an invitation', await p.see(/^0\s+tries[\s\S]*Yours would be number 1/, 'section:has(.qc-counts)') || /0\s+tries/.test(await p.text()), p.last);
+  ok('empty safe: the story is the key and the lock', await p.see(/Here is the key to this wallet\.[\s\S]*Its safe still will not open\.[\s\S]*Be try #1\b[\s\S]*If someone is faster, yours will be higher/, '.qc-hero'), p.last);
+  ok('its one earlier order is not hidden', /Outside this challenge it has accepted one order, signed with two of its keys/.test(await p.text('.qc-hero')));
+  ok('the small preview carries no number', await p.see(/earns a badge/, '.qc-hero') && /Try #\?</.test(await picture(p, '.qc-next')));
+  ok('nobody tried: 0 tries, and an invitation', await p.see(/^On record so far\s+0\s+tries[\s\S]*Yours would be number 1/, 'section:has(.qc-counts)'), p.last);
+  ok('it says once that the order asks for 0 because the safe holds nothing', ((await p.text()).match(/holds nothing/g) || []).length === 1 && /so the order asks for 0 USDT0\. Both signatures are checked just the same\./.test(await p.text()));
   await p.click('#qc-check');
-  ok('empty safe: the free check still gets the real refusal', await p.see(/Refused[\s\S]*The safe is empty, so the order asks for 0 USDT0[\s\S]*WrongKey[\s\S]*There was nothing to move/, '#qc-result'), p.last);
-  await p.context().close(); await both(url, 'empty', /not in yet[\s\S]*number 1/);
+  ok('empty safe: the free check still gets the real refusal', await p.see(/^Refused[\s\S]*The order asks for 0 USDT0 to[\s\S]*WrongKey[\s\S]*Nothing in the safe changed/, '#qc-result'), p.last);
+  ok('empty safe: no word about a prize, money or an audit', !NO_MONEY.test(await p.text()), (await p.text()).match(NO_MONEY));
+  ok('one quiet link to the wallet check', (await p.locator('#qc a[href="/check"]').count()) === 1);
+  for (const width of [320, 375, 768, 1280]) { await p.setViewportSize({ width, height: 800 }); ok(`${width} wide with an empty safe: nothing slides sideways`, await tidy(p)); }
+  await p.context().close(); await both(url, 'empty', number1);
+  if (SHOTS) for (const width of [375, 1280]) { const q = await open(url, { width }); await q.see(/earns a badge/, '.qc-hero'); await q.waitForTimeout(1200); await q.screenshot({ path: path.join(SHOTS, `empty-first-${width}.png`) }); await q.context().close(); }
+  {
+    const before = await pub.request({ method: 'evm_snapshot', params: [] });
+    p = await open(url, { account: user }); await p.see(number1); await p.see(/connected wallet, 0x90F7/); await p.click('#qc-send');
+    ok('empty safe: a recorded try is refused and the safe stayed shut', await p.see(/^Refused\s+You are try number 1\s+[\s\S]*The safe stayed shut\./, '#qc-result'), p.last);
+    const text = decodeURIComponent(await p.locator('#qc-share').getAttribute('href'));
+    ok('empty safe: the share text asks for no money', /I tried to open it on X Layer\. The safe refused\. I am try number 1\./.test(text) && !NO_MONEY.test(text), text);
+    ok('the top now shows your number and the counts', await p.see(/You are try #1\b[\s\S]*waiting further down[\s\S]*So far: 1 try by 1 person, and none opened it/, '.qc-hero') && !NO_MONEY.test(await p.text()), p.last);
+    if (SHOTS) for (const width of [375, 1280]) { await p.setViewportSize({ width, height: 900 }); await p.waitForTimeout(600); await p.screenshot({ path: path.join(SHOTS, `empty-sent-${width}.png`), fullPage: true }); }
+    await p.context().close();
+    p = await open(url); ok('the next visitor is offered number 2', await p.see(/Be try #2\b[\s\S]*So far: 1 try by 1 person/, '.qc-hero'), p.last); await p.context().close();
+    p = await open(site('no-badge', { quantumChallenge: { ...main, badge: undefined } })); ok('without a badge contract: the number stands alone', await p.see(/Be try #2/, '.qc-hero') && !/badge/i.test(await p.text())); await p.context().close();
+    await pub.request({ method: 'evm_revert', params: [before] });
+  }
 
+  const waiting = await open(url); await waiting.see(number1);
   await call(admin, usdt, TOKEN, 'mint', [main.safe, 25_500_000n]); await call(admin, wokb, TOKEN, 'mint', [main.safe, 10n ** 17n]);
   await receipt(await admin.sendTransaction({ to: main.safe, value: 25n * 10n ** 16n }));
+  await waiting.evaluate(() => { location.hash = '#/safety'; }); await waiting.waitForTimeout(200); await waiting.evaluate(() => { location.hash = '#/challenge'; });
+  ok('once money is in the safe, the prize version comes by itself', await waiting.see(/Take the money if you can\.[\s\S]*25\.5 USDT0[\s\S]*In the safe right now[\s\S]*Where should the money go\?[\s\S]*Why nobody can take it/) && !/Be try #|holds nothing/.test(await waiting.text()), waiting.last);
+  await waiting.context().close();
 
   /* ---- the free check, without a wallet ---- */
   p = await open(url);
@@ -180,7 +211,7 @@ try {
   for (let i = 0; i < 6; i++) { // tries from other code, far apart
     await mine(400);
     const now = (await pub.getBlock()).timestamp, late = i === 0, calls = i === 1 ? [] : [{ to: user2, value: 1n, data: '0x' }];
-    const deadline = late ? now - 9n : now + 999n, digest = actDigest({ chainId: 196, safe: main.safe, nonce: 0n, deadline, calls });
+    const deadline = late ? now - 9n : now + 999n, digest = actDigest({ chainId: 196, safe: main.safe, nonce: 1n, deadline, calls });
     // one wallet signs with the published key, the other only sends junk
     await call(i % 2 ? admin : other, main.contract, CHALLENGE, 'tryToOpen', [calls, deadline, quantum.pub, '0x00', i % 2 ? '0x00' : await wallet.signMessage({ message: { raw: digest } })]);
   }
@@ -257,9 +288,7 @@ try {
   await p.context().close();
 
   /* ---- opened, with the real quantum key ---- */
-  const calls = [{ to: usdt, value: 0n, data: encodeFunctionData({ abi: parseAbi(['function transfer(address,uint256)']), functionName: 'transfer', args: [user2, 25_500_000n] }) }], deadline = (await pub.getBlock()).timestamp + 999n;
-  const digest = actDigest({ chainId: 196, safe: main.safe, nonce: await pub.readContract({ address: main.safe, abi: SAFE, functionName: 'nonce' }), deadline, calls });
-  await call(createWalletClient({ account: user2, chain, transport: http(RPC) }), main.contract, CHALLENGE, 'tryToOpen', [calls, deadline, quantum.pub, quantum.sign(digest), await wallet.signMessage({ message: { raw: digest } })]);
+  await openWith(createWalletClient({ account: user2, chain, transport: http(RPC) }), main.contract, CHALLENGE, 'tryToOpen', [{ to: usdt, value: 0n, data: encodeFunctionData({ abi: parseAbi(['function transfer(address,uint256)']), functionName: 'transfer', args: [user2, 25_500_000n] }) }]);
   ok('the real keys do open the safe', (await pub.readContract({ address: usdt, abi: TOKEN, functionName: 'balanceOf', args: [user2] })) === 25_500_000n);
   p = await open(url);
   ok('opened: said plainly at the top, with who and which try', await p.see(/The safe has been opened\.[\s\S]*opened once through this challenge[\s\S]*try number 10, by 0x15d3…6A65/), p.last);
