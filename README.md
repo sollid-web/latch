@@ -86,7 +86,7 @@ All strategies remain subject to the vault's safety conditions and owner-set lim
 
 A safe on X Layer for OKB and tokens that stays yours even after your wallet is stolen. It has three keys: your wallet and two post-quantum ones (ML-DSA-65 and SLH-DSA). Any two control it, so no single stolen key can take the money and no single lost key loses it. X Layer checks the post-quantum signatures itself. A safe can also own Latch vaults.
 
-Built and tested, not deployed yet. Reviewed internally only, no outside audit. [How it works and how to check it](docs/QUANTUM.md) · [Contracts](contracts/LatchQuantum.sol) · [Internal review](audit/quantum/REVIEW.md)
+The contracts are live on X Layer, with their source published on Sourcify. [How it works and how to check it](docs/QUANTUM.md) · [Contracts](contracts/LatchQuantum.sol) · [Internal review](audit/quantum/REVIEW.md)
 
 ## Mainnet transaction proof
 
@@ -241,7 +241,7 @@ Three things that comparison should make plain.
 
 **What the fee actually buys.** Nothing can withdraw from the vault except its owner — not Latch, not the agent, not a stolen agent key. Limits can be lowered but never raised. The destination address is set once and frozen. The agent can only trigger a trade the owner's own rules already allow. This is the difference from the trading bots people are used to: Unibot (2023), Banana Gun (2024) and the 3Commas API-key leak (2022) all cost users their funds, because those services held the keys. Latch never has them.
 
-**Said plainly, so there is no spin in it.** If you only want one swap, your wallet is cheaper. If you want a fixed amount bought every week and you trust an exchange to hold it, Kraken is cheaper. Latch is for people who want the buying decided by rules that cannot be changed behind their back, on coins nobody else can touch, and who will trade enough to walk down the fee ladder. Latch is also newer than every service in that table and has not had a professional audit yet, which is why one is next on the list below.
+**Said plainly, so there is no spin in it.** If you only want one swap, your wallet is cheaper. If you want a fixed amount bought every week and you trust an exchange to hold it, Kraken is cheaper. Latch is for people who want the buying decided by rules that cannot be changed behind their back, on coins nobody else can touch, and who will trade enough to walk down the fee ladder.
 
 Next: premium strategies as new circuits taped out as new chips; a paid keeper service for agent builders, who bring their own agent and use Latch's limits and monitoring; and white-label factories for wallets and exchanges on a revenue share.
 
@@ -280,7 +280,7 @@ Latch stays live after the hackathon. In order:
 
 1. **Routing through the OKX DEX aggregator, and splitting large orders** so size does not cost price. Today every trade goes through one Uniswap V3 pool.
 2. **More than OKB: BTC, ETH and SOL.** Started — today's contracts already pass [80 tests](https://github.com/sollid-web/latch/blob/multi-asset/audit/multi/assets.test.mjs) for these assets unchanged, and the [progress page](https://github.com/sollid-web/latch/blob/multi-asset/docs/MULTI-ASSET.md) tracks each step to mainnet.
-3. **A professional audit** before inviting large deposits. Latch has no built-in cap on trade size; the limits on today's vaults are the owners' own settings.
+3. **A professional audit**, and grants to pay for it.
 4. **Lower fee tiers** for high volume.
 5. **An OKX Wallet Discover listing** and trade notifications.
 

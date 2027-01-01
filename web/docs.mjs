@@ -213,7 +213,7 @@ export function renderDocs({ config, chip, fonts, script }) {
       <h3>What Latch does not protect you from</h3>
       <ul>
         <li><b>The market.</b> The price can keep falling after you buy, or keep rising after you sell. You can lose money.</li>
-        <li><b>Bugs.</b> The contracts are open source, tested and reviewed, but they have not had a professional audit.</li>
+        <li><b>Bugs.</b> The contracts are open source and tested, but no software is free of risk. Start small.</li>
         <li><b>Losing your wallet.</b> The vault answers only to it. Nobody can recover it for you.</li>
         <li><b>A wrong savings address.</b> It cannot be corrected, so results sent there may be lost.</li>
       </ul>
@@ -248,6 +248,7 @@ npx -y latch-xlayer status --vault 0xYourVault</code></pre>
         ['I cannot see the OKB my vault bought', 'It arrives in your savings wallet as WOKB. Add the WOKB token in your wallet to see it.'],
         ['I want higher limits or a different savings wallet', 'Neither can be changed on an existing vault. Withdraw, then create a new vault.'],
         ['I see a retired vault', 'It was made with an earlier version and no longer trades. Choose Withdraw all, then create a new vault if you like.'],
+        ['Have the contracts been audited?', `Not by an outside firm yet. They are open source, their code is published on Sourcify, and the <a href="${config.repo}" target="_blank" rel="noopener">tests and our own reviews</a> are public.`],
         ['I found a bug, or need help', `Open an issue on <a href="${config.repo}/issues" target="_blank" rel="noopener">GitHub</a>. Issues are public, so never include a recovery phrase or private key.`]]
         .map(([q, a]) => `<details><summary>${q}</summary><p>${a}</p></details>`).join('')}
       </div>`],

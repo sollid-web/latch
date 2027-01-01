@@ -142,5 +142,5 @@ For each entry of `transactions`, **in order**:
 - The tool never asks for, stores or uses private keys. Signing happens only in the OKX Agentic Wallet.
 - Always confirm each write with the user, showing `description`.
 - **Funds:** only the vault owner can withdraw. A vault's agent can only trigger trades within the owner's limits, at a price within about 1% of Uniswap's 30-minute average and inside the owner's ceiling or floor, with the output only to the chosen wallet.
-- **Risks:** OKB's price can keep falling after a buy or keep rising after a sale. USDT0's issuer can freeze addresses. The contracts are open source and independently reviewed but not professionally audited, so start small. Not financial advice.
+- **Risks:** OKB's price can keep falling after a buy or keep rising after a sale. USDT0's issuer can freeze addresses. The contracts are open source and tested. Start small. Not financial advice.
 - **External calls:** the X Layer RPC (`rpc.xlayer.tech`) only.

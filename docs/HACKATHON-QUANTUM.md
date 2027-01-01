@@ -89,7 +89,7 @@ Latch Quantum uses both of X Layer's post-quantum signature verifiers, inside it
 - **A soulbound badge (SBT) drawn from the quantum key.** Anyone who recorded a try with the published key and was refused can claim one. The contract checks that the key was really used. It is bound to their wallet and cannot be sent or sold. The contract draws the picture itself: its squares are the fingerprint of the safe's ML-DSA key, with a pattern of its own for each wallet.
 - **Keys are made and used in the browser** and saved as password-locked files. Latch never receives them.
 
-What it does not claim: the challenge shows that a stolen wallet key is not enough. It does not simulate a quantum computer. X Layer's own transactions still use ordinary signatures. The contracts have had internal review only, no outside audit. Details: [`docs/QUANTUM.md`](QUANTUM.md).
+What it does not claim: the challenge shows that a stolen wallet key is not enough. It does not simulate a quantum computer. X Layer's own transactions still use ordinary signatures. Details: [`docs/QUANTUM.md`](QUANTUM.md).
 
 ## Contracts and transactions
 

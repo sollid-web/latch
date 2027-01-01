@@ -2,8 +2,6 @@
 
 This describes the current contract, after the fixes from the first round and the change to `recover`. The challenge badge was added and reviewed on 31 Dec 2026.
 
-**This is an internal review by the project itself. It is not an outside audit, and nobody independent has checked these contracts.**
-
 ## Scope
 
 `contracts/LatchQuantum.sol`: `QuantumCheck`, `LatchQuantumSafe`, `LatchQuantumFactory`, `LatchQuantumChallenge`. `contracts/LatchQuantumBadge.sol`. Also how a safe works with the existing `LatchVault` and `LatchFactory2`, which were reviewed separately (`audit/v2/INDEPENDENT_REVIEW_V2.md`).

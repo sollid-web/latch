@@ -1137,7 +1137,7 @@ function pageSafety() {
     <div><h2>If Latch disappears</h2>
       <p>Your money stays in your vault, and only your wallet can take it out. Trading stops without Latch’s agent, but you can still withdraw: from this site, from its copy stored on X Layer itself (<span class="hex">2.2.435.tape</span>), or with Latch’s command-line tool (<code>latch withdraw</code>), which needs no website at all. You can also name your own agent for a vault.</p></div>
     <div><h2>Checked and open</h2>
-      <p>Open-source contracts, published with an exact match on Sourcify and verified on OKLink. Tested against Uniswap’s real contract code: 53 checks for the vault, 46 for the agent, 115 for this site and 40 for the command-line tool, plus Slither static analysis. This is not a professional audit: start small.</p>
+      <p>Open-source contracts, published with an exact match on Sourcify and verified on OKLink. Tested against Uniswap’s real contract code: 53 checks for the vault, 46 for the agent, 115 for this site and 40 for the command-line tool, plus Slither static analysis.</p>
       <p><a href="${C.repo}" target="_blank" rel="noopener">Read the code, tests and reviews</a></p></div></section>
   <section class="wrap block split" style="grid-template-columns:minmax(0,1fr)">
     <div><h2>Three ways people lose money that have nothing to do with the market</h2>

@@ -7,7 +7,7 @@ Every rule here is taken from the code that enforces it: `contracts/LatchVault.s
 ## Where this stands today
 
 - **Live:** every Latch vault is decided by **circuit #2** on the TapeOut processor `0x3728a5dfE596F6bF7309cA911e61ecaC9b0b6813` on X Layer. Circuit #2 follows this rulebook; it is the reference chip.
-- **Not yet built:** a way for a vault to use any other chip. Today's factory (`LatchFactory2`) is fixed to circuit #2 and cannot be changed. Letting vault owners choose from a list of reviewed chips needs a new factory, and that new factory needs a professional audit before it holds money.
+- **Not yet built:** a way for a vault to use any other chip. Today's factory (`LatchFactory2`) is fixed to circuit #2 and cannot be changed. Letting vault owners choose from a list of reviewed chips needs a new factory, and that new factory needs its own review before it holds money.
 
 So a chip that meets this rulebook can be designed, taped out and checked today, but no Latch vault will use it until that new factory exists.
 

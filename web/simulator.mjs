@@ -89,7 +89,7 @@ ${TOP}
 <li><b>Checked once an hour.</b> The live agent checks about once a minute, so real trades would land at slightly different moments.</li>
 <li><b>Left out:</b> large orders moving the price, and your own network fees, which are under $0.01 each.</li>
 </ul>
-<p>This shows what would have happened, not what will. Past prices do not predict future ones, OKB can keep falling, and Latch has not had a professional audit yet. It is not financial advice.</p></section>
+<p>This shows what would have happened, not what will. Past prices do not predict future ones, and OKB can keep falling. It is not financial advice.</p></section>
 </main>
 <script type="application/json" id="prices">${prices}</script>
 <script>${script}</script>

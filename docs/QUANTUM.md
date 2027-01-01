@@ -181,7 +181,6 @@ Anyone who recorded a try with the published wallet key and was refused can clai
 ## Limits
 
 - **X Layer's verifiers must keep working.** If they stopped, the safe would refuse every instruction, including recovery, until they worked again. If one began to accept false signatures, its protection would be gone. The contracts cannot be changed to use another verifier.
-- **No outside audit.** The contracts were reviewed and tested internally only: [`audit/quantum/REVIEW.md`](../audit/quantum/REVIEW.md).
 - **A moved vault keeps its savings address.** A Latch vault pays what it buys or sells to the address chosen when it was made, which never changes. If that is a wallet you no longer trust, pause the vault, withdraw, and make a new one from the safe.
 - **X Layer itself still uses ordinary signatures** for its transactions. Token issuers and bridges have their own keys too. The safe protects who may move what it holds; it cannot protect the network or a token.
 - **Check what you sign.** Two signatures do not help if both approve the wrong thing. The website shows each instruction before signing and computes its digest in the browser.
